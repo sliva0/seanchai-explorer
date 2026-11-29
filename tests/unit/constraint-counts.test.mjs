@@ -1,0 +1,107 @@
+// Interpreted Constraints that count or require: `present`, `occurs`, the counting `members` relations and a members
+// rule holding only where its conditions do; and the APN Network Identifier codec.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { membersParts, ruleNote, rulePieces, ruleWords } from '../../src/constraints.ts';
+import { codecs, ruleKinds } from '../../src/text/rules.ts';
+
+const words = (rule, printed = 'AS PRINTED', where = {}) => ruleWords({ line: 0, ...rule }, printed, where);
+const terminate = [[{ path: ['QoS-Final-Unit-Indication', 'Final-Unit-Action'], value: 'TERMINATE' }]];
+
+test('a present rule says the AVP is required where its block holds, as absent says it is never sent', () => {
+  assert.equal(words({ kind: 'present' }, 'present', { command: 'AAR' }), 'required in AAR');
+  assert.equal(
+    words({ kind: 'present' }, 'present', { within: 'Media-Component-Description' }),
+    'required in Media-Component-Description',
+  );
+  assert.equal(words({ kind: 'present' }, 'present', { messages: 'answers' }), 'required in every answer');
+  assert.equal(words({ kind: 'present' }, 'present', { messages: 'requests' }), 'required in every request');
+  assert.equal(words({ kind: 'present' }, 'present'), 'required', 'with no scope, which the corpus refuses');
+  assert.match(ruleKinds.present.says, /though its ABNF prints it optional/);
+});
+
+test('an occurs rule says how many instances its scope holds, and where its conditions say', () => {
+  assert.equal(words({ kind: 'occurs', low: 0, high: 2, conditions: [] }), 'at most 2', 'ETSI TS 183 017 Codec-Data');
+  assert.equal(
+    words({ kind: 'occurs', low: 1, high: 1, conditions: [[{ path: ['Content-Version'] }]] }),
+    'exactly one if Content-Version is present',
+    "TS 29.212's Charging-Rule-Name beside a Content-Version",
+  );
+  assert.equal(words({ kind: 'occurs', low: 2, high: 2, conditions: [] }), 'exactly 2');
+  assert.equal(words({ kind: 'occurs', low: 0, high: 1, conditions: [] }), 'at most one');
+  assert.equal(words({ kind: 'occurs', low: 1, high: null, conditions: [] }), 'at least one', 'no high bound');
+  assert.equal(words({ kind: 'occurs', low: 3, high: null }), 'at least 3', 'no conditions given: always');
+  assert.equal(words({ kind: 'occurs', low: 1, high: 3, conditions: [] }), '1 to 3');
+  assert.equal(
+    words({
+      kind: 'occurs',
+      low: 0,
+      high: 1,
+      conditions: [[{ path: ['Content-Version'] }], [{ path: ['Rule-Type'], value: 2 }]],
+    }),
+    'at most one if Content-Version is present or Rule-Type is 2',
+  );
+  assert.deepEqual(
+    rulePieces({ kind: 'occurs', line: 0, low: 0, high: 1, conditions: [[{ path: ['X'], values: ['A', 'B'] }]] }, ''),
+    ['at most one', ' if ', 'X is one of ', { values: ['A', 'B'] }],
+    'a list of values a piece of its own',
+  );
+  for (const odd of [
+    { low: null, high: 2 },
+    { low: 3, high: 1 },
+    { low: 0, high: 2.5 },
+    { low: 0, high: 2, conditions: [[{ path: [] }]] },
+    { low: 0, high: 2, conditions: 'Content-Version' },
+  ])
+    assert.equal(words({ kind: 'occurs', ...odd }, 'occurs ?'), 'occurs ?', JSON.stringify(odd));
+});
+
+test('a members rule counts instances, at most or exactly one, and holds only where its conditions do', () => {
+  assert.equal(
+    words({
+      kind: 'members',
+      relation: 'at-most-one',
+      members: ['Redirect-Address-IPAddress', 'Redirect-Address-URL'],
+    }),
+    'at most one of Redirect-Address-IPAddress, Redirect-Address-URL present',
+    "RFC 8506's Redirect-Server-Extension",
+  );
+  assert.equal(
+    words({ kind: 'members', relation: 'exactly-one', members: ['Auth-Application-Id', 'Acct-Application-Id'] }),
+    'exactly one of Auth-Application-Id, Acct-Application-Id present',
+  );
+  assert.equal(
+    words({ kind: 'members', relation: 'at-most-one', members: ['Codec-Data'] }),
+    'at most one Codec-Data present',
+  );
+  assert.equal(
+    words({ kind: 'members', relation: 'only', members: ['Final-Unit-Action'], conditions: terminate }),
+    'no members present except Final-Unit-Action if Final-Unit-Action in QoS-Final-Unit-Indication is TERMINATE',
+    "RFC 8506's QoS-Final-Unit-Indication",
+  );
+  assert.equal(
+    words({ kind: 'members', relation: 'at-least-one', members: ['A', 'B'], conditions: [] }),
+    'at least one of A, B present',
+    'no conditions: always',
+  );
+  const parts = membersParts({ relation: 'only', members: ['Final-Unit-Action'], conditions: terminate });
+  assert.deepEqual(parts.names, ['Final-Unit-Action'], 'the names apart, which a popup links');
+  assert.deepEqual(parts.conditions, [' if ', 'Final-Unit-Action in QoS-Final-Unit-Indication is TERMINATE']);
+  assert.deepEqual(membersParts({ relation: 'only', members: ['A'] }).conditions, []);
+  assert.equal(
+    words({ kind: 'members', relation: 'only', members: ['A'], conditions: [[{ path: 42 }]] }, 'members only A if ?'),
+    'members only A if ?',
+    'conditions of a shape the site does not know: as printed',
+  );
+  assert.equal(words({ kind: 'members', relation: 'all', members: ['A'] }, 'members all A'), 'members all A');
+  assert.match(ruleKinds.members.says, /at-most-one/);
+  assert.match(ruleKinds.occurs.printed, /^occurs\b/);
+});
+
+test("TS 23.003's APN Network Identifier is a codec of its own, in words and with its layout for a title", () => {
+  const rule = { kind: 'encoding', codec: 'apn-ni', line: 0 };
+  assert.equal(words(rule), 'APN Network Identifier (no Operator Identifier)');
+  assert.equal(ruleNote(rule), codecs['apn-ni'].layout);
+  assert.match(codecs['apn-ni'].layout, /TS 23\.003 sections 9\.1 and 9\.1\.1/);
+  assert.match(codecs['apn-ni'].layout, /never the wildcard "\*"/);
+});

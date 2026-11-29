@@ -1,33 +1,45 @@
 import { perFile } from './blocks.ts';
 import type { DadFile } from './blocks.ts';
-import type { Block, Line } from './types.ts';
+import type { Block, Document, Line } from './types.ts';
 
-// Rules on every answer or request: an Interpreted Constraints block of `; Messages: answers` (or `requests`) holds in
-// every answer (or request) of every application whose document is built on the reading one, through its `; Bases:`
-// header, as RFC 6733's "The Destination-Realm AVP MUST NOT be present in answer messages" (section 6.6) holds in
-// TS 29.272's ULA (Seanchaí's constraints.md, "Precedence"). A document's lines are drawn before any other document is
-// loaded, so `base-rules.json`, which prepare derives from the export's documents, holds those blocks with their lines,
-// and which documents each document is built on, for its ¶ marks and popups to say them.
+// Rules from other documents that hold in a document's lines. An Interpreted Constraints block of `; Messages: answers`
+// (or `requests`) holds in every answer (or request) of every application whose document is built on the reading one,
+// through its `; Bases:` header, as RFC 6733's "The Destination-Realm AVP MUST NOT be present in answer messages"
+// (section 6.6) holds in TS 29.272's ULA; and a block within a grouped AVP holds in the AVP of its code and vendor as
+// its kin print it again, RFC 8581's SourceID within OC-OLR in RFC 7683's OC-OLR (Seanchaí's constraints.md,
+// "Precedence"). A document's lines are drawn before any other document is loaded, so `base-rules.json`, which prepare
+// derives from the export's documents, holds those blocks with their lines, which documents each document is built on,
+// and which kin blocks hold in each grouped AVP it prints, for its ¶ marks and popups to say them.
 
-/** A document's blocks holding in every answer or request, with the lines they are printed on, by line index. */
+/** A document's blocks holding in other documents, with the lines they are printed on, by line index. */
 export interface BaseRuleDocument {
   blocks: Block[];
   lines: Record<string, Line>;
 }
 
+/** A kin document's blocks within a grouped AVP that hold in another document's print of it, by their first lines. */
+export interface KinBlocks {
+  document: string;
+  blocks: number[];
+}
+
 /**
- * `base-rules.json`: the documents holding blocks on every answer or request, each with those blocks, and every
- * document built on one of them, directly or through another, with those it is built on, nearest first.
+ * `base-rules.json`: the documents holding blocks on every answer or request or within a grouped AVP another prints,
+ * each with those blocks; every document built on one holding blocks on every answer or request, directly or through
+ * another, with those it is built on, nearest first; and `within`, by document and grouped AVP it prints, the kin
+ * blocks within it holding there, nearest first.
  */
 export interface BaseRuleIndex {
   schema_version: number;
   bases: Record<string, string[]>;
+  within: Record<string, Record<string, KinBlocks[]>>;
   documents: Record<string, BaseRuleDocument>;
 }
 
 export const emptyBaseRules = (schemaVersion: number): BaseRuleIndex => ({
   schema_version: schemaVersion,
   bases: {},
+  within: {},
   documents: {},
 });
 
@@ -36,30 +48,123 @@ export const holdsInMessages = (block: Pick<Block, 'fields'>) =>
   block.fields.Messages === 'answers' || block.fields.Messages === 'requests';
 
 /**
- * The documents a file's header names on its `; Bases:` line, by the links the export gives the names there, in the
- * order printed: what the file's applications are built on. The export gives the line no field of its own.
+ * A document as the index reads it: its id, lines and blocks, and `bases`, the documents its header's `; Bases:` line
+ * names, in the line's order, as the export gives them.
  */
-export const basesOf = perFile(({ lines, blocks }): string[] => {
-  const end = blocks.length ? Math.min(...blocks.map(block => block.line)) : lines.length;
-  for (let index = 0; index < end; index++) {
-    const tokens = lines[index]?.tokens ?? [];
-    if (!tokens[0]?.text.startsWith('; Bases:')) continue;
-    return [...new Set(tokens.flatMap(token => (token.target?.document ? [token.target.document] : [])))];
-  }
-  return [];
+export type IndexedDocument = DadFile & Partial<Pick<Document, 'bases'>> & { id: string };
+
+/**
+ * A file's own print of each grouped AVP, its first Grouped AVP block of the name that reprints no other document's
+ * (`; Reprints:`), by name.
+ */
+const groupedPrints = perFile(({ blocks }) => {
+  const found = new Map<string, Block>();
+  for (const block of blocks)
+    if (block.type === 'Grouped AVP' && block.rule && !block.fields.Reprints && !found.has(block.rule.name))
+      found.set(block.rule.name, block);
+  return found;
 });
 
+/**
+ * The document a file's `Reused AVPs` rows name each AVP's origin by, its cell's link, the first row's, by name: TS
+ * 32.299's OC-OLR RFC 7683's.
+ */
+const reusedOrigins = perFile(({ lines, blocks }) => {
+  const found = new Map<string, string>();
+  for (const block of blocks) {
+    if (block.type !== 'Reused AVPs') continue;
+    for (const row of block.rows ?? []) {
+      if (found.has(row.name)) continue;
+      const cell = (lines[row.line]?.tokens ?? []).find(
+        token => !token.avp && token.target?.document && token.target.name === row.name,
+      );
+      if (cell?.target) found.set(row.name, cell.target.document);
+    }
+  }
+  return found;
+});
+
+/** The AVP an Interpreted Constraints block is on. */
+const blockAvp = (block: Block) => block.name ?? block.fields.AVP;
+
+/** A file's Interpreted Constraints blocks within each grouped AVP, by its name, in file order. */
+const withinBlocks = perFile(({ blocks }) => {
+  const found = new Map<string, Block[]>();
+  for (const block of blocks) {
+    const within = block.fields.Within;
+    if (block.interpreted !== true || !within || !blockAvp(block)) continue;
+    found.set(within, [...(found.get(within) ?? []), block]);
+  }
+  return found;
+});
+
+/** A grouped AVP's code and vendor, as one key; none where its block names no code. */
+const identity = (block: Block | undefined) =>
+  block?.avp?.code == null ? undefined : `${block.avp.code}:${block.avp.vendor_id ?? 0}`;
+
+/**
+ * The blocks within each grouped AVP a document prints that other documents printing the AVP of its code and vendor
+ * write, which hold in its print too (constraints.md, "Precedence"): those of the document its `Reused AVPs` row names
+ * the origin and of each it is built on, in that order, then of each document built on it, or naming it the origin,
+ * that defines no command, an extension of its AVPs, one hop and no further. A member a nearer document reads within
+ * the AVP, the document's own first, sets the others' blocks on it aside. By document and grouped AVP, each kin
+ * document's blocks by their first lines, nearest first: RFC 7683's OC-OLR holds RFC 8581's SourceID, and TS 32.299's
+ * Multiple-Services-Credit-Control RFC 4006's Tariff-Change-Usage.
+ */
+export function kinWithin(documents: IndexedDocument[]): BaseRuleIndex['within'] {
+  const byId = new Map(documents.map(doc => [doc.id, doc]));
+  const definesCommands = (doc: IndexedDocument) => doc.blocks.some(block => block.type === 'Message');
+  const found: BaseRuleIndex['within'] = {};
+  for (const doc of documents) {
+    for (const [name, printed] of groupedPrints(doc)) {
+      const key = identity(printed);
+      if (!key) continue;
+      const prints = (other: IndexedDocument | undefined): other is IndexedDocument =>
+        !!other && other !== doc && identity(groupedPrints(other).get(name)) === key;
+      const origin = reusedOrigins(doc).get(name);
+      const kin = [...new Set([...(origin ? [origin] : []), ...(doc.bases ?? [])])]
+        .map(id => byId.get(id))
+        .filter(prints);
+      for (const other of documents)
+        if (
+          !kin.includes(other) &&
+          prints(other) &&
+          ((other.bases ?? []).includes(doc.id) || reusedOrigins(other).get(name) === doc.id) &&
+          !definesCommands(other)
+        )
+          kin.push(other);
+      const read = new Set((withinBlocks(doc).get(name) ?? []).map(blockAvp));
+      const held: KinBlocks[] = [];
+      for (const other of kin) {
+        const theirs = withinBlocks(other).get(name) ?? [];
+        const holding = theirs.filter(block => !read.has(blockAvp(block)));
+        for (const block of theirs) read.add(blockAvp(block));
+        if (holding.length) held.push({ document: other.id, blocks: holding.map(block => block.line) });
+      }
+      if (held.length) (found[doc.id] ??= {})[name] = held;
+    }
+  }
+  return found;
+}
+
 /** What `base-rules.json` says of a set of documents. */
-export function baseRuleIndex(documents: (DadFile & { id: string })[], schemaVersion: number): BaseRuleIndex {
+export function baseRuleIndex(documents: IndexedDocument[], schemaVersion: number): BaseRuleIndex {
   const holding: Record<string, BaseRuleDocument> = {};
+  const hold = (doc: IndexedDocument, blocks: Block[]) => {
+    const held = (holding[doc.id] ??= { blocks: [], lines: {} });
+    for (const block of blocks) {
+      if (held.blocks.includes(block)) continue;
+      held.blocks.push(block);
+      for (let line = block.line; line <= block.last; line++) held.lines[line] = doc.lines[line];
+    }
+    held.blocks.sort((a, b) => a.line - b.line);
+  };
   for (const doc of documents) {
     const blocks = doc.blocks.filter(block => block.interpreted === true && holdsInMessages(block));
-    if (!blocks.length) continue;
-    const lines: Record<string, Line> = {};
-    for (const block of blocks) for (let line = block.line; line <= block.last; line++) lines[line] = doc.lines[line];
-    holding[doc.id] = { blocks, lines };
+    if (blocks.length) hold(doc, blocks);
   }
-  const direct = new Map(documents.map(doc => [doc.id, basesOf(doc)]));
+  const messages = new Set(Object.keys(holding));
+  const direct = new Map(documents.map(doc => [doc.id, doc.bases ?? []]));
   const bases: Record<string, string[]> = {};
   for (const doc of documents) {
     // Nearest first: the bases the header names, then theirs.
@@ -70,23 +175,34 @@ export function baseRuleIndex(documents: (DadFile & { id: string })[], schemaVer
       const id = queue.shift()!;
       if (seen.has(id)) continue;
       seen.add(id);
-      if (id in holding) reached.push(id);
+      if (messages.has(id)) reached.push(id);
       queue.push(...(direct.get(id) ?? []));
     }
     if (reached.length) bases[doc.id] = reached;
   }
-  return { schema_version: schemaVersion, bases, documents: holding };
+  const within = kinWithin(documents);
+  const byId = new Map(documents.map(doc => [doc.id, doc]));
+  for (const avps of Object.values(within))
+    for (const held of Object.values(avps))
+      for (const { document, blocks } of held) {
+        const doc = byId.get(document)!;
+        hold(
+          doc,
+          doc.blocks.filter(block => blocks.includes(block.line)),
+        );
+      }
+  return { schema_version: schemaVersion, bases, within, documents: holding };
 }
 
-/** A base document as the index holds it: its id, its blocks on every answer or request, and their lines alone. */
+/** A document of the index as it holds it: its id, its blocks holding in other documents, and their lines alone. */
 export type BaseFile = DadFile & { id: string };
 
 const standIns = new WeakMap<BaseRuleIndex, Map<string, BaseFile>>();
 
 /**
- * A base document of the index as a file of its blocks on every answer or request and their lines, at their own
- * indexes, every other line empty, read as any file is (`markConstraints` among the readers). The same object for one index and document, so
- * that what a file's readers make of it is made once. None where the index holds no such document.
+ * A document of the index as a file of its blocks holding in others and their lines, at their own indexes, every other
+ * line empty, read as any file is (`markConstraints` among the readers). The same object for one index and document,
+ * so that what a file's readers make of it is made once. None where the index holds no such document.
  */
 export function baseFile(
   index: BaseRuleIndex,
@@ -112,3 +228,7 @@ export function baseFile(
 
 /** The base documents a document is built on that hold rules on every answer or request, nearest first. */
 export const basesHolding = (index: BaseRuleIndex | undefined, id: string): string[] => index?.bases[id] ?? [];
+
+/** The kin blocks within each grouped AVP a document prints that hold there, by the AVP's name, nearest first. */
+export const kinHolding = (index: BaseRuleIndex | undefined, id: string): Record<string, KinBlocks[]> =>
+  index?.within?.[id] ?? {};

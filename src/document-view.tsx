@@ -368,14 +368,17 @@ function createText(
   function showMark(mark: HTMLElement) {
     const reads = (mark.dataset.reads ?? '').split(' ');
     const category = mark.classList.contains('element-mark');
-    // On a command's `* [ AVP ]` line, rules on AVPs it does not name: its command's popup lists them.
+    // On a command's or grouped AVP's `* [ AVP ]` line, rules on AVPs it does not name: the popup of the command, or
+    // of the grouped AVP opened on its head, lists them.
     const head = category ? undefined : mark.dataset.head;
     const node =
       head === undefined
         ? [...mark.closest('.dad-line')!.querySelectorAll<HTMLElement>('[data-avp]')].find(name =>
             reads.includes(name.dataset.avp!),
           )
-        : (pre.querySelector<HTMLElement>(`.dad-line[data-line="${head}"] [data-command]`) ?? undefined);
+        : (pre.querySelector<HTMLElement>(`.dad-line[data-line="${head}"] [data-command]`) ??
+          pre.querySelector<HTMLElement>(`.dad-line[data-line="${head}"] [data-avp]`) ??
+          undefined);
     if (!node) return;
     const plain = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
     const action = clickAction(

@@ -33,6 +33,8 @@ import {
   textOnly,
   unscoped,
   elementRowContext,
+  groupedConstraints,
+  kinConstraints,
   withinOrigin,
 } from '../constraints.ts';
 import type { ConstraintBlock, ReadContext, RuleWhere, WordPiece } from '../constraints.ts';
@@ -95,13 +97,37 @@ export function constraintsHere(
     );
   const grouped = withinOrigin(doc, context);
   const origin = grouped && site.held(grouped.document);
-  if (origin && !found.some(({ item }) => !!item.scope.within))
+  if (grouped && !found.some(({ item }) => !!item.scope.within)) {
+    if (origin)
+      listed.push(
+        ...constraintsFor(origin, name, { within: grouped.name })
+          .filter(item => !!item.scope.within && !item.home)
+          .map(item => ({ doc: origin, item })),
+      );
+    // The origin's print holds its kin's blocks within it too, which the index gives before it loads.
     listed.push(
-      ...constraintsFor(origin, name, { within: grouped.name })
-        .filter(item => !!item.scope.within)
-        .map(item => ({ doc: origin, item })),
+      ...kinConstraints(site.baseRules(), grouped.document, grouped.name)
+        .filter(item => item.avp === name)
+        .map(item => ({ doc: homeOf(doc, item), item })),
     );
+  }
   return listed;
+}
+
+/**
+ * Opened on a grouped AVP's own head, the blocks within it on AVPs its rule does not print, which only its `* [ AVP ]`
+ * admits, the document's and its kin's, each named by its AVP as a command's popup names them: RFC 8581's SourceID in
+ * RFC 7683's OC-OLR.
+ */
+function admittedHere(site: Site, request: PopupRequest, use: Use | undefined): Listed[] {
+  if (use?.kind !== 'head' || blockAt(request.file, use.rule.line)?.type !== 'Grouped AVP') return [];
+  const { doc } = request;
+  const members = new Set(use.rule.members.map(member => member.name));
+  return groupedConstraints(doc, use.rule.name, members, baseConstraints(site.baseRules(), doc.id)).map(item => ({
+    doc: homeOf(doc, item),
+    item,
+    bare: true,
+  }));
 }
 
 /** The document defining the grouped AVP a name is read within, where it is another: what its popup loads. */
@@ -262,6 +288,7 @@ function RuleText({
         {members.before && `${members.before} `}
         <MemberNames doc={file} rule={rule} names={members.names} />
         {members.after && ` ${members.after}`}
+        <Pieces pieces={members.conditions} />
       </>
     );
   const held = rule.kind === 'encoding' && rule.codec === 'element' && rule.document;
@@ -878,14 +905,15 @@ export function ConstraintFacts({
   const readers: Listed[] = readersHere(request, use)
     .filter(item => !listed.has(item) && !opened(request.doc, item))
     .map(item => ({ doc: request.doc, item, on: true }));
-  const all = [...found, ...readers];
+  const members = admittedHere(site, request, use);
+  const all = [...found, ...readers, ...members];
   const absent = absentElsewhere(request, found);
   if (!all.length && !absent.length) return null;
   const placeRow = placeRows(site, pane, { ...request, raw: false });
   return (
     <ConstraintSection
       count={all.length + absent.length}
-      gist={constraintsSection.gist(found.length, readers.length, absent.length)}
+      gist={constraintsSection.gist(found.length, readers.length, absent.length, members.length)}
     >
       {absent.length > 0 && <AbsentIn site={site} doc={request.doc} items={absent} />}
       {all.map(item => (

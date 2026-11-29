@@ -61,7 +61,7 @@ test("prepare keeps the export's command index, and derives the element index fr
   assert.deepEqual(tables.tables['29328-j20']['6.1.1.2'], { line: 38, section: '6.1.1' }, "each document's tables");
   assert.deepEqual(
     await read(path.join(root, 'public/data'), 'base-rules.json'),
-    { schema_version: 3, bases: {}, documents: {} },
+    { schema_version: 3, bases: {}, within: {}, documents: {} },
     'the rules on every answer of the bases: the fixture holds none of the documents its own are built on',
   );
 });

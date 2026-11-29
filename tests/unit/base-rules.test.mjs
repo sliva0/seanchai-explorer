@@ -2,7 +2,7 @@
 // reading them and in those built on it, what sets them aside, and how they are said.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { baseFile, baseRuleIndex, basesOf, holdsInMessages } from '../../src/base-rules.ts';
+import { baseFile, baseRuleIndex, holdsInMessages, kinHolding, kinWithin } from '../../src/base-rules.ts';
 import {
   baseConstraints,
   blockContext,
@@ -10,7 +10,9 @@ import {
   constraintBlocks,
   constraintLines,
   constraintsFor,
+  groupedConstraints,
   holdsIn,
+  kinConstraints,
   markTitle,
   referenceContext,
   ruleWhere,
@@ -23,9 +25,10 @@ import { readFixture } from './helpers.mjs';
 
 const line = text => ({ tokens: [{ text: `${text}\n` }] });
 
-/** A document of `lines`, its header naming `bases`, and `blocks`, as the export writes them. */
+/** A document of `lines`, its header naming `bases`, which its `bases` gives, and `blocks`, as the export writes them. */
 const documentOf = (id, bases, blocks = [], lines = []) => ({
   id,
+  bases,
   lines: [
     line(`; Specification: ${id}`),
     ...(bases.length
@@ -83,7 +86,13 @@ test("the index holds each document's blocks on every answer or request with the
   );
   assert.equal(index.bases['29999-j00'], undefined, 'built on nothing');
   assert.equal(index.bases.rfc6733, undefined, 'a document is not its own base');
-  assert.deepEqual(basesOf(credit), ['rfc6733', 'rfc4005'], 'as the header prints them');
+  const unlisted = { ...documentOf('29998-j00', ['rfc6733']), bases: [] };
+  assert.equal(
+    baseRuleIndex([base, unlisted], 3).bases['29998-j00'],
+    undefined,
+    "the export's bases, not the links of the header's line",
+  );
+  assert.deepEqual(index.within, {}, 'no grouped AVP printed again');
   assert.ok(holdsInMessages({ fields: { Messages: 'requests' } }));
   assert.ok(!holdsInMessages({ fields: { Messages: 'sometimes' } }));
 
@@ -132,8 +141,14 @@ test("RFC 6733's blocks on every answer hold in TS 29.272's answers, nearest fir
   const doc = { ...(await readFixture('documents/29272-j60.json')), id: '29272-j60' };
   const index = await readFixture('../base-rules.json');
   const bases = baseConstraints(index, doc.id);
-  assert.ok(bases.length >= 9, 'RFC 6733 section 6 to 8 blocks on every answer');
-  assert.ok(bases.every(item => item.home.id === 'rfc6733' && item.scope.messages === 'answers'));
+  const messages = bases.filter(item => !!item.scope.messages);
+  assert.ok(messages.length >= 9, 'RFC 6733 section 6 to 8 blocks on every answer');
+  assert.ok(messages.every(item => item.home.id === 'rfc6733' && item.scope.messages === 'answers'));
+  assert.deepEqual(
+    [...new Set(bases.filter(item => !item.scope.messages).map(item => `${item.home.id} ${item.scope.within}`))],
+    ['rfc5447 MIP6-Agent-Info', '29336-j10 Communication-Pattern-Set', '29336-j10 Supported-Services'],
+    'then its kin blocks within the grouped AVPs it prints, its Reused AVPs rows naming their origins',
+  );
   assert.equal(baseConstraints(index, doc.id), bases, 'made once');
   assert.deepEqual(baseConstraints(undefined, doc.id), [], 'no index: none');
   const ula = doc.blocks.find(block => block.type === 'Message' && block.abbreviation === 'ULA');
@@ -285,4 +300,189 @@ test('a block within a grouped AVP for one application says so where it is liste
     blocks: [interpreted('Feature-List-ID', 0, { Within: 'Supported-Features', 'Application-ID': '16777264' })],
   });
   assert.deepEqual(item.scope, { within: 'Supported-Features', application: 16777264 });
+});
+
+/** A Grouped AVP block of `name` at `at`, the AVP of `code`, printing `members` and `* [ AVP ]`. */
+const grouped = (name, at, code, members, fields = {}) => ({
+  type: 'Grouped AVP',
+  name,
+  section: '7.3',
+  page: null,
+  line: at,
+  last: at + members.length + 2,
+  fields: { Name: name, Section: '7.3', ...fields },
+  avp: { code, vendor_id: null },
+  rule: {
+    line: at + 1,
+    name,
+    members: [...members, 'AVP'].map((member, index) => ({
+      name: member,
+      line: at + 2 + index,
+      min: 0,
+      max: member === 'AVP' ? null : 1,
+      presence: 'optional',
+    })),
+  },
+});
+const within = (avp, at) => interpreted(avp, at, { Within: 'OC-OLR' });
+const command = { type: 'Message', name: 'X-Request', line: 30, last: 31, fields: {}, section: '5', rule: null };
+const lines = Array.from({ length: 40 }, (_, index) => line(`line ${index}`));
+
+test("a grouped AVP's print holds the blocks within it of its bases, its origin and the extensions built on it, one hop, a nearer one's member setting the others aside", () => {
+  const origin = documentOf(
+    'rfc7683',
+    ['rfc6733'],
+    [grouped('OC-OLR', 0, 623, ['X']), within('X', 10), within('Z', 13)],
+    lines,
+  );
+  const extension = documentOf(
+    'rfc8581',
+    ['rfc6733', 'rfc7683'],
+    [grouped('OC-OLR', 0, 623, ['X', 'SourceID']), within('SourceID', 10), within('X', 13)],
+    lines,
+  );
+  const application = documentOf(
+    '29272-j60',
+    ['rfc6733', 'rfc7683'],
+    [grouped('OC-OLR', 0, 623, ['Y']), within('Y', 10), command],
+    lines,
+  );
+  const reuser = {
+    ...documentOf('32299-j00', ['rfc6733'], [grouped('OC-OLR', 0, 623, []), command], lines),
+  };
+  reuser.blocks.push({
+    type: 'Reused AVPs',
+    line: 20,
+    last: 21,
+    section: '7.1.0',
+    fields: {},
+    columns: ['Name', 'From'],
+    rows: [{ name: 'OC-OLR', line: 21, cells: ['OC-OLR', 'RFC7683'] }],
+  });
+  reuser.lines[21] = {
+    tokens: [
+      { text: 'OC-OLR', avp: 'OC-OLR', target: { document: '32299-j00', section: '7.3' } },
+      { text: ' ' },
+      { text: 'RFC7683', target: { document: 'rfc7683', name: 'OC-OLR', section: '7.3' } },
+      { text: '\n' },
+    ],
+  };
+  const far = documentOf('rfc9999', ['rfc8581'], [grouped('OC-OLR', 0, 623, []), within('W', 10)], lines);
+  const other = documentOf('rfc1111', ['rfc7683'], [grouped('OC-OLR', 0, 999, []), within('V', 10)], lines);
+  const reprint = documentOf(
+    'rfc2222',
+    ['rfc7683'],
+    [grouped('OC-OLR', 0, 623, [], { Reprints: 'RFC7683' }), within('U', 10)],
+    lines,
+  );
+  const documents = [origin, extension, application, reuser, far, other, reprint];
+  assert.deepEqual(kinWithin(documents), {
+    // RFC 8581's SourceID, its X set aside by RFC 7683's own; the application's has a command, RFC 9999 is two hops
+    // away, RFC 1111's is another AVP and RFC 2222's a reprint.
+    rfc7683: { 'OC-OLR': [{ document: 'rfc8581', blocks: [10] }] },
+    // RFC 7683's Z, its X set aside by RFC 8581's own, then RFC 9999's W, built on it and defining no command.
+    rfc8581: {
+      'OC-OLR': [
+        { document: 'rfc7683', blocks: [13] },
+        { document: 'rfc9999', blocks: [10] },
+      ],
+    },
+    '29272-j60': { 'OC-OLR': [{ document: 'rfc7683', blocks: [10, 13] }] },
+    '32299-j00': { 'OC-OLR': [{ document: 'rfc7683', blocks: [10, 13] }] },
+    rfc9999: { 'OC-OLR': [{ document: 'rfc8581', blocks: [10, 13] }] },
+  });
+  const index = baseRuleIndex(documents, 3);
+  assert.deepEqual(index.within, kinWithin(documents));
+  assert.deepEqual(
+    index.documents.rfc8581.blocks.map(block => block.line),
+    [10, 13],
+    'every block another document holds, once, in file order',
+  );
+  assert.deepEqual(Object.keys(index.documents.rfc8581.lines), ['10', '11', '12', '13', '14', '15']);
+  assert.deepEqual(index.bases, {}, 'none holds a block on every answer');
+  assert.deepEqual(kinHolding(index, 'rfc7683'), index.within.rfc7683);
+  assert.deepEqual(kinHolding(undefined, 'rfc7683'), {});
+
+  // In RFC 7683's print: SourceID, which only its * [ AVP ] admits, on that line, said as RFC 8581's.
+  const bases = baseConstraints(index, 'rfc7683');
+  assert.deepEqual(
+    bases.map(item => [item.home.id, item.avp, item.scope.within]),
+    [['rfc8581', 'SourceID', 'OC-OLR']],
+  );
+  assert.deepEqual(
+    groupedConstraints(origin, 'OC-OLR', new Set(['X', 'AVP']), bases).map(item => [item.home?.id, item.avp]),
+    [
+      [undefined, 'Z'],
+      ['rfc8581', 'SourceID'],
+    ],
+    "the document's own first",
+  );
+  const marked = constraintLines(origin, origin, bases);
+  assert.deepEqual(
+    marked.get(3).map(item => [item.home?.id, item.avp]),
+    [
+      [undefined, 'Z'],
+      ['rfc8581', 'SourceID'],
+    ],
+    'the * [ AVP ] line',
+  );
+  assert.deepEqual(
+    marked.get(2).map(item => item.avp),
+    ['X'],
+    "a member it prints: its own block, the extension's set aside",
+  );
+  const names = { label: id => id.toUpperCase().replace('RFC', 'RFC '), application: String };
+  assert.deepEqual(markTitle(origin, origin, 3, marked.get(3), names), [
+    'From the prose of section 6.6:',
+    '• Z: never sent in OC-OLR',
+    'From RFC 8581 section 6.6:',
+    '• SourceID: never sent in OC-OLR',
+    'Click to view each rule, its source quote, and a link to its block.',
+  ]);
+  // In the application's: RFC 7683's X and Z, each on its line.
+  const appBases = baseConstraints(index, '29272-j60');
+  assert.deepEqual(
+    constraintsFor(application, 'Z', { within: 'OC-OLR' }, appBases).map(item => item.home?.id),
+    ['rfc7683'],
+  );
+  assert.deepEqual(
+    constraintsFor(application, 'Y', { within: 'OC-OLR' }, appBases).map(item => item.home?.id),
+    [undefined],
+  );
+  assert.deepEqual(constraintsFor(application, 'Z', { within: 'Other' }, appBases), [], 'within that AVP alone');
+  assert.deepEqual(
+    kinConstraints(index, 'rfc7683', 'OC-OLR').map(item => item.avp),
+    ['SourceID'],
+    "what a document reading RFC 7683's OC-OLR reads with RFC 7683's own",
+  );
+  assert.deepEqual(kinConstraints(index, 'rfc7683', 'Other'), []);
+});
+
+test("TS 29.273's MIP6-Agent-Info holds RFC 5447's MIP-Home-Agent-Address block, and its Subscription-Id RFC 4006's", async () => {
+  const doc = { ...(await readFixture('documents/29273-j20.json')), id: '29273-j20' };
+  const index = await readFixture('../base-rules.json');
+  assert.deepEqual(Object.keys(kinHolding(index, doc.id)).toSorted(), ['MIP6-Agent-Info', 'Subscription-Id']);
+  const bases = baseConstraints(index, doc.id);
+  const lines = constraintLines(doc, doc, bases);
+  const agent = doc.blocks.find(block => block.type === 'Grouped AVP' && block.name === 'MIP6-Agent-Info');
+  const address = agent.rule.members.find(member => member.name === 'MIP-Home-Agent-Address').line;
+  assert.deepEqual(
+    lines.get(address).map(item => [item.home?.id, item.block.section, item.scope.within]),
+    [['rfc5447', '4.2.2', 'MIP6-Agent-Info']],
+  );
+  const names = { label: id => (id === 'rfc5447' ? 'RFC 5447' : id), application: String };
+  assert.deepEqual(markTitle(doc, doc, address, lines.get(address), names), [
+    'From RFC 5447 section 4.2.2:',
+    '• IPv4 or IPv6 address',
+    'Click to view each rule, its source quote, and a link to its block.',
+  ]);
+  const subscription = doc.blocks.find(block => block.type === 'Grouped AVP' && block.name === 'Subscription-Id');
+  const data = subscription.rule.members.find(member => member.name === 'Subscription-Id-Data').line;
+  assert.ok(
+    lines.get(data).some(item => item.home?.id === 'rfc4006' && item.block.section === '8.47'),
+    lines
+      .get(data)
+      .map(item => item.block.section)
+      .join(', '),
+  );
 });

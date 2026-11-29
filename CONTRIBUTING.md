@@ -154,14 +154,27 @@ carries `table`, which the pane's readers find the caption by.
 Prepare writes `public/data/base-rules.json` too, which `src/base-rules.ts` derives from the
 export's documents (`baseRuleIndex`): each document's Interpreted Constraints blocks of
 `; Messages: answers` or `requests`, RFC 6733's, RFC 4006's and RFC 8506's, with the lines
-they are printed on, about 30 kB, and every document built on one of them, read from the links
-the export gives the names on its header's `; Bases:` line (`basesOf`), which it gives no
-field of its own, through a base too, nearest first. A document's lines are drawn before any
-other is loaded, so its ¶ marks need what its bases say of every answer from an index; it
-comes with the first document. `baseFile` makes each such document a file of those lines alone,
-every other line empty, which the readers read as any (`markConstraints`), and
-`baseConstraints` its blocks, each with that file as its `home`. `tests/fixtures/base-rules.json`
-is the export's cut to the fixture's documents, which `npm run fixture` writes beside it and
+they are printed on, and every document built on one of them, by the export's `bases` of each
+document, the ids its header's `; Bases:` line names, through a base too, nearest first; and
+`within` (`kinWithin`), for each grouped AVP a document prints itself, its first Grouped AVP
+block of the name with no `; Reprints:`, the blocks within it that its kin write, each kin
+document's by their first lines, with those blocks and lines beside the others: the document
+its `Reused AVPs` row's link names the AVP's origin and each in its `bases`, in that order,
+then each document built on it, or naming it the origin, that has no Message block, printing
+the AVP of the same code and vendor, one hop, a member a nearer document reads within it, the
+document's own first, setting the others' blocks on it aside, as Seanchaí's model does
+(constraints.md, "Precedence"), 81 blocks in 24 documents, RFC 8581's SourceID in RFC 7683's
+OC-OLR and RFC 4006's in TS 32.299's Multiple-Services-Credit-Control among them. It is about
+150 kB, 15 kB compressed. The export gives a document's blocks alone, not those of its kin a
+print holds, so the site derives them as it does the blocks on every answer. A document's
+lines are drawn before any other is loaded, so its ¶ marks need what its bases and kin say from
+an index; it comes with the first document. `baseFile` makes each such document a file of those
+lines alone, every other line empty, which the readers read as any (`markConstraints`), and
+`baseConstraints` its blocks, each with that file as its `home`: those on every answer or
+request of the bases, then the kin blocks within the grouped AVPs the document prints, which
+hold where its lines read a member within that AVP; `kinConstraints` gives a grouped AVP's of
+another document, which a member read within it there reads with that document's own. `tests/fixtures/base-rules.json`
+is the export's cut to the fixture's documents and the bases and kin they reach, which `npm run fixture` writes beside it and
 `boot({ baseRules: true })` serves; without it the tests serve what prepare derives from the
 fixture, which holds none of those documents.
 
@@ -180,8 +193,10 @@ it names one, the place read saying which print it is by its section, a `Message
 answer or request, the place read saying which (`message` in `ReadContext`), an
 `<answer-message>` holding only those reading no request, and set aside where the file reads
 the AVP in a block of its own on the command, `setAside`), the blocks of the bases
-`baseConstraints` gives passed to `constraintsFor`, `commandConstraints` and `constraintLines`
-beside the file's own, a rule in words,
+`baseConstraints` gives passed to `constraintsFor`, `commandConstraints`, `groupedConstraints` and
+`constraintLines` beside the file's own, a grouped AVP's `* [ AVP ]` line marked with the blocks
+within it on AVPs its rule does not print, as a command's is, its popup opened on the head
+listing them (`admittedHere`), a rule in words,
 and the lines a hide leaves out, of which the quotes and rules wrap at the pane's edge. A
 rule's `line` is the first of those the formatter wrapped it onto, each after it indented
 eight spaces after a comma of its `in` list: `ruleLines` gives them all, and `ruleLineText` the rule as one line, which the marks, the words' titles and the
@@ -223,8 +238,11 @@ read, one line of links. `ruleKinds` there lists every
 kind the schema has, each as the text prints one and what it says, for `ruleWords` and the
 help, and a test holds it to the schema's list; a kind the export adds later, or a `bits`
 or `members` relation, is said as its line prints it, never refused. A `unique` rule is
-said of its block's `Within`, and a `members` rule's `members` link in a popup to their
-AVPs by the tokens naming them on its line. An `encoding
+said of its block's `Within`, as `absent` and `present` of its scope, a `members` rule's
+`members` link in a popup to their AVPs by the tokens naming them on its line, and a `members`
+or `occurs` rule's `conditions`, empty where it always holds, are said after "if"
+(`membersParts`, `occursPieces`), an `occurs` rule's `low` and `high`, null for no bound, as a
+count. An `encoding
 element` rule's `document` is a reference, as `TS24.008`, which a popup links to the
 corpus's newest edition of (`newestOf` in `src/data.ts`) and leaves as text where it holds
 none. Its `element_entry`, where the export gives one, is the element registry's: what the

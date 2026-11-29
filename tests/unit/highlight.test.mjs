@@ -359,3 +359,25 @@ test("an IP filter rule's restrictions after its codec are scoped as words of th
   assert.equal(scopeFor(lines[3], 'base64'), 'support.type.codec.dad');
   assert.equal(scopeFor(lines[4], 'Messages'), 'keyword.other.directive.dad');
 });
+
+test('present and occurs are rule kinds, exactly-one and if words of a rule, and apn-ni a codec of its own', () => {
+  const lines = highlight([
+    line('; Type: Interpreted Constraints'),
+    line('    present'),
+    line('    occurs 1 if Content-Version'),
+    line('    members exactly-one Auth-Application-Id Acct-Application-Id'),
+    line('    members only Final-Unit-Action if Final-Unit-Indication/Final-Unit-Action = TERMINATE'),
+    line('    encoding apn-ni'),
+  ]);
+  assert.equal(scopeFor(lines[1], 'present'), 'keyword.control.constraint.dad');
+  assert.equal(scopeFor(lines[2], 'occurs'), 'keyword.control.constraint.dad');
+  assert.equal(scopeFor(lines[2], 'if'), scopeFor(lines[4], 'if'));
+  assert.equal(scopeFor(lines[3], 'exactly-one'), scopeFor(lines[4], 'only'));
+  assert.notEqual(scopeFor(lines[3], 'exactly-one'), undefined, 'a word of the rule');
+  assert.equal(scopeFor(lines[5], 'apn-ni'), 'support.type.codec.dad', 'not apn and a rest');
+  assert.equal(
+    lines[2].tokens.map(token => token.text).join(''),
+    '    occurs 1 if Content-Version\n',
+    'its bytes kept',
+  );
+});

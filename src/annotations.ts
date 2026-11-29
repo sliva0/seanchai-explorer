@@ -79,10 +79,14 @@ const elements: Annotator = (file, document, site) => {
   return lines;
 };
 
-/** The first line of the block holding `line` that names its command, which a click opens the command's popup on. */
+/**
+ * The first line of the block holding `line` that names its command, which a click opens the command's popup on; a
+ * grouped AVP's rule's head, naming the AVP, whose popup a click opens.
+ */
 function commandLine(file: DadFile, line: number): number | undefined {
   const block = blockAt(file, line);
   if (!block) return undefined;
+  if (block.type === 'Grouped AVP' && block.rule) return block.rule.line;
   for (let index = block.line; index <= block.last; index++)
     if ((file.lines[index]?.tokens as ValueToken[] | undefined)?.some(token => token.command)) return index;
   return undefined;
@@ -94,8 +98,8 @@ function commandLine(file: DadFile, line: number): number | undefined {
  * it `interpreted-gap`, which hiding the blocks leaves out with them. A line reading an AVP that the corrected file's
  * constraints hold for there has a ¶ in its mark, read from prose, its title where from and the rules in words, and a
  * click on it opens the AVP's popup or inspector at them; `reads` names the AVPs, to find the name on the line. On a
- * command's `* [ AVP ]` line, the rules on AVPs only it admits, `head` the line naming the command, whose popup a click
- * opens at them.
+ * command's or grouped AVP's `* [ AVP ]` line, the rules on AVPs only it admits, `head` the line naming the command or
+ * the grouped AVP, whose popup a click opens at them.
  */
 const constraints: Annotator = (file, document, site) => {
   const lines = new Map<number, { class?: string; mark?: MarkPart }>();

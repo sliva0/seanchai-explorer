@@ -180,3 +180,98 @@ test("TS 29.329: a block within Supported-Features for Sh says so, and a feature
     await page.close();
   }
 });
+
+/** RFC 5447 and TS 29.336 as the index lists them, which the fixture does not hold: their kin blocks name them. */
+const KIN = [
+  {
+    id: '29336-j10',
+    interfaces: ['S6m', 'S6n', 'S6t'],
+    path: 'documents/29336-j10.json',
+    pinned: null,
+    publisher: '3GPP',
+    raw: 'documents/29336-j10.raw.json',
+    reference: 'TS29.336',
+    release: 19,
+    source: { kind: 'etsi-pdf', local: null, text: null, url: 'https://www.etsi.org/deliver/ts_129336v190100p.pdf' },
+    specification: '3GPP TS 29.336',
+    title: 'HSS Diameter interfaces for packet data networks/applications',
+    version: '19.1.0',
+  },
+  { ...RFC6733, id: 'rfc5447', path: 'documents/rfc5447.json', reference: 'RFC5447', specification: 'RFC 5447' },
+];
+const withKin = (path, data) =>
+  path === 'data/index.json' ? { ...data, documents: [...data.documents, ...KIN] } : data;
+
+// TS 29.283's User-Identifier (7.3.8), its head and * [ AVP ]; TS 29.273's MIP6-Agent-Info's MIP-Home-Agent-Address.
+const USER_IDENTIFIER = 273;
+const USER_IDENTIFIER_WILDCARD = 277;
+const AGENT_ADDRESS = 6803;
+
+test("TS 29.283's User-Identifier holds TS 29.336's blocks within it, on the members only its * [ AVP ] admits", async t => {
+  const page = await boot({ hash: '#29283-j00/7.3.8', baseRules: true, transform: withKin });
+  const { document } = page;
+  try {
+    await t.test("its * [ AVP ] line has a ¶ naming each AVP and TS 29.336's clause", () => {
+      const mark = lineAt(document, USER_IDENTIFIER_WILDCARD).querySelector('.constraint-mark');
+      present(mark);
+      const title = mark.title.split('\n');
+      assert.ok(title.includes('From TS 29.336 section 6.4.2:'), mark.title);
+      assert.ok(title.includes('• User-Name: decimal digits as text; 6 to 15 digits'), mark.title);
+      assert.ok(title.includes('From TS 29.336 section 8.4.36:'), mark.title);
+      assert.ok(
+        title.some(item => item.startsWith('• Type-Of-External-Identifier: defaults to')),
+        mark.title,
+      );
+      assert.equal(mark.dataset.head, String(USER_IDENTIFIER), "a click opens the grouped AVP's popup");
+    });
+
+    await t.test("the grouped AVP's popup, opened on its head, lists them, each by its AVP and TS 29.336", async () => {
+      const head = [...lineAt(document, USER_IDENTIFIER).querySelectorAll('[data-avp]')].find(
+        node => node.dataset.avp === 'User-Identifier',
+      );
+      const popup = await popupOf(page, head);
+      const section = popup.querySelector('.popup-constraints');
+      present(section);
+      assert.match(section.querySelector('.constraints-gist').textContent, /2 on its other members/);
+      const scopes = texts(section, '.constraint-scope');
+      assert.ok(scopes.includes('User-Name · TS 29.336 · 6.4.2'), scopes.join('\n'));
+      assert.ok(scopes.includes('Type-Of-External-Identifier · TS 29.336 · 8.4.36'), scopes.join('\n'));
+      const from = [...section.querySelectorAll('.place-constraint .view-action')].map(node =>
+        node.getAttribute('href'),
+      );
+      assert.ok(
+        from.some(href => /^#29336-j10\/6\.4\.2\?.*line=708/.test(href)),
+        from.join('\n'),
+      );
+      await closePopup(page);
+    });
+  } finally {
+    await page.close();
+  }
+});
+
+test("TS 29.273's MIP6-Agent-Info's member holds RFC 5447's block within it, named as RFC 5447's", async () => {
+  const page = await boot({ hash: '#29273-j20/9.2.3.2.2', baseRules: true, transform: withKin });
+  const { document } = page;
+  try {
+    const mark = lineAt(document, AGENT_ADDRESS).querySelector('.constraint-mark');
+    present(mark);
+    assert.deepEqual(mark.title.split('\n'), [
+      'From RFC 5447 section 4.2.2:',
+      '• IPv4 or IPv6 address',
+      'Click to view each rule, its source quote, and a link to its block.',
+    ]);
+    const popup = await popupOf(page, nameOn(document, 'MIP-Home-Agent-Address', AGENT_ADDRESS));
+    const section = popup.querySelector('.popup-constraints');
+    present(section);
+    assert.deepEqual(texts(section, '.constraint-scope'), ['within MIP6-Agent-Info · RFC 5447 · 4.2.2']);
+    assert.deepEqual(texts(section, '.constraint-words'), ['IPv4 or IPv6 address']);
+    assert.match(
+      section.querySelector('.place-constraint .view-action').getAttribute('href'),
+      /^#rfc5447\/4\.2\.2\?.*line=34/,
+    );
+    await closePopup(page);
+  } finally {
+    await page.close();
+  }
+});

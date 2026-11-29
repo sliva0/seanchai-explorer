@@ -1,7 +1,7 @@
 import { allAvpRows, blockAt, perFile } from './blocks.ts';
 import type { DadFile } from './blocks.ts';
-import { baseFile, basesHolding } from './base-rules.ts';
-import type { BaseFile, BaseRuleIndex } from './base-rules.ts';
+import { baseFile, basesHolding, kinHolding } from './base-rules.ts';
+import type { BaseFile, BaseRuleIndex, KinBlocks } from './base-rules.ts';
 import { codecs, elementText, filterText, markText, ruleKinds, ruleText, scopeText } from './text/rules.ts';
 import { blockRowKey, commandDocument, markSectionLine } from './elements.ts';
 import type { Block, ConstraintIpFilter, ConstraintRule, ElementRow, Line, Target } from './types.ts';
@@ -245,9 +245,18 @@ export function constraintsFor(
 
 const baseItems = new WeakMap<BaseRuleIndex, Map<string, ConstraintBlock[]>>();
 
+/** The blocks a grouped AVP's kin documents hold within it, nearest first, as `held` finds each document's. */
+const kinItems = (
+  kin: KinBlocks[],
+  held: (id: string, holds: (item: ConstraintBlock) => boolean) => ConstraintBlock[],
+) => kin.flatMap(({ document, blocks }) => held(document, item => blocks.includes(item.block.line)));
+
 /**
- * The blocks on every answer or request of the documents a document is built on, nearest first, each with its `home`,
- * the document holding it as `base-rules.json` gives it, read as any file is. None without the index.
+ * The blocks of other documents holding in a document's lines, each with its `home`, the document holding it as
+ * `base-rules.json` gives it, read as any file is: those on every answer or request of the documents it is built on,
+ * nearest first, and those its kin documents write within each grouped AVP it prints, which hold in its print, on the
+ * members it reads none of its own within it, RFC 8581's SourceID within RFC 7683's OC-OLR (constraints.md,
+ * "Precedence"). None without the index.
  */
 export function baseConstraints(index: BaseRuleIndex | undefined, document: string): ConstraintBlock[] {
   if (!index) return [];
@@ -255,14 +264,25 @@ export function baseConstraints(index: BaseRuleIndex | undefined, document: stri
   if (!known) baseItems.set(index, (known = new Map()));
   let found = known.get(document);
   if (!found) {
-    found = basesHolding(index, document).flatMap(id => {
+    const held = (id: string, holds: (item: ConstraintBlock) => boolean) => {
       const home = baseFile(index, id, markConstraints);
-      return home ? constraintBlocks(home).map(item => ({ ...item, home })) : [];
-    });
+      return home ? constraintBlocks(home).flatMap(item => (holds(item) ? [{ ...item, home }] : [])) : [];
+    };
+    found = [
+      ...basesHolding(index, document).flatMap(id => held(id, item => !!item.scope.messages)),
+      ...Object.values(kinHolding(index, document)).flatMap(kin => kinItems(kin, held)),
+    ];
     known.set(document, found);
   }
   return found;
 }
+
+/**
+ * The blocks a document's kin write within a grouped AVP it prints, which hold in its print, as `baseConstraints`
+ * gives them: what a document reading the AVP the other defines reads with the origin's own (`withinOrigin`).
+ */
+export const kinConstraints = (index: BaseRuleIndex | undefined, document: string, grouped: string) =>
+  baseConstraints(index, document).filter(item => !!item.scope.within && same(item.scope.within, grouped));
 
 /** A file's Message blocks of a command, in file order. */
 const messagesNamed = (file: DadFile, command: string) =>
@@ -389,16 +409,71 @@ const bitsRelations: Record<string, (said: string, list: string) => string> = {
 };
 
 /**
- * A `members` rule's words around the names it lists, which a popup links as AVP names: "at least one of", the names,
- * "present"; one name "present" alone; `only` "no member present but" them. Nothing for a relation the site does not
- * know.
+ * A rule's conditions where it may hold only where one of them holds, as a `members` or an `occurs` rule may: none
+ * where it always holds, `null` where they are of a shape the site does not know.
  */
-export function membersParts(rule: Pick<ConstraintRule, 'relation' | 'members'>) {
+function conditionsIf(rule: Pick<ConstraintRule, 'conditions'>): Condition[][] | undefined | null {
+  const raw = rule.conditions as unknown;
+  if (raw == null || (Array.isArray(raw) && !raw.length)) return undefined;
+  return alternativesOf(rule) ?? null;
+}
+
+/** "if" and a rule's conditions in words, a list of values a piece of its own; none where it always holds. */
+const ifPieces = (alternatives: Condition[][] | undefined): WordPiece[] =>
+  alternatives ? [ruleText.ifConditions, ...alternativesPieces(alternatives)] : [];
+
+/**
+ * A `members` rule's words around the names it lists, which a popup links as AVP names: "at least one of", the names,
+ * "present"; one name "present" alone; `only` "no members present except" them; `at-most-one` "at most one of" them
+ * "present", `exactly-one` "exactly one of"; and `conditions`, "if" and where it holds, where it holds only there.
+ * Nothing for a relation or conditions the site does not know.
+ */
+export function membersParts(rule: Pick<ConstraintRule, 'relation' | 'members' | 'conditions'>) {
   const names = rule.members ?? [];
+  const alternatives = conditionsIf(rule);
+  if (alternatives === null) return undefined;
+  const conditions = ifPieces(alternatives);
+  const several = names.length > 1;
   if (rule.relation === 'at-least-one')
-    return { before: names.length > 1 ? ruleText.membersAtLeastOneOf : '', names, after: ruleText.membersPresent };
-  if (rule.relation === 'only') return { before: ruleText.membersOnly, names, after: '' };
+    return { before: several ? ruleText.membersAtLeastOneOf : '', names, after: ruleText.membersPresent, conditions };
+  if (rule.relation === 'only') return { before: ruleText.membersOnly, names, after: '', conditions };
+  if (rule.relation === 'at-most-one')
+    return {
+      before: several ? ruleText.membersAtMostOneOf : ruleText.membersAtMostOne,
+      names,
+      after: ruleText.membersPresent,
+      conditions,
+    };
+  if (rule.relation === 'exactly-one')
+    return {
+      before: several ? ruleText.membersExactlyOneOf : ruleText.membersExactlyOne,
+      names,
+      after: ruleText.membersPresent,
+      conditions,
+    };
   return undefined;
+}
+
+/**
+ * An `occurs` rule in words: how many instances of its AVP each instance of its scope holds, "at most 2", "exactly
+ * one", "1 to 3", "at least one", then "if" and its conditions where it holds only there. None for bounds or
+ * conditions the site does not know.
+ */
+function occursPieces(rule: Pick<ConstraintRule, 'low' | 'high' | 'conditions'>): WordPiece[] | undefined {
+  const { low, high } = rule;
+  const alternatives = conditionsIf(rule);
+  if (alternatives === null || !Number.isInteger(low) || (high != null && !Number.isInteger(high))) return undefined;
+  const from = low as number;
+  if (high != null && high < from) return undefined;
+  const count =
+    high === from
+      ? ruleText.occursExactly(from)
+      : high == null
+        ? ruleText.occursAtLeast(from)
+        : from === 0
+          ? ruleText.occursAtMost(high)
+          : ruleText.occursBetween(from, high);
+  return [count, ...ifPieces(alternatives)];
 }
 
 /**
@@ -730,7 +805,16 @@ function sayRule(rule: ConstraintRule, printed: string, where: RuleWhere): strin
     }
     case 'members': {
       const parts = membersParts(rule);
-      return parts ? [parts.before, parts.names.join(', '), parts.after].filter(Boolean).join(' ') : printed.trim();
+      return parts
+        ? [[parts.before, parts.names.join(', '), parts.after].filter(Boolean).join(' '), ...parts.conditions]
+        : printed.trim();
+    }
+    case 'occurs':
+      return occursPieces(rule) ?? printed.trim();
+    case 'present': {
+      if (!where.within && !where.command && where.messages) return ruleText.requiredInMessages(where.messages);
+      const scope = where.within ?? where.command;
+      return scope ? ruleText.requiredIn(scope) : ruleText.required;
     }
     case 'unique':
       return ruleText.differs(within ?? ruleText.groupedAvp);
@@ -974,7 +1058,34 @@ function admittedLine(
   return [wildcard?.line ?? rule.line, found];
 }
 
-/** The AVPs a mark's blocks are on that its line does not print, which only its command's `* [ AVP ]` admits. */
+/**
+ * The blocks within a grouped AVP that its body's lines cannot show: on an AVP its rule does not print, which only its
+ * `* [ AVP ]` admits, the file's own and then those of `bases`, its kin's (`baseConstraints`): RFC 8581's SourceID in
+ * RFC 7683's OC-OLR. `members` are the names its rule prints.
+ */
+export function groupedConstraints(
+  file: DadFile,
+  grouped: string,
+  members: Set<string>,
+  bases: ConstraintBlock[] = [],
+): ConstraintBlock[] {
+  return [...constraintBlocks(file), ...bases].filter(
+    item => !!item.scope.within && same(item.scope.within, grouped) && !members.has(item.avp),
+  );
+}
+
+/** A grouped AVP's `* [ AVP ]` line, and the blocks within it on AVPs its rule does not print, which that line admits. */
+function admittedGrouped(block: Block, source: DadFile, bases: ConstraintBlock[]): [number, ConstraintBlock[]] {
+  const rule = block.rule!;
+  const members = new Set(rule.members.map(member => member.name));
+  const wildcard = rule.members.find(member => member.name === 'AVP');
+  return [wildcard?.line ?? rule.line, groupedConstraints(source, rule.name, members, bases)];
+}
+
+/**
+ * The AVPs a mark's blocks are on that its line does not print, which only its command's or grouped AVP's
+ * `* [ AVP ]` admits.
+ */
 export function admittedBy(file: DadFile, line: number, found: ConstraintBlock[]): string[] {
   const rule = blockAt(file, line)?.rule;
   if (!rule) return [];
@@ -985,7 +1096,9 @@ export function admittedBy(file: DadFile, line: number, found: ConstraintBlock[]
 /**
  * The lines of a file reading an AVP that `source`'s constraints hold for there, and those blocks: a command's or
  * grouped AVP's members, an Information Elements row's AVPs, an AVP table's rows; and those of `bases`, the blocks on
- * every answer or request of the documents it is built on, on an answer's or request's. An `<answer-message>`'s
+ * every answer or request of the documents it is built on, on an answer's or request's, and those its kin write
+ * within a grouped AVP it prints, on its members; a command's or grouped AVP's `* [ AVP ]` line those on AVPs only it
+ * admits. An `<answer-message>`'s
  * members have only those on every answer. `source` is the corrected file, which a raw mirror's lines are read
  * against, by its blocks' names.
  */
@@ -1012,6 +1125,7 @@ export function constraintLines(
     else if (block.rule)
       for (const member of block.rule.members) add(member.line, constraintsFor(source, member.name, context, bases));
     if (block.type === 'Message' && block.rule) add(...admittedLine(block, source, context, bases));
+    if (block.type === 'Grouped AVP' && block.rule) add(...admittedGrouped(block, source, bases));
     for (const row of block.element_rows ?? [])
       for (const avp of row.avps ?? [])
         add(row.line, constraintsFor(source, avp, elementRowContext(block, row, context), bases));

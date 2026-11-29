@@ -238,10 +238,16 @@ does not know, is shown as printed alone ("3 octets", "0 to 255", "always 3", "T
 "present only if DSR-Flags has bit … set", "defaults to FALSE when absent" for a `default`,
 "at most one of bits 3, 6 set", "bit 1 set", "bits 4, 5, 6, 7 clear" or "no bits set except 9"
 for `bits`, of an unsigned integer or an OctetString's octets read as one big-endian
-number, "at least one of A, B present" or "no members present except IMEI, Software-Version"
-for `members`, "unique across APN-Configuration instances" for `unique` within one,
+number, "at least one of A, B present", "no members present except IMEI, Software-Version", "at most
+one of Redirect-Address-IPAddress, Redirect-Address-URL present" or "exactly one of …
+present" for `members`, with "if" and its conditions where it holds only there, "no members
+present except Final-Unit-Action if Final-Unit-Action in QoS-Final-Unit-Indication is
+TERMINATE", "at most 2" or "exactly one if Content-Version is present" for `occurs`, how many
+instances its scope holds, "unique across APN-Configuration instances" for `unique` within one,
 "is 1 if Monitoring-Type is 1" for `values`, "holds the same value as the request's User-Name"
-for `equals`, "never sent in STR" for `absent`, an IP filter in its codec's words and the
+for `equals`, "never sent in STR" for `absent`, "required in AA-Request" for `present`, an
+AVP its scope always holds though its ABNF prints it optional, an APN Network Identifier as
+"APN Network Identifier (no Operator Identifier)", an IP filter in its codec's words and the
 restrictions its clause adds, "IP filter rule (permit, no options): out only; source an
 address or “any”, ports: a single port or range; destination an address or “assigned”",
 a Feature-List's bit by its features table's name "Feature-List has feature “Update-Eff”"),
@@ -302,7 +308,11 @@ admits only through `* [ AVP ]`, as TS 29.273's session-handling clauses keep
 Auth-Session-State out of STa's commands, has no member line to mark: its ¶ is on the
 command's `* [ AVP ]` line, its title naming the AVP, "Auth-Session-State: never sent in
 DEA", and a click opens the command's popup, which lists, as its inspector does, the blocks
-its lines cannot show, those on such an AVP and every `absent` rule of the command. Where
+its lines cannot show, those on such an AVP and every `absent` rule of the command. A grouped
+AVP's `* [ AVP ]` line is marked so too, for the blocks within it on AVPs its body does not
+print, "SourceID: present if …" in RFC 7683's OC-OLR, and a click opens the grouped AVP's
+popup on its head, which lists them, each by its AVP, its heading counting them, `2 on its
+other members`. Where
 three or more blocks of a command say only that an AVP is never sent there, as RFC 6733's
 table 10.1 does of dozens in each of its own commands, they are one line of the ¶'s title,
 "never sent in CER: Acct-Interim-Interval, Accounting-Realtime-Required, …", and one of the
@@ -342,7 +352,17 @@ TS 29.272's ULA, Session-Id's ¶ says "From RFC 6733 section 6.2, in every answe
 the request's Session-Id is present; holds the same value as the request's Session-Id", its
 `* [ AVP ]` line's "Destination-Realm: never sent in an answer", and the popups list them
 beside the document's own, their scope line naming the base document, `in every answer · RFC
-6733 · 6.2`, and `From` going to the block there. The help says what each kind of rule says,
+6733 · 6.2`, and `From` going to the block there. So are those of the blocks within a grouped
+AVP that another document printing it again writes, which `base-rules.json` holds too: a
+document's own print of a grouped AVP holds the blocks within it of the document its `Reused
+AVPs` row names the AVP's origin, of each it is built on, and of each built on it that
+defines no command of its own, one step and no further, a member a nearer one reads setting
+the others' aside (Seanchaí's constraints.md, "Precedence"). TS 32.299's
+Multiple-Services-Credit-Control's G-S-U-Pool-Reference has a ¶ "From RFC 4006 section
+8.16:", RFC 7683's OC-OLR's `* [ AVP ]` "From RFC 8581 section 6.2.4: SourceID: present if
+…", and their popups say `within Multiple-Services-Credit-Control · RFC 4006 · 8.16` and
+`SourceID · RFC 8581 · 6.2.4`; a member read within a grouped AVP another document defines
+lists that document's kin blocks with its own. The help says what each kind of rule says,
 as the text prints one, what each encoding's codec is, and above them, in three short
 paragraphs, what they are and how far to trust them, how the site shows them and the
 Wireshark plugin checks them, and where a block holds, which the section's "What is this?"
@@ -503,7 +523,7 @@ themselves 0.2.0 and 2026.11.12:
   "seanchai": "0.2.0",
   "seanchai-corpus": "2026.11.12",
   "repository": "https://github.com/sliva0/seanchai",
-  "commit": "3dd68d5914ce59bf5e88101a2df8698eef2a773f"
+  "commit": "af13178ea765472655a990c8f6d19839f45547e4"
 }
 ```
 

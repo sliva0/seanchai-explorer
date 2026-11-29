@@ -258,7 +258,7 @@
       }
     },
     "constraint-rule": {
-      "match": "^(    )(length|range|exclude|encoding|present-if|absent-if|requires|excludes|default|bits|members|unique|values|equals|absent|text-only)\\b(.*?)(\\s*;;.*)?$",
+      "match": "^(    )(length|range|exclude|encoding|present-if|absent-if|requires|excludes|default|bits|members|unique|values|equals|absent|present|occurs|text-only)\\b(.*?)(\\s*;;.*)?$",
       "captures": {
         "2": { "name": "keyword.control.constraint.dad" },
         "3": { "patterns": [{ "include": "#constraint-terms" }] },
@@ -285,11 +285,11 @@
           "name": "constant.language.unit.dad"
         },
         {
-          "match": "(?<=encoding )(e164-tbcd|plmn-id-prefix|plmn-id|digits|labels|apn|epc-plmn-domain|plmn-domain|session-id|ip-filter|ip-address|time-zone|mac-address|base64|element)(?=\\s|$)",
+          "match": "(?<=encoding )(e164-tbcd|plmn-id-prefix|plmn-id|digits|labels|apn-ni|apn|epc-plmn-domain|plmn-domain|session-id|ip-filter|ip-address|time-zone|mac-address|base64|element)(?=\\s|$)",
           "name": "support.type.codec.dad"
         },
         {
-          "match": "(?<=\\s)(or|and|not|if|bit|in|at-most-one|at-least-one|set|clear|only)(?=\\s)",
+          "match": "(?<=\\s)(or|and|not|if|bit|in|at-most-one|at-least-one|exactly-one|set|clear|only)(?=\\s)",
           "name": "keyword.operator.condition.dad"
         },
         {

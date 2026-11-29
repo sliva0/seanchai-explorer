@@ -26,7 +26,11 @@ export const ruleKinds: Record<ConstraintRule['kind'], { printed: string; says: 
   },
   members: {
     printed: 'members at-least-one A B',
-    says: 'Member constraint on a grouped AVP: at least one listed AVP must be present (at-least-one; with one name, that AVP must be present), or no other members may be present (only).',
+    says: 'Member constraint on a grouped AVP: at least one listed AVP must be present (at-least-one; with one name, that AVP must be present), no other members may be present (only), at most one instance of the listed AVPs (at-most-one), or exactly one (exactly-one), every instance counted; after "if", only where a condition holds.',
+  },
+  occurs: {
+    printed: 'occurs 0..2',
+    says: 'How many instances of the AVP each instance of the block\'s scope holds, beyond what its ABNF allows: a low and a high bound, * for no high bound; after "if", only where a condition on a sibling AVP holds.',
   },
   unique: {
     printed: 'unique',
@@ -43,6 +47,10 @@ export const ruleKinds: Record<ConstraintRule['kind'], { printed: string; says: 
   absent: {
     printed: 'absent',
     says: "Never sent in the block's scope: its command (; Command:), its grouped AVP (; Within:), every answer or request (; Messages:), or anywhere the document uses it.",
+  },
+  present: {
+    printed: 'present',
+    says: "Always sent in the block's scope, though its ABNF prints it optional: its command (; Command:), its grouped AVP (; Within:), or every answer or request (; Messages:).",
   },
   'text-only': {
     printed: 'text-only',
@@ -74,6 +82,11 @@ export const codecs: Record<Exclude<Codec, 'element'>, { words: string; layout: 
   digits: { words: 'decimal digits as text', layout: 'Decimal digits encoded as text characters.' },
   labels: { words: 'labels separated by dots', layout: 'One or more non-empty labels separated by dots, as text.' },
   apn: { words: 'APN: labels separated by dots, or *', layout: 'Labels separated by dots, or the wildcard "*".' },
+  'apn-ni': {
+    words: 'APN Network Identifier (no Operator Identifier)',
+    layout:
+      'An APN Network Identifier as text: labels of letters, digits and hyphens separated by dots, each beginning and ending with a letter or digit, at most 62 characters (63 octets encoded), not beginning with "rac", "lac", "sgsn" or "rnc", not ending in ".gprs", in any case, and never the wildcard "*" (TS 23.003 sections 9.1 and 9.1.1).',
+  },
   'plmn-domain': {
     words: 'mnc<MNC>.mcc<MCC>.3gppnetwork.org',
     layout: '"mnc<MNC>.mcc<MCC>.3gppnetwork.org" (2- or 3-digit MNC, 3-digit MCC, case-insensitive).',
@@ -148,6 +161,17 @@ export const ruleText = {
   membersAtLeastOneOf: 'at least one of',
   membersPresent: 'present',
   membersOnly: 'no members present except',
+  membersAtMostOneOf: 'at most one of',
+  membersAtMostOne: 'at most one',
+  membersExactlyOneOf: 'exactly one of',
+  membersExactlyOne: 'exactly one',
+  /** Before the conditions a `members` or an `occurs` rule holds only where one of holds: "… if Content-Version is present". */
+  ifConditions: ' if ',
+  /** An `occurs` rule: how many instances its scope holds, "exactly one", "exactly 2", "at most 2", "1 to 3", "at least one". */
+  occursExactly: (count: number) => `exactly ${count === 1 ? 'one' : count}`,
+  occursAtMost: (count: number) => `at most ${count === 1 ? 'one' : count}`,
+  occursAtLeast: (count: number) => `at least ${count === 1 ? 'one' : count}`,
+  occursBetween: (low: number, high: number) => `${low} to ${high}`,
   /**
    * The AVP a condition is on: a member of the request, "the request's IDR-Flags", and a member of a grouped AVP,
    * "MIP-Home-Agent-Host in MIP6-Agent-Info", its grouped AVPs outermost first, joined.
@@ -218,6 +242,12 @@ export const ruleText = {
   /** An `absent` rule: "never sent in STR", "never sent in Non-3GPP-User-Data", and with no scope. */
   neverSentIn: (scope: string) => `never sent in ${scope}`,
   neverSent: 'never sent',
+  /** A `present` rule, the AVP required though its ABNF prints it optional: "required in AAR", and with no scope. */
+  requiredIn: (scope: string) => `required in ${scope}`,
+  required: 'required',
+  /** A `present` rule on every answer or request: "required in every answer". */
+  requiredInMessages: (messages: 'answers' | 'requests') =>
+    messages === 'answers' ? 'required in every answer' : 'required in every request',
   /** An `absent` rule on every answer or request: "never sent in an answer". */
   neverSentInMessages: (messages: 'answers' | 'requests') =>
     messages === 'answers' ? 'never sent in an answer' : 'never sent in a request',
@@ -333,10 +363,16 @@ export const constraintsSection = {
   heading: 'Interpreted',
   /**
    * [limit] After the folded heading's count, what the blocks are: how many hold on the name itself and how many are on
-   * other AVPs reading it, "2 on this AVP · 3 reading it", either left out where there are none.
+   * other AVPs reading it, "2 on this AVP · 3 reading it", either left out where there are none; opened on a grouped
+   * AVP's head, how many are on members only its `* [ AVP ]` admits, "2 on its other members".
    */
-  gist: (on: number, reading: number, absent = 0) =>
-    [on > 0 && `${on} on this AVP`, reading > 0 && `${reading} reading it`, absent > 0 && `${absent} never sent`]
+  gist: (on: number, reading: number, absent = 0, members = 0) =>
+    [
+      on > 0 && `${on} on this AVP`,
+      reading > 0 && `${reading} reading it`,
+      absent > 0 && `${absent} never sent`,
+      members > 0 && `${members} on its other members`,
+    ]
       .filter(Boolean)
       .join(' · '),
   /** [limit] Its button opening the help at what they are, at the heading's right, and the button's tooltip. */

@@ -81,6 +81,12 @@ export type CommandFlag = 'REQ' | 'PXY' | 'ERR';
  * - `labels`: one or more non-empty labels separated by dots, as text
  *   (TS 29.272 clause 7.3.32).
  * - `apn`: `labels`, or the wild card APN `*` (TS 29.272 clause 7.3.36).
+ * - `apn-ni`: an APN Network Identifier as text (TS 23.003 clauses 9.1
+ *   and 9.1.1): one or more labels separated by dots, each of letters,
+ *   digits and hyphens, beginning and ending with a letter or digit, 63
+ *   octets at most encoded (62 characters), not beginning with "rac",
+ *   "lac", "sgsn" or "rnc", its last label not "gprs", in any case, and
+ *   never the wild card `*`.
  * - `plmn-domain`: `mnc<MNC>.mcc<MCC>.3gppnetwork.org` (TS 29.272 clause
  *   7.3.105), MNC two or three digits and MCC three.
  * - `epc-plmn-domain`: `epc.mnc<MNC>.mcc<MCC>.3gppnetwork.org` (TS 29.272
@@ -119,6 +125,7 @@ export type Codec =
   | 'digits'
   | 'labels'
   | 'apn'
+  | 'apn-ni'
   | 'plmn-domain'
   | 'epc-plmn-domain'
   | 'ip-address'
@@ -153,13 +160,15 @@ export type IpFilterDirection = 'in' | 'out';
  *   "shall not both be set");
  * - `at-least-one`: at least one is set, or present ("At least one of the
  *   bits 0 and 1 shall be set to 1");
+ * - `exactly-one`: of members, one instance of them in all ("Exactly one
+ *   of either Auth-Application-Id or Acct-Application-Id");
  * - `set`: each is set ("it shall have bit 1 set");
  * - `clear`: each is clear ("shall have bit 0 cleared", "the 4 most
  *   significant bits of the octet ... shall be set to 0");
  * - `only`: none but these is set, or present ("only the bit 9 ... is
  *   meaningful, other bits shall be cleared").
  */
-export type BitsRelation = 'at-most-one' | 'at-least-one' | 'set' | 'clear' | 'only';
+export type BitsRelation = 'at-most-one' | 'at-least-one' | 'exactly-one' | 'set' | 'clear' | 'only';
 /**
  * What a `length` rule counts: the payload's octets, the decimal digits
  * an encoding carries (a TBCD-string's, or a digit string's), or the
@@ -358,8 +367,12 @@ export interface Mention {
  * it. `corrections` is keyed by citation, `TS29.272.py#area-scope-code`
  * or an interpretation's `TS29.272.dadx#imei-digits`.
  * `blocks` are its `; Type:` blocks in file order, by index into `lines`.
+ * `bases` are the documents its header's `; Bases:` line names, by `id`,
+ * in the line's order, each the copy the line's link goes to; a base the
+ * export holds no copy of is left out.
  */
 export interface Document {
+  bases: string[];
   blocks: Block[];
   corrections: {
     [k: string]: Correction;
@@ -573,8 +586,11 @@ export interface ConstraintQuote {
  * `absent-if`, `requires` and `excludes` their `conditions`, alternatives,
  * each conditions joined by `and`;
  * `default` its `value`; `bits` its `relation` and `bits`; `members` its
- * `relation` and `members`; `values` its `values` and `conditions`;
- * `equals` its `reference`; `unique`, `absent` and `text-only` nothing.
+ * `relation`, `members` and `conditions`, none where it always holds;
+ * `values` its `values` and `conditions`;
+ * `equals` its `reference`; `occurs` its `low`, `high` and `conditions`,
+ * none where it always holds; `unique`, `absent`, `present` and
+ * `text-only` nothing.
  */
 export interface ConstraintRule {
   bits?: number[];
@@ -602,6 +618,8 @@ export interface ConstraintRule {
     | 'values'
     | 'equals'
     | 'absent'
+    | 'present'
+    | 'occurs'
     | 'text-only';
   line: number;
   low?: number | null;

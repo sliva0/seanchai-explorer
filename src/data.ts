@@ -97,7 +97,7 @@ const shapes = {
   commands: { commands: 'list' },
   elements: { tables: 'list' },
   tables: { tables: 'record' },
-  baseRules: { bases: 'record', documents: 'record' },
+  baseRules: { bases: 'record', within: 'record', documents: 'record' },
 } satisfies Record<string, Shape>;
 
 export function docLabel(doc: Pick<DocumentSummary, 'specification' | 'version'>): string {
