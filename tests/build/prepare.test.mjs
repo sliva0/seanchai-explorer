@@ -45,7 +45,7 @@ test("prepare uses the export's grammar, the fallback when it has none, and leav
   }
 });
 
-test("prepare keeps the export's command index, and derives the element index from its blocks' described_by and the table index from their ; Table:", async () => {
+test("prepare keeps the export's command index, and derives the element index from its blocks' described_by, the table index from their ; Table: and the index of rules on every answer or request", async () => {
   const exported = fileURLToPath(new URL('../fixtures/export/', import.meta.url));
   prepare(exported);
   const read = async (directory, file) => JSON.parse(await readFile(path.join(directory, file), 'utf8'));
@@ -59,6 +59,11 @@ test("prepare keeps the export's command index, and derives the element index fr
   const tables = await read(path.join(root, 'public/data'), 'tables.json');
   assert.equal(tables.schema_version, 3);
   assert.deepEqual(tables.tables['29328-j20']['6.1.1.2'], { line: 38, section: '6.1.1' }, "each document's tables");
+  assert.deepEqual(
+    await read(path.join(root, 'public/data'), 'base-rules.json'),
+    { schema_version: 3, bases: {}, documents: {} },
+    'the rules on every answer of the bases: the fixture holds none of the documents its own are built on',
+  );
 });
 
 test('prepare refuses an export of another schema than the one the site reads, or one without commands.json', async () => {

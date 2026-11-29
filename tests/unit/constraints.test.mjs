@@ -190,15 +190,20 @@ test("TS 29.272's default, bits, members, unique and values rules are read with 
   ]);
   assert.deepEqual(said('Reachability-Type', 'bits'), ['bit 0 clear', 'bit 1 set']);
   assert.deepEqual(said('eDRX-Cycle-Length-Value', 'bits'), ['bits 4, 5, 6, 7 clear']);
-  assert.deepEqual(said('Terminal-Information', 'members'), ['no members present except IMEI, Software-Version']);
+  assert.deepEqual(said('Terminal-Information', 'members'), [
+    'no members present except IMEI, Software-Version',
+    'no members present except IMEI, Software-Version',
+    'no members present except IMEI, Software-Version',
+    'IMEI present',
+  ]);
   assert.deepEqual(said('Monitoring-Event-Configuration', 'members'), ['SCEF-Realm present']);
   assert.deepEqual(said('Reachability-Information', 'values'), ['is 1 if Monitoring-Type is 1']);
   assert.deepEqual(said('Service-Selection', 'unique'), ['unique across grouped AVP instances']);
   const nor = rules.find(({ avp, rule }) => avp === 'NOR-Flags' && rule.kind === 'default');
   assert.equal(ruleWords(nor.rule, ''), 'defaults to 0 when absent');
-  assert.equal(rules.filter(({ rule }) => rule.kind === 'default').length, 9);
+  assert.equal(rules.filter(({ rule }) => rule.kind === 'default').length, 10);
   const count = kind => rules.filter(({ rule }) => rule.kind === kind).length;
-  assert.deepEqual(['bits', 'members', 'unique', 'values'].map(count), [10, 3, 2, 2]);
+  assert.deepEqual(['bits', 'members', 'unique', 'values'].map(count), [31, 8, 2, 5]);
   assert.deepEqual(said('CSG-Id', 'bits'), ['bits 0, 1, 2, 3, 4 clear']);
 });
 
@@ -225,7 +230,7 @@ test('a block holds wherever its AVP is read, within its grouped AVP, or in its 
 test("TS 29.272's blocks are read with their scope, and only the corrected file has them", async () => {
   const doc = await readFixture('documents/29272-j60.json');
   const raw = await readFixture('documents/29272-j60.raw.json');
-  assert.equal(constraintBlocks(doc).length, 157);
+  assert.equal(constraintBlocks(doc).length, 345);
   assert.equal(constraintBlocks(raw).length, 0);
   assert.equal(interpretedLines(raw).size, 0);
   const context = constraintsFor(doc, 'Context-Identifier', {}).map(item => item.block.section);
@@ -262,6 +267,7 @@ test("a line reading an AVP is marked where the corrected file's blocks hold for
   const message = doc.blocks.find(block => block.type === 'Message' && block.name === 'Delete-Subscriber-Data-Request');
   assert.deepEqual(blockContext(doc, message), {
     command: { name: 'Delete-Subscriber-Data-Request', application: message.command.application_id, section: '7.2.11' },
+    message: 'requests',
   });
   const member = message.rule.members.find(item => item.name === 'Context-Identifier');
   const lines = constraintLines(doc, doc);
@@ -410,7 +416,7 @@ test('a name an interpreted rule reads is its own name, linking to the member it
   markConstraints(doc);
   const named = line => doc.lines[line].tokens.filter(token => token.avp);
   // EPS-User-State in IDA: present-if request/IDR-Flags bit "EPS User State Request" and Result-Code = DIAMETER_SUCCESS
-  const ida = named(1226);
+  const ida = named(1410);
   assert.deepEqual(
     ida.map(token => [token.text, token.constraintRef]),
     [
@@ -420,14 +426,14 @@ test('a name an interpreted rule reads is its own name, linking to the member it
   );
   assert.deepEqual(ida[0].target, { document: '29272-j60', section: '7.3.103' }, "the IDR's member's link");
   assert.equal(
-    doc.lines[1226].tokens.map(token => token.text).join(''),
+    doc.lines[1410].tokens.map(token => token.text).join(''),
     '    present-if request/IDR-Flags bit "EPS User State Request" and Result-Code = DIAMETER_SUCCESS\n',
     'the line as printed',
   );
-  assert.ok(!doc.lines[1226].tokens.some(token => token.avp === 'request'), 'request/ is not a name');
+  assert.ok(!doc.lines[1410].tokens.some(token => token.avp === 'request'), 'request/ is not a name');
   // Visited-Network-Identifier in NOR: present-if MIP6-Agent-Info and not MIP6-Agent-Info/MIP-Home-Agent-Host
   assert.deepEqual(
-    named(1509).map(token => [token.text, token.constraintRef.path.join('/'), token.target?.document]),
+    named(1899).map(token => [token.text, token.constraintRef.path.join('/'), token.target?.document]),
     [
       ['MIP6-Agent-Info', 'MIP6-Agent-Info', '29272-j60'],
       ['MIP6-Agent-Info', 'MIP6-Agent-Info', '29272-j60'],
@@ -436,18 +442,19 @@ test('a name an interpreted rule reads is its own name, linking to the member it
     "each name of the path its own, the member's link where MIP6-Agent-Info's rule gives it",
   );
   assert.equal(markConstraints(doc), true, 'read once a file');
-  assert.equal(named(1226).length, 2, 'not marked twice');
-  const block = constraintBlocks(doc).find(item => item.block.line === 1217).block;
+  assert.equal(named(1410).length, 2, 'not marked twice');
+  const block = constraintBlocks(doc).find(item => item.block.line === 1401).block;
   assert.equal(requestMessage(doc, block).line, 174, "the IDR of the block's application, of the two 7.2.9 prints");
   assert.deepEqual(referenceContext(doc, block, { root: 'request', path: ['IDR-Flags'] }), {
     command: { name: 'Insert-Subscriber-Data-Request', application: 16777251, section: '7.2.9' },
+    message: 'requests',
   });
   assert.deepEqual(referenceContext(doc, block, { root: null, path: ['A', 'B'] }), { within: 'A' });
   const readers = readersFor(doc, 'IDR-Flags', referenceContext(doc, block, { root: 'request', path: ['IDR-Flags'] }));
   assert.deepEqual(
     readers.map(item => item.avp),
-    ['EPS-User-State', 'EPS-Location-Information', 'Local-Time-Zone'],
-    "the IDA's rules reading the IDR's IDR-Flags",
+    ['EPS-User-State', 'EPS-Location-Information', 'Result-Code', 'IDR-Flags'],
+    "the IDA's rules reading the IDR's IDR-Flags, and the IDR's own on it",
   );
   assert.deepEqual(
     readersFor(doc, 'IDR-Flags', { command: { name: 'Insert-Subscriber-Data-Answer', section: '7.2.10' } }),
@@ -468,6 +475,7 @@ test("TS 29.273's blocks hold in the print their Command-Section names, and an a
   const swa = message('4.2.2.1.2');
   assert.deepEqual(blockContext(doc, sta), {
     command: { name: 'Diameter-EAP-Answer', application: 16777250, section: '5.2.2.1.2' },
+    message: 'answers',
   });
   const wlcp = blockContext(doc, sta);
   assert.deepEqual(
@@ -478,8 +486,8 @@ test("TS 29.273's blocks hold in the print their Command-Section names, and an a
     constraintsFor(doc, 'WLCP-Key', { ...wlcp, command: { ...wlcp.command, section: '6.2.2.1.1.2' } }).map(
       item => item.block.section,
     ),
-    ['5.2.3.33'],
-    "SWd's print of the command under the same application holds only the AVP's own clause",
+    ['5.1.2.1.1', '5.2.3.33'],
+    "SWd's print of the command under the same application holds its own block and the AVP's own clause",
   );
   const members = rule => new Set(rule.members.map(member => member.name));
   const absentHere = commandConstraints(doc, blockContext(doc, sta), members(sta.rule));
@@ -488,7 +496,11 @@ test("TS 29.273's blocks hold in the print their Command-Section names, and an a
     [['Auth-Session-State', '5.2.4']],
     "STa's DEA leaves Auth-Session-State to its * [ AVP ]",
   );
-  assert.deepEqual(commandConstraints(doc, blockContext(doc, swa), members(swa.rule)), [], "not SWa's");
+  assert.deepEqual(
+    commandConstraints(doc, blockContext(doc, swa), members(swa.rule)).map(item => [item.avp, item.block.section]),
+    [['Auth-Session-State', '4.2.4']],
+    "SWa's its own clause's",
+  );
   const lines = constraintLines(doc, doc);
   const wildcard = sta.rule.members.find(member => member.name === 'AVP').line;
   assert.ok(lines.get(wildcard).some(item => item.avp === 'Auth-Session-State'));
@@ -498,12 +510,16 @@ test("TS 29.273's blocks hold in the print their Command-Section names, and an a
     markTitle(doc, doc, wildcard, lines.get(wildcard)).join('\n'),
   );
   const swaWildcard = swa.rule.members.find(member => member.name === 'AVP').line;
-  assert.ok(!lines.has(swaWildcard), "SWa's DEA has no such block");
+  assert.deepEqual(
+    lines.get(swaWildcard).map(item => item.block.section),
+    ['4.2.4'],
+    "SWa's DEA's own block, not STa's",
+  );
   // ; Command-Section: and ; Request-Section: of an Interpreted Constraints block link to their clauses.
   const linked = (line, section) => doc.lines[line].tokens.find(token => token.text === section)?.target;
-  assert.deepEqual(linked(5359, '9.2.2.2.2'), { document: '29273-j20', section: '9.2.2.2.2' });
-  assert.deepEqual(linked(5360, '9.2.2.2.1'), { document: '29273-j20', section: '9.2.2.2.1' });
-  const block = constraintBlocks(doc).find(item => item.block.line === 5355);
+  assert.deepEqual(linked(6241, '9.2.2.2.2'), { document: '29273-j20', section: '9.2.2.2.2' });
+  assert.deepEqual(linked(6242, '9.2.2.2.1'), { document: '29273-j20', section: '9.2.2.2.1' });
+  const block = constraintBlocks(doc).find(item => item.block.line === 6237);
   assert.equal(block.scope.commandSection, '9.2.2.2.2');
   assert.equal(block.scope.requestSection, '9.2.2.2.1');
   assert.equal(requestMessage(doc, block.block).section, '9.2.2.2.1');

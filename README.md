@@ -43,8 +43,13 @@ connection leaves the plugin as it was; anywhere else it sets this
 site's address in the file as its download and install commands fetch it, saying in a sentence
 why. It says what a finding's line is, `Severity:
 place: problem [source]`, and which expert info field and filter each severity has: an
-error `seanchai.violation`, a warning `seanchai.warning`, a note `seanchai.note`, and an
-interpreted constraint broken a note too, under `seanchai.interpreted`.
+error `seanchai.violation`, a warning `seanchai.warning`, a note `seanchai.note`, an
+interpreted constraint broken a note too, under `seanchai.interpreted`, and one broken in
+another print of the command that reads the message as well, which the plugin shows after the
+findings under "Also read as …" and does not count, a Chat under `seanchai.other_interpreted`,
+the messages with one `seanchai.other_reading`; a finding is on its AVP's octets, an AVP its
+parent holds more than once numbered in its place, `APN-Configuration[3]`, and a warning is
+also the E bit against the Result-Code or a DiameterIdentity's character no host name holds.
 
 ## Mouse
 
@@ -210,8 +215,15 @@ else; its quotes' `Source` opens that PDF where the build holds it, and where it
 there is no `Source`. The raw text has none.
 "Interpreted" in a document toolbar hides them and shows them again, kept in the browser
 for every document; a move to a line among them shows them for that page. A block holds
-for its AVP wherever the document reads it, within a grouped AVP (`; Within:`), or in a
-command (`; Command:`). A member, table row or Information Elements row reading an AVP
+for its AVP wherever the document reads it, within a grouped AVP (`; Within:`), for one
+application's messages where `; Application-ID:` follows it, said in its scope line, "within
+Supported-Features, in 3GPP Sh/Ph messages", in a command (`; Command:`), or in every answer
+or request (`; Messages: answers` or `requests`), said "in every answer": as RFC 6733's
+"The Destination-Realm AVP MUST NOT be present in answer messages", "never sent in an
+answer", in each answer of its own and of every document built on it, as its `; Bases:`
+line says, through another too, but where that document has a block of its own on the AVP
+in the command, which sets it aside (Seanchaí's constraints.md, "Precedence"); an
+`<answer-message>`'s members hold only those reading no request, as it answers any. A member, table row or Information Elements row reading an AVP
 that blocks hold for there has a ¶ after its line, a paragraph's mark for a rule read from
 prose, beside any category. Its title says where the rules were read from, "From this row's
 description:", "From this member's description in table 5.2.2.2.1/1" or "From the prose of
@@ -229,7 +241,11 @@ for `bits`, of an unsigned integer or an OctetString's octets read as one big-en
 number, "at least one of A, B present" or "no members present except IMEI, Software-Version"
 for `members`, "unique across APN-Configuration instances" for `unique` within one,
 "is 1 if Monitoring-Type is 1" for `values`, "holds the same value as the request's User-Name"
-for `equals`, "never sent in STR" for `absent`), with its quote, one line ending in an
+for `equals`, "never sent in STR" for `absent`, an IP filter in its codec's words and the
+restrictions its clause adds, "IP filter rule (permit, no options): out only; source an
+address or “any”, ports: a single port or range; destination an address or “assigned”",
+a Feature-List's bit by its features table's name "Feature-List has feature “Update-Eff”"),
+with its quote, one line ending in an
 ellipsis where it is longer, its title the whole sentence, which a click, Enter or Space opens
 whole and closes again, and where the pane shows the document a `Source` button sending the
 pane to that sentence, as the block's place's `Show in source` does to its first: the PDF
@@ -262,7 +278,8 @@ line, `request` and `/` scoped apart and no names: it links to the member it is,
 grouped AVP before it, the request or the block's command, and its popup says so, `Here:
 member of the request, read by an interpreted rule on EPS-User-State`, with `Member` going
 to that line. A value or bit a rule names is the name of its row where the document lists it, in
-a value table or its AVP's `Enumerated AVP` block: `3GPP_PS_DATA_OFF_CHANGE`, or in its quotes
+a value table, its AVP's `Enumerated AVP` block, or for a Feature-List's feature the features
+table of the list the rule holds Feature-List-ID to (TS 29.329's `Update-Eff`): `3GPP_PS_DATA_OFF_CHANGE`, or in its quotes
 `"H(E)NB_LOCAL_IP_ADDRESS_CHANGE"`, a link, a popup and a place in the source as the row's own
 name is; one another document defines, as TS 29.336's Monitoring-Type values in TS 29.128's
 rules or RFC 6733's `DIAMETER_SUCCESS` in most documents', is a link to its row there, by the
@@ -296,11 +313,16 @@ blocks of its document say it is never sent in, other than where it is read, `ne
 CER, CEA, DPR, DPA, DWR, DWA, RAA, ASR and 3 more`, each a link to its block, a command
 named twice with its print's clause, `DER (5.2.2.1.1)`, and the heading counts them,
 `11 never sent`; its Uses name the command of each such block, `10.1 · in CER · ; AVP:
-Acct-Interim-Interval`. A block of a document with one edition, an RFC's,
+Acct-Interim-Interval`; a block saying it is never sent in every answer is `every answer`
+there. A block of a document with one edition, an RFC's,
 names no `; Versions:`, and nothing reads it. An `encoding element` rule names another document's
-element; where the corpus holds that document, its name links to it, and a `members`
+element; where the corpus holds that document, its name links to it, to the clause where it
+is the block's own document, as TS 29.212's own Framed-IPv6-Prefix layout of clause 5b.4.0,
+and a `members`
 rule's names link to their AVPs as the text's do. Under an element rule, what its layout
-means for the value where that is short, "1 to 8 octets", "an integer 0 to 255"; only the
+means for the value where that is short, "1 to 8 octets", "an integer 0 to 255", a text
+template's fields, "<NSAPI> (NSAPI 1 hexadecimal digits)", or the template alone where
+they are long, "<MCC><MNC><LAC><RAC>", its title the whole check; only the
 inspector says, under a closed `Checking`, what the corpus's element registry says of it:
 what the element is, what the Wireshark plugin checks of it and how far ("full layout",
 "partly", "length only", or not checked), what that leaves unchecked and why, and the
@@ -313,11 +335,18 @@ its origin, its scope line and `From` naming that document, `wherever used · TS
 another document defines shows that document's blocks within it, once loaded, where this
 one has none of its own there, as RFC 6733's on Vendor-Specific-Application-Id's
 Auth-Application-Id in TS 29.154's rule reading it (Seanchaí's constraints.md, "Precedence").
-The ¶ marks are of the document's own blocks only, as its lines are drawn before any other
-document is loaded. The help says what each kind of rule says, as the text prints one, what
-each encoding's codec is, and above them, in two short paragraphs, what they are and how far
-to trust them, and how the site shows them and the Wireshark plugin checks them, which the
-section's "What is this?" opens it at;
+The ¶ marks are of the document's own blocks, as its lines are drawn before any other
+document is loaded, and of the blocks on every answer or request of the documents it is built
+on, which `base-rules.json` holds with their lines, fetched with the first document: in
+TS 29.272's ULA, Session-Id's ¶ says "From RFC 6733 section 6.2, in every answer: present if
+the request's Session-Id is present; holds the same value as the request's Session-Id", its
+`* [ AVP ]` line's "Destination-Realm: never sent in an answer", and the popups list them
+beside the document's own, their scope line naming the base document, `in every answer · RFC
+6733 · 6.2`, and `From` going to the block there. The help says what each kind of rule says,
+as the text prints one, what each encoding's codec is, and above them, in three short
+paragraphs, what they are and how far to trust them, how the site shows them and the
+Wireshark plugin checks them, and where a block holds, which the section's "What is this?"
+opens it at;
 [docs/constraints.md](https://github.com/sliva0/seanchai/blob/main/docs/constraints.md)
 says more, but the site links to no documentation. Search has no entries of its own for them, as the export
 gives none: their lines are found as any line of text is.
@@ -474,7 +503,7 @@ themselves 0.2.0 and 2026.11.12:
   "seanchai": "0.2.0",
   "seanchai-corpus": "2026.11.12",
   "repository": "https://github.com/sliva0/seanchai",
-  "commit": "10f070f505cba9ad77dcc8b8a2f2fc404e5331d8"
+  "commit": "3dd68d5914ce59bf5e88101a2df8698eef2a773f"
 }
 ```
 

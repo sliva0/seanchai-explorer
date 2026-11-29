@@ -42,7 +42,7 @@ export const ruleKinds: Record<ConstraintRule['kind'], { printed: string; says: 
   },
   absent: {
     printed: 'absent',
-    says: "Never sent in the block's scope: its command (; Command:), its grouped AVP (; Within:), or anywhere the document uses it.",
+    says: "Never sent in the block's scope: its command (; Command:), its grouped AVP (; Within:), every answer or request (; Messages:), or anywhere the document uses it.",
   },
   'text-only': {
     printed: 'text-only',
@@ -88,7 +88,7 @@ export const codecs: Record<Exclude<Codec, 'element'>, { words: string; layout: 
   },
   'time-zone': {
     words: 'time zone offset from UTC (15-minute units)',
-    layout: 'Signed decimal offset from UTC in 15-minute units (for example, "+8").',
+    layout: 'Signed decimal offset from UTC in 15-minute units (for example, "+8"; a zero offset is "+0", never "-0").',
   },
   'mac-address': {
     words: 'MAC address as text (00-10-A4-23-19-C0)',
@@ -98,22 +98,17 @@ export const codecs: Record<Exclude<Codec, 'element'>, { words: string; layout: 
   'ip-filter': {
     words: 'IP filter rule (permit, no options)',
     layout:
-      'An IPFilterRule as TS 29.212 restricts it: "permit", the direction "in" or "out", a protocol number or "ip", "from" a source and "to" a destination, each "any", "assigned" or an IPv4 or IPv6 address with an optional mask width, then optional ports and port ranges; no options and no "!" (RFC 6733 section 4.3.1, as TS 29.212 section 5.3.34 restricts it).',
-  },
-  'ip-filter-out': {
-    words: 'IP filter rule of direction out',
-    layout:
-      'An IP filter rule as TS 29.212 restricts it, of the direction "out" (for example, "permit out 17 from 192.0.2.10/32 5060 to assigned"; TS 29.212 sections 5.3.13, 5.3.54 and 5.4.2).',
-  },
-  'ip-filter-flow': {
-    words: 'IP filter rule describing one flow',
-    layout:
-      'An IP filter rule as TS 29.212 restricts it, describing one IP flow: no "assigned", and the source port, where given, a single port, not a list or range (for example, "permit in 17 from 192.0.2.10 5060 to 198.51.100.7 5060"; RFC 6733 section 4.3.1, as TS 29.214 section 5.3.8 restricts it).',
+      'An IPFilterRule as TS 29.212 restricts it: "permit", the direction "in" or "out", a protocol number or "ip", "from" a source and "to" a destination, each "any", "assigned" or an IPv4 or IPv6 address with an optional mask width, then optional ports, a list of ports and port ranges; no options and no "!" (RFC 6733 section 4.3.1, as TS 29.212 section 5.3.34 restricts it). A clause may restrict it further: one direction, the keywords each address may be, and the ports one port, or one port or one range (TS 29.212 sections 5.3.13, 5.3.54 and 5.4.2, TS 29.214 section 5.3.8, ETSI TS 183 017 section 7.3.17).',
   },
   'session-id': {
-    words: "Session-Id: the sender's DiameterIdentity first",
+    words: "Session-Id: the sender's DiameterIdentity first, then “;” and more",
     layout:
-      'A Session-Id as text: the sender\'s DiameterIdentity first, then nothing, or a ";" and any text (for example, "aaa.example.com;1876543210;523"; RFC 6733 sections 8.8 and 9.8.5).',
+      'A Session-Id as text: the sender\'s DiameterIdentity (a host name in ASCII: labels of letters, digits and inner hyphens, at most 63 octets each and 255 in all), then a ";" and the rest, any text of at least one character (for example, "aaa.example.com;1876543210;523"; RFC 6733 sections 8.8 and 9.8.5).',
+  },
+  base64: {
+    words: 'base64 text',
+    layout:
+      'Text in base64: characters of its alphabet, four to a group, the last group padded with "=" (for example, "c2VhbmNoYWk="; RFC 4648 section 4, as TS 29.214 section 5.3.77 names it).',
   },
   element: {
     layout:
@@ -167,6 +162,9 @@ export const ruleText = {
    */
   hasBit: (avp: string, bit: string) => `${avp} has bit ${bit} set`,
   lacksBit: (avp: string, bit: string) => `${avp} does not have bit ${bit} set`,
+  /** A Feature-List's bit by its features table's name: "Feature-List has feature “Update-Eff”". */
+  hasFeature: (avp: string, feature: string) => `${avp} has feature ${feature}`,
+  lacksFeature: (avp: string, feature: string) => `${avp} does not have feature ${feature}`,
   is: (avp: string, value: string) => `${avp} is ${value}`,
   isNot: (avp: string, value: string) => `${avp} is not ${value}`,
   equalsOther: (avp: string, other: string) => `${avp} equals ${other}`,
@@ -220,6 +218,9 @@ export const ruleText = {
   /** An `absent` rule: "never sent in STR", "never sent in Non-3GPP-User-Data", and with no scope. */
   neverSentIn: (scope: string) => `never sent in ${scope}`,
   neverSent: 'never sent',
+  /** An `absent` rule on every answer or request: "never sent in an answer". */
+  neverSentInMessages: (messages: 'answers' | 'requests') =>
+    messages === 'answers' ? 'never sent in an answer' : 'never sent in a request',
   /** A rule no checker can run on one message. */
   textOnly: 'cannot be checked on a single message',
 };
@@ -251,13 +252,46 @@ export const elementText = {
   mark: (depth: string) => (depth === 'none' ? '  Not checked' : `  Checked: ${elementDepth(depth)}`),
 };
 
+/**
+ * An `ip-filter` rule's further restrictions, after the codec's words: "IP filter rule (permit, no options): out only;
+ * source an address or “any”, ports: a single port or range; destination an address or “assigned”".
+ */
+export const filterText = {
+  /** The codec's words and the restrictions, joined. */
+  restricted: (codec: string, parts: string) => `${codec}: ${parts}`,
+  join: '; ',
+  /** The one direction it takes: "out only". */
+  direction: (direction: string) => `${direction} only`,
+  /** An end: what its address may be, and the ports' form where restricted. */
+  source: (address: string, ports?: string) => `source ${address}${ports ? `, ports: ${ports}` : ''}`,
+  destination: (address: string, ports?: string) => `destination ${address}${ports ? `, ports: ${ports}` : ''}`,
+  /** What an end's address may be beside an address: none, “any”, “assigned”, or both. */
+  address: (keywords: string[]) =>
+    keywords.length === 0
+      ? 'an address only'
+      : keywords.length === 1
+        ? `an address or ${keywords[0]}`
+        : `an address, ${keywords.slice(0, -1).join(', ')} or ${keywords[keywords.length - 1]}`,
+  /** The ports' form: one port, or one port or one range. */
+  ports: { port: 'a single port', 'port-or-range': 'a single port or range', ports: 'ports and ranges' },
+};
+
 /** How far an element is checked, in plain words; a depth the export adds later is said as it names it. */
 export const elementDepth = (depth: string) => elementText.depth[depth] ?? depth;
 
-/** Where a block's rules hold, in the Interpreted section's scope line: "within APN-Configuration", "in DSR". */
+/**
+ * Where a block's rules hold, in the Interpreted section's scope line: "within APN-Configuration", "in DSR", "in every
+ * answer"; a block within a grouped AVP for one application, "within Supported-Features, in SWm messages", which a ¶'s
+ * title says too after where the block was read from.
+ */
 export const scopeText = {
   within: (name: string) => `within ${name}`,
+  withinFor: (name: string, application: string) => `within ${name}, in ${application} messages`,
+  messagesOf: (application: string) => `in ${application} messages`,
   in: (command: string) => `in ${command}`,
+  every: (messages: 'answers' | 'requests') => (messages === 'answers' ? 'in every answer' : 'in every request'),
+  /** An application the corpus's registries do not name, by its id. */
+  application: (id: number) => `application ${id}`,
   wherever: 'wherever used',
 };
 
@@ -268,6 +302,10 @@ export const scopeText = {
 export const markText = {
   /** Headings, each followed by a colon. */
   fromClause: (section: string) => `From the prose of section ${section}`,
+  /** A base document's block, which holds in every answer or request of the documents built on it. */
+  fromDocument: (document: string, section: string) => `From ${document} section ${section}`,
+  /** A heading and where its blocks hold, where the line alone does not say: "…, in every answer". */
+  qualified: (heading: string, scope: string) => `${heading}, ${scope}`,
   fromThisRow: "From this row's description",
   fromMemberRow: (table: string) => `From this member's description in table ${table}`,
   fromRow: (table: string) => `From its row's description in table ${table}`,
@@ -337,6 +375,8 @@ export const constraintsSection = {
    */
   absentIn: 'never sent in: ',
   absentInTitle: (command: string, section: string) => `Never sent in ${command}: the block in ${section}`,
+  /** In that line, a block on every answer or request: "every answer". */
+  everyMessage: (messages: 'answers' | 'requests') => (messages === 'answers' ? 'every answer' : 'every request'),
   /** One of those commands where the line names it more than once, with the clause printing it or else the block's. */
   absentInClause: (command: string, clause: string) => `${command} (${clause})`,
   /** In a popup's Uses, before a line of an Interpreted Constraints block scoped to a command: "in CER". */

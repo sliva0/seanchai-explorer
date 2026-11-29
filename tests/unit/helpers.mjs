@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Window } from 'happy-dom';
+import { baseRuleIndex } from '../../src/base-rules.ts';
 import { elementIndex } from '../../src/elements.ts';
 import { tableIndex } from '../../src/tables.ts';
 import { nodeName as named } from '../setup.mjs';
@@ -53,7 +54,9 @@ globalThis.cancelAnimationFrame ??= () => {};
  * `width` is the viewport, `transform` changes a data file before the page reads it, `text` replaces a text source,
  * `session` is what the tab's storage already holds, `clickTarget` the stored place a click on a name goes to first,
  * `commands` whether the export has its command index, `elements` whether the build derived an index of Information
- * Elements tables, `plugin` whether it has the Wireshark plugin, whose text
+ * Elements tables, `baseRules` whether to serve `tests/fixtures/base-rules.json`, the rules on every answer or request
+ * of RFC 6733 and the others the fixture's documents are built on, cut from a real export, where the fixture's own
+ * documents give none, `plugin` whether it has the Wireshark plugin, whose text
  * `transform` is given too, `serve` answers a fetched path in the fixture's place where it returns a response, and
  * `prepare` runs on the page before it starts.
  */
@@ -72,6 +75,7 @@ export async function boot({
   text,
   commands = true,
   elements = true,
+  baseRules = false,
   plugin = true,
   transform = (_path, data) => data,
   serve = () => undefined,
@@ -124,6 +128,14 @@ export async function boot({
         index.documents.map(async doc => ({ ...(await readFixture(doc.path)), id: doc.id })),
       );
       return { ok: true, json: async () => transform(path, tableIndex(documents, index.schema_version)) };
+    }
+    if (path === 'data/base-rules.json') {
+      if (baseRules) return { ok: true, json: async () => transform(path, await readFixture('../base-rules.json')) };
+      const index = await readFixture('index.json');
+      const documents = await Promise.all(
+        index.documents.map(async doc => ({ ...(await readFixture(doc.path)), id: doc.id })),
+      );
+      return { ok: true, json: async () => transform(path, baseRuleIndex(documents, index.schema_version)) };
     }
     if (path === 'data/elements.json')
       return elements

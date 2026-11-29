@@ -425,13 +425,14 @@ async function start(site: Site, highlighter: ReturnType<typeof createHighlighte
           if (generation === request) draw({ page: { kind: 'loading', label: site.label(meta) } });
         }, 150);
         // The command and element indexes come with the first document, for its commands' names to know where they
-        // go and its members what tables say of them.
+        // go and its members what tables say of them, and the rules on every answer or request of its bases.
         const [doc, raw] = await Promise.all([
           site.loadDocument(meta.id),
           parsed.raw && meta.raw ? site.loadRaw(meta.id) : undefined,
           site.loadCommands(),
           site.loadElements(),
           site.loadTables(),
+          site.loadBaseRules(),
         ]).finally(() => clearTimeout(loading));
         if (generation !== request) return;
         sourcePane.mount(doc);

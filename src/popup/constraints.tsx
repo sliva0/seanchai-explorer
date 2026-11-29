@@ -8,6 +8,7 @@ import type { DadFile } from '../blocks.ts';
 import {
   ABSENT_GROUP,
   LIST_SHOWN,
+  baseConstraints,
   blockContext,
   commandConstraints,
   constraintBlocks,
@@ -42,7 +43,17 @@ import type { Block, ConstraintRule, Document, ElementEntry, ElementSource } fro
 import type { PopupRequest } from './root.tsx';
 import { quoteNeedle } from '../quote-text.ts';
 import { Counted, placeRows, TableLink } from './shared.tsx';
-import { constraintsSection, elementDepth, elementText, ruleText } from '../text/rules.ts';
+import { constraintsSection, elementDepth, elementText, ruleText, scopeText } from '../text/rules.ts';
+
+/** An application as the corpus's registries name it, by its id: "3GPP SWm", else "application 16777264". */
+export const applicationName = (site: Site) => (id: number) =>
+  site.commands()?.applications[String(id)] ?? scopeText.application(id);
+
+/**
+ * The document a block is listed with: the one it is in, a base document as `base-rules.json` holds it, which the
+ * popup reads as it reads a document, its blocks' lines alone.
+ */
+const homeOf = (doc: Document, item: ConstraintBlock) => (item.home as Document | undefined) ?? doc;
 
 /**
  * Where a use reads its name: in the command or grouped AVP of its block, or wherever; a name an interpreted rule reads
@@ -70,7 +81,10 @@ export function constraintsHere(
   const { doc, token } = request;
   const name = token.avp!;
   const context = useContext(request.file, use);
-  const found = constraintsFor(doc, name, context).map(item => ({ doc, item }));
+  const found = constraintsFor(doc, name, context, baseConstraints(site.baseRules(), doc.id)).map(item => ({
+    doc: homeOf(doc, item),
+    item,
+  }));
   const listed = [...found];
   const away = token.target && token.target.document !== doc.id ? site.held(token.target.document) : undefined;
   if (away && !found.some(({ item }) => unscoped(item)))
@@ -98,6 +112,7 @@ export function groupedOriginOf(request: PopupRequest, use: Use | undefined): st
 /** Whether two blocks hold in the same place: the same grouped AVP, or the same print of the same command. */
 const sameScope = ({ scope: a }: ConstraintBlock, { scope: b }: ConstraintBlock) =>
   (a.within ?? '') === (b.within ?? '') &&
+  a.messages === b.messages &&
   (a.command ?? '').toLowerCase() === (b.command ?? '').toLowerCase() &&
   a.application === b.application &&
   a.commandSection === b.commandSection;
@@ -142,7 +157,9 @@ function ScopeLine({
   label?: string;
 }) {
   const short = (name: string) => shortName(site, doc, name);
-  const words = bare ? [avp] : [on && constraintsSection.ruleOn(avp), scopeWords({ scope }, short)];
+  const words = bare
+    ? [avp, scope.messages && scopeWords({ scope })]
+    : [on && constraintsSection.ruleOn(avp), scopeWords({ scope }, short, applicationName(site))];
   return (
     <div class="constraint-scope">
       {[...words, label, block.section].filter(Boolean).join(' · ')}
@@ -221,7 +238,9 @@ const Pieces = ({ pieces }: { pieces: WordPiece[] }) => (
 
 /**
  * A rule in words, an element rule's document a link to its newest edition where the corpus holds it, TS 24.008 text
- * where it does not, and a `members` rule's names links to their AVPs. A `unique` or `absent` rule is said of `where`.
+ * where it does not, or where it is the block's own document, as TS 29.212's own Framed-IPv6-Prefix layout of clause
+ * 5b.4.0, to that clause there; a `members` rule's names links to their AVPs. A `unique` or `absent` rule is said of
+ * `where`.
  */
 function RuleText({
   site,
@@ -246,13 +265,18 @@ function RuleText({
       </>
     );
   const held = rule.kind === 'encoding' && rule.codec === 'element' && rule.document;
-  const doc = held ? newestOf(site.index.documents, rule.document!) : undefined;
+  const self = held ? site.summary(file.id) : undefined;
+  const own = self?.reference === rule.document && rule.clause ? self : undefined;
+  const doc = own ?? (held ? newestOf(site.index.documents, rule.document!) : undefined);
   if (!doc) return <Pieces pieces={rulePieces(rule, printed, where)} />;
   const { before, after } = elementParts(rule);
   return (
     <>
       {`${before} `}
-      <a class="constraint-document" href={routeFor({ document: doc.id })}>
+      <a
+        class="constraint-document"
+        href={routeFor(own ? { document: own.id, section: rule.clause! } : { document: doc.id })}
+      >
         {site.label(doc)}
       </a>
       {after && ` ${after}`}
@@ -378,15 +402,25 @@ function showConstraintsHelp() {
 /** What the section is, in two sentences: the title of its button opening the help there. */
 export const INTERPRETED_NOTE = constraintsSection.aboutTitle;
 
+/** How long a few words of an element's check are, at most, beside its rule. */
+const SHORT_CHECK = 40;
+
 /**
  * What an element's layout means for the value, where it says it in a few words: the first part of what the plugin
- * checks, "1 to 8 octets", "an integer 0 to 255", "at least 2 octets", and nothing for a longer account or one checking
- * nothing.
+ * checks, "1 to 8 octets", "an integer 0 to 255", "at least 2 octets"; of a text template, the template and its fields
+ * where short, "<NSAPI> (NSAPI 1 hexadecimal digits)", else the template alone, "<MCC><MNC><LAC><RAC>", whose fields,
+ * of two widths too ("MNC 2 or 3 digits"), the inspector says; nothing for a longer account or one checking nothing.
  */
 export function shortCheck(entry: ElementEntry): string | undefined {
   if (entry.depth === 'none') return undefined;
   const first = entry.check.split(';')[0].trim();
-  return first.length <= 40 && /^(an integer |at least |at most |\d)/.test(first) ? first : undefined;
+  if (first.startsWith('<')) {
+    const fields = first.replace(/, in any case$/, '');
+    if (fields.length <= SHORT_CHECK) return fields;
+    const template = first.match(/^(?:<[^<>\s]+>|[^\s<>(]+)+(?=\s|$)/)?.[0];
+    return template && template.length <= SHORT_CHECK ? template : undefined;
+  }
+  return first.length <= SHORT_CHECK && /^(an integer |at least |at most |\d)/.test(first) ? first : undefined;
 }
 
 /** A terse tag after a rule on what the Wireshark plugin makes of it, its tooltip saying more. */
@@ -545,22 +579,31 @@ function AbsentGroup({
 }
 
 /**
- * The blocks of the document saying only that a name is never sent in a command, but for those holding where it is
- * read, `found`: RFC 6733's table 10.1 says so of most of its AVPs in each of its own commands.
+ * The blocks of the document saying only that a name is never sent in a command, or in every answer or request, but
+ * for those holding where it is read, `found`: RFC 6733's table 10.1 says so of most of its AVPs in each of its own
+ * commands, and section 6.5 of Destination-Host in every answer.
  */
 export function absentElsewhere(request: Pick<PopupRequest, 'doc' | 'token'>, found: { item: ConstraintBlock }[]) {
   const held = new Set(found.map(({ item }) => item.block));
   return constraintBlocks(request.doc).filter(
-    item => item.avp === request.token.avp && !!item.scope.command && onlyAbsent(item) && !held.has(item.block),
+    item =>
+      item.avp === request.token.avp &&
+      (!!item.scope.command || !!item.scope.messages) &&
+      onlyAbsent(item) &&
+      !held.has(item.block),
   );
 }
 
 /**
- * Those blocks as one line: "never sent in: CER, CEA, DWR", each command a link to its block, folded after a few; a
- * command named more than once with its clause, "DEA (5.2.4), DEA (7.2.4)", as TS 29.273 says so of each application.
+ * Those blocks as one line: "never sent in: CER, CEA, DWR, every answer", each command a link to its block, folded
+ * after a few; a command named more than once with its clause, "DEA (5.2.4), DEA (7.2.4)", as TS 29.273 says so of
+ * each application.
  */
 function AbsentIn({ site, doc, items }: { site: Site; doc: Document; items: ConstraintBlock[] }) {
-  const short = (item: ConstraintBlock) => shortName(site, doc, item.scope.command!);
+  const short = (item: ConstraintBlock) =>
+    item.scope.messages
+      ? constraintsSection.everyMessage(item.scope.messages)
+      : shortName(site, doc, item.scope.command!);
   const counts = new Map<string, number>();
   for (const item of items) counts.set(short(item), (counts.get(short(item)) ?? 0) + 1);
   return (
@@ -732,7 +775,11 @@ function ConstraintGroup({
                     )}
                     {(value || tags.length > 0) && (
                       <span class="constraint-meta">
-                        {value && <span class="constraint-value">{value}</span>}
+                        {value && (
+                          <span class="constraint-value" title={value === entry!.check ? undefined : entry!.check}>
+                            {value}
+                          </span>
+                        )}
                         {tags}
                       </span>
                     )}
@@ -880,11 +927,11 @@ export function CommandConstraintFacts({
   members: Set<string>;
   inline?: boolean;
 }) {
-  const found = commandConstraints(doc, context, members);
+  const found = commandConstraints(doc, context, members, baseConstraints(site.baseRules(), doc.id));
   if (!found.length) return null;
   const placeRow = placeRows(site, pane, { ...request, raw: false });
   // Many AVPs never sent in the command, as RFC 6733's table 10.1 says of dozens in CER, are said in one line.
-  const absent = found.filter(onlyAbsent);
+  const absent = found.filter(item => !!item.scope.command && onlyAbsent(item));
   const grouped = absent.length >= ABSENT_GROUP;
   const rest = grouped ? found.filter(item => !absent.includes(item)) : found;
   return (
@@ -896,11 +943,11 @@ export function CommandConstraintFacts({
       {grouped && <AbsentGroup site={site} placeRow={placeRow} request={request} doc={doc} items={absent} />}
       {rest.map(item => (
         <ConstraintGroup
-          key={`${doc.id}:${item.block.line}`}
+          key={`${homeOf(doc, item).id}:${item.block.line}`}
           site={site}
           placeRow={placeRow}
           request={request}
-          listed={{ doc, item, bare: true }}
+          listed={{ doc: homeOf(doc, item), item, bare: true }}
           here={false}
           inline={inline}
           pane={pane}

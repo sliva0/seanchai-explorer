@@ -1,7 +1,15 @@
 // The values an interpreted rule names, linked to their rows; a block's ; Command: to its print; the newer codecs.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { constraintBlocks, markConstraints, namedValues, ruleNote, ruleWords } from '../../src/constraints.ts';
+import {
+  constraintBlocks,
+  filterParts,
+  markConstraints,
+  namedValues,
+  ruleNote,
+  ruleWords,
+} from '../../src/constraints.ts';
+import { codecs } from '../../src/text/rules.ts';
 import { tableIndex } from '../../src/tables.ts';
 import { enumeratedTables, namedValueRow, valueRowAt } from '../../src/values.ts';
 import { readFixture } from './helpers.mjs';
@@ -287,16 +295,116 @@ test('a value of digits only is quoted in words, as it would read as a number; a
   );
 });
 
-test('the IP filter codecs are said in words, with their layouts for a title', () => {
+test('an IP filter is said in words with the restrictions its clause adds, and its layout for a title', () => {
+  const filter = (restrictions, printed = 'encoding ip-filter …') =>
+    ruleWords({ kind: 'encoding', codec: 'ip-filter', filter: restrictions, line: 0 }, printed);
   assert.equal(words({ kind: 'encoding', codec: 'ip-filter' }), 'IP filter rule (permit, no options)');
-  assert.equal(words({ kind: 'encoding', codec: 'ip-filter-out' }), 'IP filter rule of direction out');
-  assert.equal(words({ kind: 'encoding', codec: 'ip-filter-flow' }), 'IP filter rule describing one flow');
-  assert.match(ruleNote({ kind: 'encoding', codec: 'ip-filter-flow', line: 0 }), /no "assigned"/);
+  // TS 29.212 clause 5.3.72's Flow-Description within Routing-Filter: encoding ip-filter out
+  assert.equal(filter({ direction: 'out' }), 'IP filter rule (permit, no options): out only');
+  // TS 29.212 clause 5.4.2's: encoding ip-filter out from any port-or-range to assigned port-or-range
+  assert.equal(
+    filter({
+      direction: 'out',
+      source: { keywords: ['any'], ports: 'port-or-range' },
+      destination: { keywords: ['assigned'], ports: 'port-or-range' },
+    }),
+    'IP filter rule (permit, no options): out only; source an address or “any”, ports: a single port or range; ' +
+      'destination an address or “assigned”, ports: a single port or range',
+  );
+  // TS 29.214 clause 5.3.8's: encoding ip-filter from any port to any
+  assert.equal(
+    filter({ source: { keywords: ['any'], ports: 'port' }, destination: { keywords: ['any'] } }),
+    'IP filter rule (permit, no options): source an address or “any”, ports: a single port; ' +
+      'destination an address or “any”',
+  );
+  // TS 29.212 clause 5.3.34's Tunnel-Header-Filter: both keywords, one port
+  assert.equal(
+    filter({ source: { ports: 'port' }, destination: { ports: 'port' } }),
+    'IP filter rule (permit, no options): source an address, “any” or “assigned”, ports: a single port; ' +
+      'destination an address, “any” or “assigned”, ports: a single port',
+  );
+  assert.equal(filter({ source: { keywords: [] } }), 'IP filter rule (permit, no options): source an address only');
+  assert.equal(
+    filter({ source: {}, destination: { keywords: ['assigned', 'any'], ports: 'ports' } }),
+    codecs['ip-filter'].words,
+    'an end as an unnamed one restricts nothing',
+  );
+  assert.deepEqual(filterParts({ direction: 'out', source: { keywords: ['any'] } }), [
+    'out only',
+    'source an address or “any”',
+  ]);
+  assert.equal(
+    filter({ direction: 'sideways' }, '    encoding ip-filter sideways'),
+    'encoding ip-filter sideways',
+    'a direction not known: as printed',
+  );
+  assert.equal(filter({ source: { ports: 'many' } }, 'encoding ip-filter from many'), 'encoding ip-filter from many');
+  assert.equal(
+    filter({ source: { keywords: ['nowhere'] } }, 'encoding ip-filter from nowhere'),
+    'encoding ip-filter from nowhere',
+  );
+  assert.match(ruleNote({ kind: 'encoding', codec: 'ip-filter', line: 0 }), /A clause may restrict it further/);
+  for (const gone of ['ip-filter-out', 'ip-filter-flow'])
+    assert.equal(words({ kind: 'encoding', codec: gone }), `encoded as ${gone}`, 'gone from the codecs: said by name');
   assert.equal(words({ kind: 'encoding', codec: 'ip-filter-next' }), 'encoded as ip-filter-next', 'one to come');
+});
+
+test('base64 and a session id are said in words, their layouts for a title', () => {
+  assert.equal(words({ kind: 'encoding', codec: 'base64' }), 'base64 text');
+  assert.match(ruleNote({ kind: 'encoding', codec: 'base64', line: 0 }), /"c2VhbmNoYWk="; RFC 4648 section 4/);
+  assert.match(
+    ruleNote({ kind: 'encoding', codec: 'session-id', line: 0 }),
+    /then a ";" and the rest, any text of at least one character/,
+  );
+  assert.match(ruleNote({ kind: 'encoding', codec: 'time-zone', line: 0 }), /"\+0", never "-0"/);
 });
 
 test('the index of tables holds the tables alone, no count of interpreted blocks', async () => {
   const { documents, schema_version } = await readFixture('index.json');
   const docs = await Promise.all(documents.map(async doc => ({ ...(await readFixture(doc.path)), id: doc.id })));
   assert.deepEqual(Object.keys(tableIndex(docs, schema_version)), ['schema_version', 'tables']);
+});
+
+test("a Feature-List's feature a rule names is its features table's row, of the list the rule holds Feature-List-ID to", async () => {
+  const doc = { ...(await readFixture('documents/29329-j10.json')), id: '29329-j10' };
+  markConstraints(doc);
+  // TS 29.329 clause 7.1's Sh feature list: excludes Vendor-Id = 10415 and Feature-List-ID = 1 and Feature-List bit
+  // Update-Eff-Enhance and not Feature-List bit Update-Eff, within Supported-Features for Sh.
+  const at = doc.lines.findIndex(item =>
+    lineText(item).startsWith(
+      '    excludes Vendor-Id = 10415 and Feature-List-ID = 1 and Feature-List bit Update-Eff-Enhance',
+    ),
+  );
+  assert.ok(at > 0);
+  const named = doc.lines[at].tokens.filter(token => token.valueRow);
+  assert.deepEqual(
+    named.map(token => [
+      token.text,
+      token.valueRow.table.kind,
+      token.valueRow.table.featureListId,
+      token.valueRow.value,
+    ]),
+    [
+      ['Update-Eff-Enhance', 'features', 1, named[0].valueRow.value],
+      ['Update-Eff', 'features', 1, named[1].valueRow.value],
+    ],
+  );
+  assert.notEqual(named[0].valueRow.value, named[1].valueRow.value, 'two bits');
+  const item = constraintBlocks(doc).find(found => found.block.readings?.[0]?.rules[0]?.line === at);
+  assert.equal(
+    ruleWords(item.block.readings[0].rules[0], lineText(doc.lines[at])),
+    'never present if Vendor-Id is 10415 and Feature-List-ID is 1 and Feature-List has feature “Update-Eff-Enhance” ' +
+      'and Feature-List does not have feature “Update-Eff”',
+  );
+  assert.equal(
+    namedValueRow(doc, 'Feature-List', 'Update-Eff', true, 2),
+    undefined,
+    'a list the document numbers none of it in',
+  );
+  assert.equal(namedValueRow(doc, 'Feature-List', 'Update-Eff', true)?.table.kind, 'features', 'no list named: any');
+  assert.equal(
+    words({ kind: 'requires', conditions: [[{ path: ['IDR-Flags'], bit: 'EPS User State Request' }]] }),
+    'present only if IDR-Flags has bit “EPS User State Request” set',
+    'a bit table named elsewhere stays a bit',
+  );
 });

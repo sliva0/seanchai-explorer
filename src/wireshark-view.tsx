@@ -40,6 +40,7 @@ const FINDING_FILTERS: Record<keyof typeof words.rows, string> = {
   warning: 'seanchai.warnings > 0',
   note: 'seanchai.notes > 0',
   interpreted: 'seanchai.interpreted',
+  other_interpreted: 'seanchai.other_reading',
 };
 
 /** The head of the file, which holds its versions line: the page is shown without fetching all 1.5 MB. */

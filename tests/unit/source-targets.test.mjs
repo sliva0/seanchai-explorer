@@ -166,7 +166,7 @@ test("self-hosted: an interpreted rule's place and each of its quotes send the p
   const page = await boot({ hash: '#29272-j60/7.3.35', mode: 'self-hosted' });
   try {
     const { document } = page;
-    const name = [...document.querySelectorAll('.dad-line[data-line="2315"] [data-avp="Context-Identifier"]')][0];
+    const name = [...document.querySelectorAll('.dad-line[data-line="3836"] [data-avp="Context-Identifier"]')][0];
     const popup = await popupOf(page, name);
     const quotes = [...popup.querySelectorAll('.constraint-reading q')];
     const from = popup.querySelector('.place-constraint .view-action');
@@ -188,7 +188,7 @@ test("self-hosted: an interpreted rule's place and each of its quotes send the p
 test('public: where the pane cannot show the document, a quote has no way there of its own', async () => {
   const page = await boot({ hash: '#29272-j60/7.3.35' });
   try {
-    const name = page.document.querySelector('.dad-line[data-line="2315"] [data-avp="Context-Identifier"]');
+    const name = page.document.querySelector('.dad-line[data-line="3836"] [data-avp="Context-Identifier"]');
     const popup = await popupOf(page, name);
     assert.ok(popup.querySelectorAll('.constraint-quote-line').length > 0);
     assert.equal(popup.querySelector('.quote-source'), null);

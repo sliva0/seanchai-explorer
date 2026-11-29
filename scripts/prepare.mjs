@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { baseRuleIndex } from '../src/base-rules.ts';
 import { elementIndex } from '../src/elements.ts';
 import { tableIndex } from '../src/tables.ts';
 import { PLUGIN_PATH, explorerAddresses, explorerOf, explorerProblem, withExplorer } from '../src/plugin-file.ts';
@@ -100,6 +101,11 @@ const documents = await Promise.all(index.documents.map(async doc => ({ ...(awai
 await writeFile(path.join(temporary, 'elements.json'), JSON.stringify(elementIndex(documents, index.schema_version)));
 // Where each document's tables are, for a table a popup names to link to its block in a document not loaded.
 await writeFile(path.join(temporary, 'tables.json'), JSON.stringify(tableIndex(documents, index.schema_version)));
+// The blocks on every answer or request of the documents others are built on, for those others' marks and popups.
+await writeFile(
+  path.join(temporary, 'base-rules.json'),
+  JSON.stringify(baseRuleIndex(documents, index.schema_version)),
+);
 
 await mkdir(path.join(project, 'public'), { recursive: true });
 await rm(data, { recursive: true, force: true });

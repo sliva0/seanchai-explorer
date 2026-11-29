@@ -20,10 +20,10 @@ const closePopup = async page => {
 
 // TS 29.272's lines, as the fixture holds them: the IDA's EPS-User-State block and its rule reading the IDR's
 // IDR-Flags, the S6a IDR's IDR-Flags and the IDA's EPS-User-State, and NOR's Visited-Network-Identifier rule.
-const IDA_RULE = 1226;
+const IDA_RULE = 1410;
 const IDR_FLAGS_MEMBER = 190;
 const IDA_EPS_USER_STATE = 237;
-const NOR_VNI_RULE = 1509;
+const NOR_VNI_RULE = 1899;
 
 test('TS 29.272: rules reading the request, and names on a path', async t => {
   const page = await boot({ hash: '#29272-j60/5.2.2.1.1' });
@@ -65,7 +65,7 @@ test('TS 29.272: rules reading the request, and names on a path', async t => {
       const readers = popup.querySelectorAll('.constraint-reader');
       assert.deepEqual(
         texts(popup, '.constraint-reader .constraint-scope').map(scope => scope.split(' · ').slice(0, 2).join(' · ')),
-        ['rule on EPS-Location-Information · in IDA', 'rule on Local-Time-Zone · in IDA'],
+        ['rule on EPS-Location-Information · in IDA', 'rule on Result-Code · in IDA'],
         'the other rules reading it; the one opened on says its words in the text',
       );
       assert.equal(readers.length, 2);
@@ -82,15 +82,15 @@ test('TS 29.272: rules reading the request, and names on a path', async t => {
           [
             "present if the request's IDR-Flags has bit “EPS User State Request” set and Result-Code is DIAMETER_SUCCESS",
             "present if the request's IDR-Flags has bit “EPS Location Information Request” set and Result-Code is DIAMETER_SUCCESS",
-            "present if the request's IDR-Flags has bit “Local Time Zone Request” set and Result-Code is DIAMETER_SUCCESS",
+            "never present if Result-Code is DIAMETER_SUCCESS and the request's IDR-Flags has bit “Current Location Request” set and the request's IDR-Flags does not have bit “EPS Location Information Request” set",
           ],
         );
         assert.match(
           readers[0].querySelector('.constraint-scope').textContent,
           /^rule on EPS-User-State · in IDA · 5\.2\.2\.1\.1/,
         );
-        // Folded, its heading says they are all rules on other AVPs reading it.
-        assert.equal(popup.querySelector('.constraints-gist').textContent.trim(), '3 reading it');
+        // Folded, its heading says how many are on it and how many on other AVPs reading it.
+        assert.equal(popup.querySelector('.constraints-gist').textContent.trim(), '2 on this AVP · 3 reading it');
         const tag = readers[0].querySelector('.constraint-tag');
         assert.equal(tag.textContent, 'needs request', 'a terse tag');
         assert.equal(tag.title, 'The Wireshark plugin checks this only when the capture holds the request.');
@@ -128,7 +128,7 @@ test('TS 29.272: rules reading the request, and names on a path', async t => {
 const STA_DEA = 148;
 const STA_DEA_WILDCARD = 197;
 const SWA_DEA_WILDCARD = 73;
-const S6B_BLOCK = 5355;
+const S6B_BLOCK = 6237;
 // STa's STA (5.2.2.2.1), printing Auth-Session-State, which clause 5.2.4 says is never sent in STa's other commands.
 const STA_AUTH_SESSION_STATE = 213;
 
@@ -140,7 +140,11 @@ test("TS 29.273: an AVP a command's body admits only through * [ AVP ], and the 
       const mark = lineAt(document, STA_DEA_WILDCARD).querySelector('.constraint-mark');
       present(mark);
       assert.ok(mark.title.includes('• Auth-Session-State: never sent in DEA'), mark.title);
-      absent(lineAt(document, SWA_DEA_WILDCARD).querySelector('.constraint-mark'), "SWa's DEA has no such block");
+      assert.match(
+        lineAt(document, SWA_DEA_WILDCARD).querySelector('.constraint-mark').title,
+        /^From the prose of section 4\.2\.4:\n• Auth-Session-State: never sent in DEA\n/,
+        "SWa's DEA's is its own clause's block",
+      );
       click(page, mark);
       await settle();
       const entry = document.querySelector('.inspector-entry');
@@ -198,14 +202,14 @@ test("TS 29.273: an AVP a command's body admits only through * [ AVP ], and the 
         assert.match(more.textContent, /^and \d+ more$/);
         assert.equal(
           links[0].textContent,
-          'DER (5.2.2.1.1)',
-          "DER is never sent in three applications: its print's clause",
+          'DER (4.2.2.1.1)',
+          "DER is never sent in four applications: its print's clause",
         );
-        assert.equal(links[0].getAttribute('href'), '#29273-j20/5.2.4?line=3115');
-        assert.equal(links[0].title, 'Never sent in DER: the block in 5.2.4');
+        assert.equal(links[0].getAttribute('href'), '#29273-j20/4.2.4?line=1819');
+        assert.equal(links[0].title, 'Never sent in DER: the block in 4.2.4');
         assert.match(
           popup.querySelector('.popup-constraints .constraint-words').textContent,
-          /^never sent in: DER \(5\.2\.2\.1\.1\), DEA \(5\.2\.2\.1\.2\), .* and \d+ more$/,
+          /^never sent in: DER \(4\.2\.2\.1\.1\), DEA \(4\.2\.2\.1\.2\), .* and \d+ more$/,
         );
         assert.match(popup.querySelector('.constraints-title').textContent, /\d+ never sent$/);
         click(page, more);
@@ -269,12 +273,12 @@ test("TS 29.329: a rule's in list is folded in a popup after its first values, a
     present(rule);
     assert.equal(
       rule.textContent,
-      'absent if Experimental-Result-Code in Experimental-Result is one of DIAMETER_ERROR_USER_DATA_NOT_RECOGNIZED, ' +
+      'absent if Vendor-Id in Experimental-Result is 10415 and Experimental-Result-Code in Experimental-Result is one of DIAMETER_ERROR_USER_DATA_NOT_RECOGNIZED, ' +
         'DIAMETER_ERROR_OPERATION_NOT_ALLOWED, DIAMETER_ERROR_USER_DATA_CANNOT_BE_READ and 11 more',
     );
     assert.match(
       rule.title,
-      /^As written: absent-if Experimental-Result\/Experimental-Result-Code in DIAMETER_ERROR_USER_DATA_NOT_RECOGNIZED, DIAMETER_ERROR_OPERATION_NOT_ALLOWED, .* DIAMETER_PRIOR_UPDATE_IN_PROGRESS$/,
+      /^As written: absent-if Experimental-Result\/Vendor-Id = 10415 and Experimental-Result\/Experimental-Result-Code in DIAMETER_ERROR_USER_DATA_NOT_RECOGNIZED, DIAMETER_ERROR_OPERATION_NOT_ALLOWED, .* DIAMETER_PRIOR_UPDATE_IN_PROGRESS$/,
       'the rule as printed, its wrapped lines joined',
     );
     rule.querySelector('.constraint-more').click();
@@ -292,7 +296,11 @@ test("TS 29.329: a rule's in list is folded in a popup after its first values, a
 const moreAbsent = count => (path, data) => {
   if (path !== 'data/documents/29273-j20.json') return data;
   const original = data.blocks.find(
-    block => block.interpreted && block.name === 'Auth-Session-State' && block.fields.Command === 'Diameter-EAP-Answer',
+    block =>
+      block.interpreted &&
+      block.name === 'Auth-Session-State' &&
+      block.fields.Command === 'Diameter-EAP-Answer' &&
+      block.fields['Command-Section'] === '5.2.2.1.2',
   );
   const lines = [...data.lines];
   const blocks = [...data.blocks];

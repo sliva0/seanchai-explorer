@@ -1,0 +1,288 @@
+// Rules on every answer or request (`; Messages:`): the index prepare derives of them, where they hold, in the document
+// reading them and in those built on it, what sets them aside, and how they are said.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { baseFile, baseRuleIndex, basesOf, holdsInMessages } from '../../src/base-rules.ts';
+import {
+  baseConstraints,
+  blockContext,
+  commandConstraints,
+  constraintBlocks,
+  constraintLines,
+  constraintsFor,
+  holdsIn,
+  markTitle,
+  referenceContext,
+  ruleWhere,
+  ruleWords,
+  scopeQualifier,
+  scopeWords,
+  unscoped,
+} from '../../src/constraints.ts';
+import { readFixture } from './helpers.mjs';
+
+const line = text => ({ tokens: [{ text: `${text}\n` }] });
+
+/** A document of `lines`, its header naming `bases`, and `blocks`, as the export writes them. */
+const documentOf = (id, bases, blocks = [], lines = []) => ({
+  id,
+  lines: [
+    line(`; Specification: ${id}`),
+    ...(bases.length
+      ? [
+          {
+            tokens: [
+              { text: '; Bases: ' },
+              ...bases.flatMap((base, index) => [
+                ...(index ? [{ text: ', ' }] : []),
+                { text: base.toUpperCase(), target: { document: base } },
+              ]),
+              { text: '\n' },
+            ],
+          },
+        ]
+      : []),
+    ...lines,
+  ],
+  blocks,
+});
+
+/** An Interpreted Constraints block on `avp` at `at`, of `fields` and one rule of `kind`, its lines `at` to `at + 2`. */
+const interpreted = (avp, at, fields, rule = { kind: 'absent' }) => ({
+  type: 'Interpreted Constraints',
+  interpreted: true,
+  name: avp,
+  section: '6.6',
+  page: 82,
+  line: at,
+  last: at + 2,
+  fields: { AVP: avp, Section: '6.6', ...fields },
+  readings: [{ quotes: [{ line: at + 1, text: 'It MUST NOT be present.' }], rules: [{ line: at + 2, ...rule }] }],
+});
+
+test("the index holds each document's blocks on every answer or request with their lines, and the documents built on it", () => {
+  const holding = [
+    line('; Type: Interpreted Constraints'),
+    line('"The Destination-Realm AVP MUST NOT be present in answer messages."'),
+    line('    absent'),
+  ];
+  const base = documentOf('rfc6733', [], [interpreted('Destination-Realm', 1, { Messages: 'answers' })], holding);
+  const credit = documentOf('rfc4006', ['rfc6733', 'rfc4005']);
+  const nasreq = documentOf('rfc4005', ['rfc6733']);
+  const charging = documentOf('32299-j40', ['rfc4006']);
+  const alone = documentOf('29999-j00', []);
+  const index = baseRuleIndex([base, credit, nasreq, charging, alone], 3);
+  assert.equal(index.schema_version, 3);
+  assert.deepEqual(Object.keys(index.documents), ['rfc6733']);
+  assert.deepEqual(index.documents.rfc6733.blocks, base.blocks);
+  assert.deepEqual(Object.keys(index.documents.rfc6733.lines), ['1', '2', '3'], "the block's lines alone");
+  assert.deepEqual(
+    index.bases,
+    { rfc4006: ['rfc6733'], rfc4005: ['rfc6733'], '32299-j40': ['rfc6733'] },
+    'through a base too',
+  );
+  assert.equal(index.bases['29999-j00'], undefined, 'built on nothing');
+  assert.equal(index.bases.rfc6733, undefined, 'a document is not its own base');
+  assert.deepEqual(basesOf(credit), ['rfc6733', 'rfc4005'], 'as the header prints them');
+  assert.ok(holdsInMessages({ fields: { Messages: 'requests' } }));
+  assert.ok(!holdsInMessages({ fields: { Messages: 'sometimes' } }));
+
+  const file = baseFile(index, 'rfc6733');
+  assert.equal(file.id, 'rfc6733');
+  assert.equal(file.lines.length, 4, 'up to its last line');
+  assert.deepEqual(file.lines[0], { tokens: [] }, 'every other line empty');
+  assert.equal(file.lines[3].tokens[0].text, '    absent\n');
+  assert.equal(baseFile(index, 'rfc6733'), file, 'one file for one index');
+  assert.equal(baseFile(index, 'rfc4006'), undefined, 'holding none');
+});
+
+test("a block on every answer holds in an answer of its document and of those built on it, and a block of the command's own sets it aside", () => {
+  const block = interpreted('Destination-Realm', 0, { Messages: 'answers' });
+  const [item] = constraintBlocks({ lines: [line('x'), line('x'), line('x')], blocks: [block] });
+  assert.deepEqual(item.scope, { messages: 'answers' });
+  assert.ok(!unscoped(item), 'not wherever the document reads the AVP');
+  assert.ok(holdsIn(item, { message: 'answers', command: { name: 'ULA' } }));
+  assert.ok(!holdsIn(item, { message: 'requests', command: { name: 'ULR' } }));
+  assert.ok(!holdsIn(item, {}), 'not where the place read is no message');
+  assert.ok(!holdsIn(item, { within: 'Subscription-Data' }), 'nor a member of a grouped AVP');
+  const echo = interpreted(
+    'Session-Id',
+    0,
+    { Messages: 'answers' },
+    {
+      kind: 'equals',
+      reference: { root: 'request', path: ['Session-Id'] },
+    },
+  );
+  assert.ok(holdsIn({ scope: { messages: 'answers' }, block: echo }, { message: 'answers' }));
+  assert.ok(
+    !holdsIn({ scope: { messages: 'answers' }, block: echo }, { message: 'answers', anyAnswer: true }),
+    'an <answer-message> answers any request: only those reading none',
+  );
+  assert.ok(holdsIn(item, { message: 'answers', anyAnswer: true }));
+  assert.equal(scopeWords(item), 'in every answer');
+  assert.equal(scopeQualifier(item), 'in every answer');
+  assert.deepEqual(ruleWhere(item), { messages: 'answers' });
+  assert.equal(ruleWords({ kind: 'absent', line: 0 }, 'absent', ruleWhere(item)), 'never sent in an answer');
+  assert.equal(ruleWords({ kind: 'absent', line: 0 }, 'absent', { messages: 'requests' }), 'never sent in a request');
+  assert.equal(scopeWords({ scope: { messages: 'requests' } }), 'in every request');
+});
+
+test("RFC 6733's blocks on every answer hold in TS 29.272's answers, nearest first, and its own blocks on the command set them aside", async () => {
+  const doc = { ...(await readFixture('documents/29272-j60.json')), id: '29272-j60' };
+  const index = await readFixture('../base-rules.json');
+  const bases = baseConstraints(index, doc.id);
+  assert.ok(bases.length >= 9, 'RFC 6733 section 6 to 8 blocks on every answer');
+  assert.ok(bases.every(item => item.home.id === 'rfc6733' && item.scope.messages === 'answers'));
+  assert.equal(baseConstraints(index, doc.id), bases, 'made once');
+  assert.deepEqual(baseConstraints(undefined, doc.id), [], 'no index: none');
+  const ula = doc.blocks.find(block => block.type === 'Message' && block.abbreviation === 'ULA');
+  const ulr = doc.blocks.find(block => block.type === 'Message' && block.abbreviation === 'ULR');
+  const answer = blockContext(doc, ula);
+  assert.equal(answer.message, 'answers');
+  assert.equal(blockContext(doc, ulr).message, 'requests');
+  const sessionId = constraintsFor(doc, 'Session-Id', answer, bases);
+  assert.deepEqual(
+    sessionId.map(item => [item.home?.id, item.block.section]),
+    [['rfc6733', '6.2']],
+  );
+  assert.deepEqual(constraintsFor(doc, 'Session-Id', blockContext(doc, ulr), bases), [], 'not in a request');
+  // TS 29.272 reads Result-Code in ULA in blocks of its own (7.4.3, 7.4.4): RFC 6733's section 7.6 is set aside.
+  const resultCode = constraintsFor(doc, 'Result-Code', answer, bases);
+  assert.ok(
+    resultCode.length > 0 && resultCode.every(item => !item.home),
+    resultCode.map(item => item.block.section),
+  );
+  // Nor the AVPs ULA's body leaves to its * [ AVP ]: never sent in an answer, the redirect's, the re-auth's.
+  const members = new Set(ula.rule.members.map(member => member.name));
+  const hidden = commandConstraints(doc, answer, members, bases);
+  assert.deepEqual(
+    hidden.filter(item => item.home).map(item => [item.avp, item.block.section]),
+    [
+      ['Destination-Host', '6.5'],
+      ['Destination-Realm', '6.6'],
+      ['Redirect-Host', '6.12'],
+      ['Redirect-Max-Cache-Time', '6.14'],
+      ['Re-Auth-Request-Type', '8.12'],
+    ],
+  );
+  const lines = constraintLines(doc, doc, bases);
+  const wildcard = ula.rule.members.find(member => member.name === 'AVP').line;
+  const names = { label: id => (id === 'rfc6733' ? 'RFC 6733' : id), application: String };
+  const title = markTitle(doc, doc, wildcard, lines.get(wildcard), names);
+  assert.ok(title.includes('From RFC 6733 section 6.6, in every answer:'), title.join('\n'));
+  assert.ok(title.includes('• Destination-Realm: never sent in an answer'), title.join('\n'));
+  const session = ula.rule.members.find(member => member.name === 'Session-Id').line;
+  assert.deepEqual(markTitle(doc, doc, session, lines.get(session), names), [
+    'From RFC 6733 section 6.2, in every answer:',
+    "• present if the request's Session-Id is present; holds the same value as the request's Session-Id",
+    'Click to view each rule, its source quote, and a link to its block.',
+  ]);
+  const ulrSession = ulr.rule.members.find(member => member.name === 'Session-Id').line;
+  assert.ok(!lines.get(ulrSession)?.some(item => item.home), "a request's member holds none");
+});
+
+test('in the document reading them, they hold in its own answers, an <answer-message> those reading no request', () => {
+  const lines = [
+    line('; Type: Message'), // 0
+    line('CEA ::= < Diameter Header: 257 >'),
+    line('        < Session-Id >'),
+    line('        { Result-Code }'),
+    line('      * [ AVP ]'),
+    line('; Type: Answer Message'), // 5
+    line('<answer-message> ::= < Diameter Header: code, ERR [, PXY] >'),
+    line('        < Session-Id >'),
+    line('        { Result-Code }'),
+    line('; Type: Interpreted Constraints'), // 9
+    line('"If the Session-Id is present in the request, it MUST be included in the answer."'),
+    line('    equals request/Session-Id'),
+    line('; Type: Interpreted Constraints'), // 12
+    line('"All Diameter answer messages … MUST include either one Result-Code AVP or one Experimental-Result AVP."'),
+    line('    present-if not Experimental-Result'),
+    line('; Type: Interpreted Constraints'), // 15
+    line('"The Session-Id MUST NOT be present in CEA."'),
+    line('    absent'),
+  ];
+  const member = (name, at, presence = 'required') => ({ name, line: at, min: 1, max: 1, presence });
+  const doc = {
+    id: 'rfc6733',
+    lines,
+    blocks: [
+      {
+        type: 'Message',
+        name: 'Capabilities-Exchange-Answer',
+        abbreviation: 'CEA',
+        section: '5.3.2',
+        line: 0,
+        last: 4,
+        fields: {},
+        command: { code: 257, request: false, application_id: 0 },
+        rule: { line: 1, members: [member('Session-Id', 2), member('Result-Code', 3), member('AVP', 4, 'optional')] },
+      },
+      {
+        type: 'Answer Message',
+        section: '7.2',
+        line: 5,
+        last: 8,
+        fields: {},
+        rule: { line: 6, members: [member('Session-Id', 7), member('Result-Code', 8)] },
+      },
+      interpreted(
+        'Session-Id',
+        9,
+        { Messages: 'answers' },
+        { kind: 'equals', reference: { root: 'request', path: ['Session-Id'] } },
+      ),
+      interpreted(
+        'Result-Code',
+        12,
+        { Messages: 'answers' },
+        {
+          kind: 'present-if',
+          conditions: [[{ path: ['Experimental-Result'], negated: true }]],
+        },
+      ),
+      interpreted('Session-Id', 15, { Command: 'Capabilities-Exchange-Answer' }),
+    ],
+  };
+  const found = constraintLines(doc, doc);
+  assert.deepEqual(
+    found.get(2).map(item => item.block.line),
+    [15],
+    "CEA's own block on Session-Id sets the one on every answer aside",
+  );
+  assert.deepEqual(
+    found.get(3).map(item => item.block.line),
+    [12],
+  );
+  assert.deepEqual(
+    found.get(8).map(item => item.block.line),
+    [12],
+    "the <answer-message>'s Result-Code",
+  );
+  assert.equal(found.get(7), undefined, 'its Session-Id: the echo reads the request, which it answers any of');
+  assert.deepEqual(blockContext(doc, doc.blocks[1]), { message: 'answers', anyAnswer: true });
+  const [echo] = constraintBlocks(doc);
+  assert.deepEqual(referenceContext(doc, echo.block, { root: 'request', path: ['Session-Id'] }), {
+    message: 'requests',
+  });
+});
+
+test('a block within a grouped AVP for one application says so where it is listed', () => {
+  const block = { scope: { within: 'Supported-Features', application: 16777264 } };
+  const names = id => (id === 16777264 ? '3GPP SWm' : String(id));
+  assert.equal(scopeWords(block, String, names), 'within Supported-Features, in 3GPP SWm messages');
+  assert.equal(scopeWords(block), 'within Supported-Features, in 16777264 messages');
+  assert.equal(scopeQualifier(block, names), 'in 3GPP SWm messages');
+  assert.equal(
+    scopeQualifier({ scope: { within: 'Supported-Features' } }),
+    undefined,
+    'for every application: nothing',
+  );
+  assert.ok(holdsIn(block, { within: 'Supported-Features' }), 'a member line names no application');
+  const [item] = constraintBlocks({
+    lines: [line('x'), line('x'), line('x')],
+    blocks: [interpreted('Feature-List-ID', 0, { Within: 'Supported-Features', 'Application-ID': '16777264' })],
+  });
+  assert.deepEqual(item.scope, { within: 'Supported-Features', application: 16777264 });
+});

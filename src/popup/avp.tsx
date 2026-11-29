@@ -24,13 +24,21 @@ import type { Place } from '../avp-places.ts';
 import { avpRows as rowsOf, blockAt } from '../blocks.ts';
 import type { DadFile } from '../blocks.ts';
 import type { Site } from '../data.ts';
-import { commandShort, constraintBlocks, referenceText, requestMessage, scopeMessage } from '../constraints.ts';
+import {
+  commandShort,
+  constraintBlocks,
+  referenceText,
+  requestMessage,
+  scopeMessage,
+  scopeOf,
+  scopeWords,
+} from '../constraints.ts';
 import type { ConstraintRef } from '../constraints.ts';
 import { elementPlace, memberPlaces } from '../element-places.ts';
 import { blockRowKey, elementText, memberElements, sameElementRow, tablesFor, tablesOf } from '../elements.ts';
 import type { Block } from '../types.ts';
 import { valueTableTitle } from '../values.ts';
-import { ConstraintFacts, groupedOriginOf } from './constraints.tsx';
+import { applicationName, ConstraintFacts, groupedOriginOf } from './constraints.tsx';
 import type { PopupProps, PopupRequest } from './root.tsx';
 import {
   Counted,
@@ -185,10 +193,11 @@ function UseContext({
   } else if (use.kind === 'constraint') {
     const { block, role } = use;
     const on = block.name ?? block.fields.AVP;
-    const scope = block.fields.Within
-      ? words.within(block.fields.Within)
-      : block.fields.Command
-        ? words.in(block.fields.Command)
+    // Where its rules hold: within a grouped AVP, for one application's messages too, in a command, in every answer.
+    const scoped = scopeOf(block);
+    const scope =
+      scoped.within || scoped.command || scoped.messages
+        ? words.scope(scopeWords({ scope: scoped }, String, applicationName(site)))
         : '';
     const { ref } = use;
     const parents = ref?.path.slice(0, -1).join(words.pathJoin);

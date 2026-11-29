@@ -1,6 +1,8 @@
 import { blockAt } from './blocks.ts';
 import type { DadFile } from './blocks.ts';
-import { admittedBy, constraintLines, interpretedLines, markTitle } from './constraints.ts';
+import { admittedBy, baseConstraints, constraintLines, interpretedLines, markTitle } from './constraints.ts';
+import type { MarkNames } from './constraints.ts';
+import { scopeText } from './text/rules.ts';
 import type { Site } from './data.ts';
 import { element } from './dom.ts';
 import { categoriesOf, categoryNote, categoryWords, memberMarks } from './elements.ts';
@@ -105,7 +107,11 @@ const constraints: Annotator = (file, document, site) => {
   };
   for (const [line, kind] of interpretedLines(file)) lines.set(line, { class: classes[kind] });
   const source = site.held(document) ?? file;
-  for (const [line, found] of constraintLines(file, source)) {
+  const names: MarkNames = {
+    label: id => (site.summary(id) ? site.label(site.summary(id)!) : id),
+    application: id => site.commands()?.applications[String(id)] ?? scopeText.application(id),
+  };
+  for (const [line, found] of constraintLines(file, source, baseConstraints(site.baseRules(), document))) {
     const reads = [...new Set(found.map(item => item.avp))].join(' ');
     const admits = admittedBy(file, line, found);
     const head = admits.length ? commandLine(file, line) : undefined;
@@ -114,7 +120,7 @@ const constraints: Annotator = (file, document, site) => {
       mark: {
         class: 'constraint-mark',
         data: { interpreted: String(found.length), reads, ...(head === undefined ? {} : { head: String(head) }) },
-        title: markTitle(file, source, line, found),
+        title: markTitle(file, source, line, found, names),
         control: true,
       },
     });

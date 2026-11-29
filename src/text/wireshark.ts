@@ -11,7 +11,8 @@ export const wiresharkPage = {
    * The second paragraph, around the form of a finding's line, which follows this in code type, its words standing for
    * what the plugin writes there; then an example of one, which is not words.
    */
-  findingLine: 'Each finding is one line under the message, on the octets it is about, in the form ',
+  findingLine:
+    'Each finding is one line under the message, on the octets of the AVP it is about, an AVP its parent holds more than once numbered in its place, as APN-Configuration[3], in the form ',
   findingForm: 'Severity: place: problem [source]',
   findingExample: ', as:',
   /** The findings table: its name for a screen reader and its headings. */
@@ -23,12 +24,21 @@ export const wiresharkPage = {
   /** Each row of the table, by its expert info field, beside it and the filter for messages, which are not words. */
   rows: {
     violation: { severity: 'Error', reports: 'Violated specification rules.' },
-    warning: { severity: 'Warning', reports: '"Should not" rules broken, or undefined values.' },
+    warning: {
+      severity: 'Warning',
+      reports:
+        '"Should not" rules broken, undefined values, the E bit against the Result-Code, or a DiameterIdentity character no host name holds.',
+    },
     note: { severity: 'Note', reports: 'Incomplete corpus data, or an unknown AVP or command without the M bit.' },
     interpreted: {
       severity: 'Note',
       reports:
         'Violated interpreted constraints; the source ends in "interpreted". Rules on the request an answer answers are checked only when the capture holds the request.',
+    },
+    other_interpreted: {
+      severity: 'Chat',
+      reports:
+        'Interpreted constraints broken in another print of the command that reads the message as well, shown after the findings under "Also read as …"; not counted.',
     },
   },
   /** Under the table, around `seanchai.notes`, which follows this. */

@@ -25,7 +25,7 @@ test("the index has each document's tables by number, at the block printing them
   const index = tableIndex(docs, schema_version);
   assert.equal(index.schema_version, schema_version);
   assert.deepEqual(index.tables['29328-j20']['6.1.1.2'], { line: 38, section: '6.1.1' });
-  assert.deepEqual(index.tables['29272-j60']['5A.2.1.1.1/1'], { line: 1591, section: '5A.2.1.1.1' });
+  assert.deepEqual(index.tables['29272-j60']['5A.2.1.1.1/1'], { line: 2017, section: '5A.2.1.1.1' });
   assert.equal(index.tables.rfc7944, undefined, 'a document with no tables is left out');
   const held = docs.find(doc => doc.id === '29328-j20');
   assert.deepEqual(tablePlace(held, undefined, '29328-j20', '6.1.1.1'), { line: 10, section: '6.1.1' });

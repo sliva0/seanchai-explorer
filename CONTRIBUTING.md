@@ -109,8 +109,8 @@ which shows the failure in its place, and the router says which document failed;
 the frame itself fails, `main.tsx` draws the message without Preact. An error nothing
 caught, in a handler or a promise, is a notice at the foot of the page. Each failure is
 logged once with `console.error`, the error object itself. `commands.json`,
-`elements.json` and `tables.json` are indexes the pages go on without: one failing is
-empty, said in a notice and logged.
+`elements.json`, `tables.json` and `base-rules.json` are indexes the pages go on without:
+one failing is empty, said in a notice and logged.
 
 The export's `commands.json` holds every command block and Command Codes registry row,
 about 130 kB, which a command's popup needs from documents not loaded and which
@@ -151,22 +151,46 @@ document, and without it such a table is text. The export gives a `; Table:` lin
 link: `src/tables.ts`'s reader splits its number into a token of its own whose `source`
 carries `table`, which the pane's readers find the caption by.
 
+Prepare writes `public/data/base-rules.json` too, which `src/base-rules.ts` derives from the
+export's documents (`baseRuleIndex`): each document's Interpreted Constraints blocks of
+`; Messages: answers` or `requests`, RFC 6733's, RFC 4006's and RFC 8506's, with the lines
+they are printed on, about 30 kB, and every document built on one of them, read from the links
+the export gives the names on its header's `; Bases:` line (`basesOf`), which it gives no
+field of its own, through a base too, nearest first. A document's lines are drawn before any
+other is loaded, so its ¶ marks need what its bases say of every answer from an index; it
+comes with the first document. `baseFile` makes each such document a file of those lines alone,
+every other line empty, which the readers read as any (`markConstraints`), and
+`baseConstraints` its blocks, each with that file as its `home`. `tests/fixtures/base-rules.json`
+is the export's cut to the fixture's documents, which `npm run fixture` writes beside it and
+`boot({ baseRules: true })` serves; without it the tests serve what prepare derives from the
+fixture, which holds none of those documents.
+
 An `Interpreted Constraints` block, only in a corrected file, has `interpreted`, the AVP
-its `; AVP:` names as `name` with `avp_target`, its scope in `fields` (`Within`, or
-`Command` with `Application-ID`, `Command-Section` and `Request-Section`) and `Versions`,
+its `; AVP:` names as `name` with `avp_target`, its scope in `fields` (`Within` with
+`Application-ID`, `Command` with `Application-ID`, `Command-Section` and `Request-Section`,
+or `Messages`, `answers` or `requests`) and `Versions`,
 which an RFC's block has not and nothing reads, `quoted_from_pdf`, true for a hand
 transcription's block, which nothing reads either, its `;; interpreted` note saying so,
 `request_target`, where the request its rules read is printed, and `readings`, each `quotes`
 and `rules` by line. `src/constraints.ts` reads them: which hold where a name is read
-(unscoped ones always, a `Within` one as a member of that grouped AVP, a `Command` one in
+(unscoped ones always, a `Within` one as a member of that grouped AVP, whatever its
+`Application-ID`, which a member line does not say and its scope line does, a `Command` one in
 that command's Message block or Information Elements table, at its `Command-Section` where
-it names one, the place read saying which print it is by its section), a rule in words,
+it names one, the place read saying which print it is by its section, a `Messages` one in each
+answer or request, the place read saying which (`message` in `ReadContext`), an
+`<answer-message>` holding only those reading no request, and set aside where the file reads
+the AVP in a block of its own on the command, `setAside`), the blocks of the bases
+`baseConstraints` gives passed to `constraintsFor`, `commandConstraints` and `constraintLines`
+beside the file's own, a rule in words,
 and the lines a hide leaves out, of which the quotes and rules wrap at the pane's edge. A
 rule's `line` is the first of those the formatter wrapped it onto, each after it indented
 eight spaces after a comma of its `in` list: `ruleLines` gives them all, and `ruleLineText` the rule as one line, which the marks, the words' titles and the
 popup's printed rule read. `rulePieces` says a rule as `ruleWords` does with each `in`
 list a piece of its own, which `Folded` in `popup/constraints.tsx` shows the first few of,
 and the title words (`listWords`) cut after the first. A
+rule's `filter`, an `ip-filter`'s further restrictions, its direction and each end's keywords
+and ports, is said in words by `filterParts`, a value of a shape the site does not know making
+the rule said as printed. A
 rule's `conditions` are alternatives, each a list of conditions that must all hold, each
 `{root, path, value, values, bit, negated}`, `value` a number, a name or a reference `{root, path}`,
 as an `equals` rule's `reference` is, `values` an `in` list of numbers, names and ranges
@@ -177,7 +201,8 @@ own token on the rule's line, with `constraintRef`, the path to it, and the link
 member it is (in the grouped AVP before it, the request, the block's command or grouped
 AVP), `request` and `/` left as text the grammar scopes; marks every value or bit a rule
 names (`namedValues`, a condition's, a `default`'s, a `bits` rule's) whose row the file holds
-(`namedValueRow` in `src/values.ts`) as that row's name, `valueRow` as a value table's has,
+(`namedValueRow` in `src/values.ts`, a Feature-List's feature by its features tables, of the
+list a `Feature-List-ID = n` beside it names) as that row's name, `valueRow` as a value table's has,
 inside its quotes where the line quotes it, an `Enumerated AVP` block's values read as rows
 (`enumeratedTables`) for it, and one it has no row of, where its AVP's link (the block's
 `avp_target`, else `linkOf`, the file's first) names another document, as a link to that
@@ -265,7 +290,8 @@ npm test
 ```
 
 `npm run fixture` rewrites `tests/fixtures/export`, the export's `commands.json` cut to
-its documents, and `syntax/dad.tmLanguage.json`, and the tests hold the copy to the
+its documents, `tests/fixtures/base-rules.json`, the `base-rules.json` prepare derived cut to
+the bases of its documents, and `syntax/dad.tmLanguage.json`, and the tests hold the copy to the
 exported grammar. `--any-schema` lets through an export of
 another schema version, which `npm run build` refuses until the types are regenerated:
 a new schema means the site reads that one, and the pin moves to a `seanchai` writing it.
@@ -278,7 +304,7 @@ Do not edit `src/types.ts` by hand.
 | `main.tsx`, `app.tsx`, `render.ts`, `navigation.ts`, `data.ts`, `storage.ts` | the router, the site's component and how it is drawn, its routes, the export it fetches, the keys it stores |
 | `errors.ts`, `failure-view.tsx` | what a failure is and says, and the page shown in its place and the boundary holding it |
 | `document-view.tsx`, `highlight.ts`, `comments.ts`, `dom.ts` | a document's page: its highlighted text, header and toolbar |
-| `blocks.ts`, `values.ts`, `result-codes.ts`, `commands.ts`, `elements.ts`, `constraints.ts`, `avp-facts.ts`, `avp-context.ts`, `table-row.ts`, `printed-row.ts` | what the export's blocks say of a name, a value, a command, a command's information elements or an AVP's interpreted constraints |
+| `blocks.ts`, `values.ts`, `result-codes.ts`, `commands.ts`, `elements.ts`, `constraints.ts`, `base-rules.ts`, `avp-facts.ts`, `avp-context.ts`, `table-row.ts`, `printed-row.ts` | what the export's blocks say of a name, a value, a command, a command's information elements or an AVP's interpreted constraints |
 | `annotations.ts` | what a block type adds to its lines beside the highlighting: a class, and a mark after the text |
 | `clicks.ts`, `click-target.ts`, `avp-places.ts`, `command-places.ts`, `element-places.ts` | what a click on a name does, and the places it can go |
 | `popup/` | the popups: `index.tsx` opens and closes them, `root.tsx` holds what one stands on and has loaded, `avp.tsx`, `command.tsx` and `value.tsx` draw each kind, `constraints.tsx` an AVP's interpreted constraints, `shared.tsx` what they share, `place.ts` where they go by their name |

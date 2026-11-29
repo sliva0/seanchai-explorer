@@ -246,12 +246,12 @@ test(
   async () => {
     const { page, done } = await open('#29272-j60/5.2.2.2.1');
     // TS 29.272's lines, as the fixture holds them: a block's Type line, a long quote and the rule read from it.
-    const [type, quote, rule] = [1320, 1328, 1329].map(line => page.locator(`.dad-line[data-line="${line}"]`));
+    const [type, quote, rule] = [1563, 1571, 1572].map(line => page.locator(`.dad-line[data-line="${line}"]`));
     await quote.waitFor();
     await quote.scrollIntoViewIfNeeded();
     const laid = await page.evaluate(() => {
       const line = n => document.querySelector(`.dad-line[data-line="${n}"]`);
-      const quote = line(1328);
+      const quote = line(1571);
       const font = node => {
         const style = getComputedStyle(node);
         return [style.fontFamily, style.fontSize, style.lineHeight, style.fontStyle].join(' ');
@@ -270,9 +270,9 @@ test(
       quote.style.whiteSpace = 'pre';
       const unwrapped = quote.scrollWidth;
       quote.style.whiteSpace = '';
-      const gutter = getComputedStyle(line(1320), '::before');
+      const gutter = getComputedStyle(line(1563), '::before');
       // The rule read from the quote is longer than the pane: its lines after the first start 8 characters in.
-      const rule = line(1329);
+      const rule = line(1572);
       const range = document.createRange();
       range.selectNodeContents(rule);
       const boxes = [...range.getClientRects()].filter(box => box.width > 0);
@@ -284,14 +284,14 @@ test(
       const ruleUnwrapped = rule.scrollWidth;
       rule.style.whiteSpace = '';
       return {
-        sameFont: [font(quote), font(string), font(line(1329)), font(line(1300))].every(f => f === font(line(1300))),
+        sameFont: [font(quote), font(string), font(line(1572)), font(line(1543))].every(f => f === font(line(1543))),
         lines: parts.length,
         firstAtLine: Math.round(parts[0].left - content),
         hanging: Math.abs(parts[1].left - parts[0].left - char) < 1,
         withinPane: Math.max(...parts.map(part => part.right)) <= pane.getBoundingClientRect().right,
         widensNothing: unwrapped > pre,
         gutter: [gutter.content, gutter.width, gutter.backgroundColor !== 'rgba(0, 0, 0, 0)'],
-        typeTint: getComputedStyle(line(1320)).backgroundColor,
+        typeTint: getComputedStyle(line(1563)).backgroundColor,
         rule: {
           wraps: later.length > 0,
           firstAtLine: Math.round(ruleFirst - content),
@@ -299,7 +299,7 @@ test(
           withinPane: Math.max(...boxes.map(box => box.right)) <= pane.getBoundingClientRect().right,
           // Unwrapped it ran off the pane, though the text others scroll in may be wider still.
           offPaneUnwrapped: ruleUnwrapped > pane.clientWidth,
-          sameFont: font(rule) === font(line(1300)),
+          sameFont: font(rule) === font(line(1543)),
         },
       };
     });
@@ -2111,7 +2111,7 @@ test(
   { skip },
   async () => {
     const { page, done } = await open('#29272-j60/7.3.35', { viewport: { width: 700, height: 900 } });
-    const name = page.locator('.dad-line[data-line="2315"] [data-avp="Context-Identifier"]');
+    const name = page.locator('.dad-line[data-line="3836"] [data-avp="Context-Identifier"]');
     await name.click({ button: 'right' });
     const section = page.locator('.avp-popup .popup-constraints');
     await section.waitFor();
@@ -2155,7 +2155,7 @@ test(
     await section.waitFor();
     assert.equal(await fold.evaluate(node => node.open), false, 'folded again');
     await page.keyboard.press('Escape');
-    await page.locator('.dad-line[data-line="2315"] button.constraint-mark').click();
+    await page.locator('.dad-line[data-line="3836"] button.constraint-mark').click();
     await section.waitFor();
     assert.equal(await fold.evaluate(node => node.open), true, 'the ¶ unfolds it');
     assert.ok(await section.evaluate(node => node.classList.contains('landing')), 'flashing');
@@ -2197,7 +2197,7 @@ test(
     await member.click({ button: 'right' });
     // Folded, its heading says what it holds; a click opens it.
     const heading = page.locator('.avp-popup .constraints-title');
-    assert.equal(await heading.textContent(), 'Interpreted 3 3 reading it');
+    assert.equal(await heading.textContent(), 'Interpreted 5 2 on this AVP · 3 reading it');
     await heading.click();
     const readers = page.locator('.avp-popup .constraint-reader');
     await readers.first().waitFor();
@@ -2290,13 +2290,13 @@ test(
     await page.waitForFunction(() => location.hash.startsWith('#29336-j10/8.4.26'));
     await page.goBack();
     await page.waitForFunction(() => location.hash.startsWith('#29272-j60'));
-    const rule = page.locator('.dad-line[data-line="4146"] [data-avp="Communication-Pattern-Set"]');
+    const rule = page.locator('.dad-line[data-line="5866"] [data-avp="Communication-Pattern-Set"]');
     await rule.scrollIntoViewIfNeeded();
     await rule.click({ modifiers: ['Alt'] });
     await page.waitForFunction(() => location.hash.startsWith('#29336-j10/8.4.26'));
     await page.goBack();
     await page.waitForFunction(() => location.hash.startsWith('#29272-j60'));
-    await page.locator('.dad-line[data-line="4146"]').waitFor();
+    await page.locator('.dad-line[data-line="5866"]').waitFor();
     await done();
   },
 );

@@ -173,7 +173,7 @@ function grouped(own = []) {
       block('Auth-Application-Id', 6, 8, [['absent', 8, {}]], { fields: { Command: 'Capabilities-Exchange-Request' } }),
     ],
   };
-  const site = { held: id => (id === 'base' ? base : undefined) };
+  const site = { held: id => (id === 'base' ? base : undefined), baseRules: () => undefined };
   const use = {
     kind: 'constraint',
     block: doc.blocks[0],
@@ -199,7 +199,11 @@ test('within a grouped AVP another document defines, its blocks on the member ho
     [['base', 0]],
     "the origin's block within it, not its wherever or its command's, as the member's own link names no document",
   );
-  assert.deepEqual(constraintsHere({ held: () => undefined }, request, use), [], 'not loaded yet: nothing');
+  assert.deepEqual(
+    constraintsHere({ held: () => undefined, baseRules: () => undefined }, request, use),
+    [],
+    'not loaded yet: nothing',
+  );
 
   const own = block('Auth-Application-Id', 3, 4, [['absent', 4, {}]], {
     fields: { Within: 'Vendor-Specific-Application-Id' },

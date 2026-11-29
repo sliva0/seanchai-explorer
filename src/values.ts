@@ -165,15 +165,28 @@ export function valueRowAt(file: DadFile, section: string, name: string): ValueR
 
 /**
  * The row giving a value of AVP `avp` the name `name` in a file: of its bit table where `bit`, else of its value
- * tables, result codes among them, or its `Enumerated AVP` block. None where the file names no such value, as for a
- * Result-Code value RFC 6733 defines.
+ * tables, result codes among them, or its `Enumerated AVP` block; a bit no bit table names, a Feature-List's feature,
+ * of its features tables, of the list `featureListId` where the rule holds one (`Feature-List-ID = 1 and Feature-List
+ * bit Update-Eff`). None where the file names no such value, as for a Result-Code value RFC 6733 defines.
  */
-export function namedValueRow(file: DadFile, avp: string, name: string, bit: boolean): ValueRow | undefined {
-  const rows = [...valueTables(file), ...enumeratedTables(file)]
-    .filter(table => table.avp?.name === avp && (table.kind === 'bits') === bit)
-    .flatMap(table => table.rows.filter(row => row.name === name));
+export function namedValueRow(
+  file: DadFile,
+  avp: string,
+  name: string,
+  bit: boolean,
+  featureListId?: number,
+): ValueRow | undefined {
+  const tables = [...valueTables(file), ...enumeratedTables(file)].filter(table => table.avp?.name === avp);
+  const named = (kept: ValueTable[]) => kept.flatMap(table => table.rows.filter(row => row.name === name));
+  const rows = named(tables.filter(table => (table.kind === 'bits') === bit));
   // A result code's row defining it before one saying another document does.
-  return rows.find(row => !row.origin) ?? rows[0];
+  const row = rows.find(item => !item.origin) ?? rows[0];
+  if (row || !bit) return row;
+  return named(
+    tables.filter(
+      table => table.kind === 'features' && (featureListId === undefined || table.featureListId === featureListId),
+    ),
+  )[0];
 }
 
 /** Every kind of value table, in the order search lists them, each with its words. */

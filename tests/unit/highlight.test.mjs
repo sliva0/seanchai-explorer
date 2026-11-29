@@ -338,3 +338,24 @@ test("an interpreted rule's in list is scoped as the rule is, on the lines the f
   assert.equal(scopeFor(lines[5], 'Origin-Host'), 'variable.other.avp.dad');
   assert.equal(scopeFor(lines[6], 'Session-Id'), 'support.class.avp.fixed.dad', 'a rule line indented as much is none');
 });
+
+test("an IP filter rule's restrictions after its codec are scoped as words of their own, and base64 is a codec", () => {
+  const lines = highlight([
+    line('; Type: Interpreted Constraints'),
+    line('    encoding ip-filter out from any port-or-range to assigned port-or-range'),
+    line('    encoding ip-filter'),
+    line('    encoding base64'),
+    line('; Messages: answers'),
+  ]);
+  assert.equal(scopeFor(lines[1], 'encoding'), 'keyword.control.constraint.dad');
+  assert.equal(scopeFor(lines[1], 'ip-filter'), 'support.type.codec.dad');
+  for (const word of ['out', 'from', 'any', 'port-or-range', 'to', 'assigned'])
+    assert.equal(scopeFor(lines[1], word), 'keyword.other.ip-filter.dad', word);
+  assert.equal(
+    lines[1].tokens.map(token => token.text).join(''),
+    `${'    encoding ip-filter out from any port-or-range to assigned port-or-range'}\n`,
+  );
+  assert.equal(scopeFor(lines[2], 'ip-filter'), 'support.type.codec.dad');
+  assert.equal(scopeFor(lines[3], 'base64'), 'support.type.codec.dad');
+  assert.equal(scopeFor(lines[4], 'Messages'), 'keyword.other.directive.dad');
+});

@@ -16,6 +16,7 @@ import {
   rulePieces,
   ruleWords,
 } from '../../src/constraints.ts';
+import { shortCheck } from '../../src/popup/constraints.tsx';
 import { clauseAndParents } from '../../src/quote-text.ts';
 import { codecs } from '../../src/text/rules.ts';
 
@@ -263,4 +264,29 @@ test("RFC 6733's Session-Id layout is a codec of its own, in words and with its 
   assert.equal(words({ kind: 'encoding', codec: 'session-id' }), codecs['session-id'].words);
   assert.match(words({ kind: 'encoding', codec: 'session-id' }), /DiameterIdentity first/);
   assert.match(ruleNote({ kind: 'encoding', codec: 'session-id', line: 0 }), /"aaa\.example\.com;1876543210;523"/);
+});
+
+test("an element's check is said in a few words beside its rule, a text template's by its fields or its template alone", () => {
+  const entry = (check, depth = 'full') => ({ check, depth });
+  assert.equal(shortCheck(entry('7 octets; octet 1 (spare) 0000')), '7 octets');
+  assert.equal(shortCheck(entry('an integer 0 to 255')), 'an integer 0 to 255');
+  // TS 29.061 clause 16.4.7.2's NSAPI, and clause 17.7.12's RAI, its MNC a field of two widths.
+  assert.equal(
+    shortCheck(entry('<NSAPI> (NSAPI 1 hexadecimal digits), in any case')),
+    '<NSAPI> (NSAPI 1 hexadecimal digits)',
+  );
+  assert.equal(
+    shortCheck(
+      entry(
+        '<MCC><MNC><LAC><RAC> (MCC 3 digits, MNC 2 or 3 digits, LAC 4 hexadecimal digits, RAC 2 hexadecimal digits), in any case',
+      ),
+    ),
+    '<MCC><MNC><LAC><RAC>',
+  );
+  assert.equal(shortCheck(entry('nothing checked', 'none')), undefined);
+  assert.equal(
+    shortCheck(entry('a 32-bit charging identifier: every value of the Unsigned32')),
+    undefined,
+    'a sentence',
+  );
 });

@@ -256,7 +256,10 @@ export function CommandPopup(props: PopupProps & { command: CommandRef }) {
           pane={pane}
           request={request}
           doc={constraintDoc}
-          context={{ command: { name: command.name, application: command.application, section: command.section } }}
+          context={{
+            command: { name: command.name, application: command.application, section: command.section },
+            message: isRequest(command) ? 'requests' : 'answers',
+          }}
           members={new Set(rule.members.map(member => member.name))}
           inline={props.inline}
         />

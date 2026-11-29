@@ -118,8 +118,8 @@ export const avpPopup = {
   requests: (name: string) => `the request's ${name}`,
   pathJoin: ' › ',
   /** The scope after it: " · within APN-Configuration", " · in ULR". */
-  within: (name: string) => ` · within ${name}`,
-  in: (name: string) => ` · in ${name}`,
+  /** Where an interpreted block's rules hold, after the line it is: " · within APN-Configuration", " · in every answer". */
+  scope: (scope: string) => ` · ${scope}`,
   /** A row of an Information Elements table: "Here: an element of ULR · table 5.2.1.1.1/1 · 5.2.1.1.1". */
   elementOf: (command: string) => `element of ${command}`,
   element: 'element',

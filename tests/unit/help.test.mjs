@@ -125,21 +125,31 @@ test("it lists every control of controls.ts but the PDF viewer's, the README's k
         'help-note',
         'help-note',
         'help-note',
+        'help-note',
         'help-list help-rule-kinds',
         'help-note',
         'help-note',
         'help-list help-codecs',
       ],
-      'two paragraphs, then the rule kinds, how conditions are written, and the codecs, each after its line',
+      'two paragraphs, where a block holds, then the rule kinds, how conditions are written, and the codecs, each after its line',
     );
     assert.match(
       constraints.children[2].textContent,
-      /a note under seanchai\.interpreted\. A rule reading the request an answer answers is checked only when the capture holds that request\.$/,
+      /a note under seanchai\.interpreted, or, broken in another reading of the message, under "Also read as", as seanchai\.other_interpreted\. A rule reading the request an answer answers is checked only when the capture holds that request\.$/,
     );
-    assert.match(constraints.children[5].textContent, /request\/Name is a member of the request it answers/);
+    assert.match(
+      constraints.children[3].textContent,
+      /"; Messages: answers" \(or requests\) every answer \(or request\) of every document built on this one/,
+    );
+    assert.match(constraints.children[6].textContent, /request\/Name is a member of the request it answers/);
+    assert.match(
+      constraints.children[6].textContent,
+      /a Feature-List's its features table's name \("Feature-List bit Update-Eff"\)/,
+    );
     assert.ok(kinds.includes('equals request/User-Name') && kinds.includes('absent'), kinds.join('\n'));
     const codecs = [...help.querySelectorAll('.help-codecs dt')].map(node => node.textContent);
-    assert.ok(codecs.includes('mac-address'), codecs.join('\n'));
+    assert.ok(codecs.includes('mac-address') && codecs.includes('base64'), codecs.join('\n'));
+    assert.ok(!codecs.some(codec => codec.startsWith('ip-filter-')), 'the parametrised ip-filter alone');
     assert.match(constraints.children[2].textContent, /"encoding element" rule only as far as the document defining/);
     const mouse = help.querySelector('.help-group');
     assert.equal(mouse.querySelectorAll('.help-note').length, 1);

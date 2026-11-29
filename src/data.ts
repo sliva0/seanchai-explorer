@@ -1,4 +1,6 @@
 import type { DadFile } from './blocks.ts';
+import { emptyBaseRules } from './base-rules.ts';
+import type { BaseRuleIndex } from './base-rules.ts';
 import { commandFacts, emptyIndex } from './commands.ts';
 import type { CommandIndex } from './commands.ts';
 import { markConstraints } from './constraints.ts';
@@ -95,6 +97,7 @@ const shapes = {
   commands: { commands: 'list' },
   elements: { tables: 'list' },
   tables: { tables: 'record' },
+  baseRules: { bases: 'record', documents: 'record' },
 } satisfies Record<string, Shape>;
 
 export function docLabel(doc: Pick<DocumentSummary, 'specification' | 'version'>): string {
@@ -293,6 +296,13 @@ export interface Site {
   loadTables(): Promise<TableIndex>;
   /** That index once loaded. */
   tables(): TableIndex | undefined;
+  /**
+   * The blocks on every answer or request of the documents others are built on, and which each is built on, for a
+   * document's ¶ marks and popups to say them; empty where the build derived none.
+   */
+  loadBaseRules(): Promise<BaseRuleIndex>;
+  /** That index once loaded, which a document's view waits for too. */
+  baseRules(): BaseRuleIndex | undefined;
 }
 
 /**
@@ -316,7 +326,7 @@ function marked<T extends DadFile>(file: T): T {
 
 /**
  * What an index the pages can go on without becomes where it fails: empty, the failure said in a notice and logged, as
- * every build writes the three indexes and one missing is a broken build. The pages show the text without what it gives.
+ * every build writes the four indexes and one missing is a broken build. The pages show the text without what it gives.
  */
 const partFailed =
   <T>(path: string, empty: (schemaVersion: number) => T) =>
@@ -336,6 +346,8 @@ export function createSite(index: Index): Site {
   let elementsLoading: Promise<ElementIndex> | undefined;
   let tables: TableIndex | undefined;
   let tablesLoading: Promise<TableIndex> | undefined;
+  let baseRules: BaseRuleIndex | undefined;
+  let baseRulesLoading: Promise<BaseRuleIndex> | undefined;
   function cached<T>(path: string, shape: Shape): Promise<T> {
     let result = cache.get(path) as Promise<T> | undefined;
     if (!result) {
@@ -381,6 +393,11 @@ export function createSite(index: Index): Site {
         .catch(partFailed('tables.json', emptyTables))
         .then(index => (tables = index))),
     tables: () => tables,
+    loadBaseRules: () =>
+      (baseRulesLoading ??= loadJSON<BaseRuleIndex>('base-rules.json', shapes.baseRules)
+        .catch(partFailed('base-rules.json', emptyBaseRules))
+        .then(index => (baseRules = index))),
+    baseRules: () => baseRules,
   };
 }
 

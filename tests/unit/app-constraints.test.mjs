@@ -20,15 +20,15 @@ const closePopup = async page => {
 };
 
 // TS 29.272's lines, as the fixture holds them.
-const DSR_BLOCK = 1320;
-const DSR_QUOTE = 1328;
+const DSR_BLOCK = 1563;
+const DSR_QUOTE = 1571;
 const DSR_MEMBER = 286;
-const APN_MEMBER = 2315;
-const APN_BLOCK = 2345;
+const APN_MEMBER = 3836;
+const APN_BLOCK = 3866;
 const DSR_FLAGS_MEMBER = 284;
 const NOR_FLAGS_MEMBER = 512;
 const NOR_TERMINAL_MEMBER = 505;
-const NOR_MEMBERS_RULE = 1487;
+const NOR_MEMBERS_RULE = 1875;
 
 /**
  * No element rule of TS 29.272 names a document the corpus holds, so RAND's, which names TS 33.401, stands in for one

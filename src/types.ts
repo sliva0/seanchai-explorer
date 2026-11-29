@@ -88,7 +88,7 @@ export type CommandFlag = 'REQ' | 'PXY' | 'ERR';
  * - `ip-address`: an Address of family IPv4 (1) or IPv6 (2) (RFC 6733
  *   clause 4.3.1), the clause allowing no other (TS 29.272 clause 7.3.98).
  * - `time-zone`: the offset from UTC in units of 15 minutes, a sign and
- *   decimal digits, `+8` (TS 29.272 clause 7.3.163).
+ *   decimal digits, `+8`, a zero offset `+` (TS 29.272 clause 7.3.163).
  * - `mac-address`: a 6-octet MAC address as text, each octet two
  *   upper-case hexadecimal digits, separated by dashes,
  *   `00-10-A4-23-19-C0` (TS 29.273 clauses 5.2.3.23 and 5.2.3.30).
@@ -97,15 +97,17 @@ export type CommandFlag = 'REQ' | 'PXY' | 'ERR';
  *   protocol number or `ip`, `from` a source and `to` a destination, each
  *   `any`, `assigned` or an IPv4 or IPv6 number with an optional mask
  *   width, and optional ports, a list of ports and port ranges; no options
- *   and no `!` (TS 29.212 clause 5.3.34).
- * - `ip-filter-out`: an `ip-filter` of the direction `out` (TS 29.212
- *   clauses 5.3.13, 5.3.54 and 5.4.2).
- * - `ip-filter-flow`: an `ip-filter` describing one flow as TS 29.214
- *   clause 5.3.8 restricts it further: no `assigned`, and the source
- *   port, where given, one port, no list or range.
+ *   and no `!` (TS 29.212 clause 5.3.34). Its `IpFilter` restricts it
+ *   further, as each document's clause does: one direction, the keywords
+ *   each end may take, and the ports one port, or one port or range (TS
+ *   29.212 clauses 5.3.13, 5.3.54 and 5.4.2, TS 29.214 clause 5.3.8, ETSI
+ *   TS 183 017 clause 7.3.17).
+ * - `base64`: text in base64 (RFC 4648 clause 4): characters of its
+ *   alphabet, four to a group, the last group padded with `=` (TS 29.214
+ *   clause 5.3.77).
  * - `session-id`: a Session-Id's text, the sender's DiameterIdentity
- *   first, then nothing or a `;` and any text (RFC 6733 clauses 8.8 and
- *   9.8.5), `aaa.example.com;1876543210;523`.
+ *   first, then a `;` and any text but none, the remainder (RFC 6733
+ *   clauses 8.8 and 9.8.5), `aaa.example.com;1876543210;523`.
  * - `element`: an information element another document defines, carried
  *   whole: `document`, and the `clause` and `element` name where the
  *   clause gives them. Checked no further than a length rule states.
@@ -123,10 +125,26 @@ export type Codec =
   | 'time-zone'
   | 'mac-address'
   | 'ip-filter'
-  | 'ip-filter-out'
-  | 'ip-filter-flow'
   | 'session-id'
+  | 'base64'
   | 'element';
+/**
+ * A keyword an IPFilterRule's address may be (RFC 6733 clause 4.3.1):
+ * `any`, or `assigned`, the UE's address or prefix.
+ */
+export type IpFilterKeyword = 'any' | 'assigned';
+/**
+ * What an `ip-filter` end's ports, where given, may be: `ports`, a list
+ * of ports and port ranges (RFC 6733 clause 4.3.1); `port-or-range`, one
+ * port or one range (TS 29.212 clause 5.4.2); `port`, one port, no list
+ * or range (TS 29.214 clause 5.3.8's source port).
+ */
+export type IpFilterPorts = 'ports' | 'port-or-range' | 'port';
+/**
+ * The one direction an `ip-filter` may take: `in` (uplink) or `out`
+ * (downlink).
+ */
+export type IpFilterDirection = 'in' | 'out';
 /**
  * What a `bits` rule says of the bits it names, and a `members` rule of
  * the members it names.
@@ -394,7 +412,8 @@ export interface Document {
  *   where its `; AVP:` line links, `request_target` where the request
  *   its rules read is printed, for a block scoped to an answer whose
  *   rules read one, and `fields` its scope (`Command`, `Application-ID`,
- *   `Command-Section`, `Request-Section` or `Within`) and `Versions`.
+ *   `Command-Section`, `Request-Section`, `Within` or `Messages`) and
+ *   `Versions`.
  *   `interpreted` is true only here: a person read the block in the
  *   clause's prose, and no document prints it as structure.
  *   `quoted_from_pdf` is true for a hand transcription's block, its quotes
@@ -547,7 +566,9 @@ export interface ConstraintQuote {
  * the dictionary's `Rule`: `length` has `unit`, `low` and `high`; `range`
  * `low` and `high`; `exclude` `values`; `encoding` `codec`, and an
  * `element`'s `document`, `clause` and `element`, with `element_entry`,
- * the element registry's entry for it, omitted where it has none;
+ * the element registry's entry for it, omitted where it has none, and an
+ * `ip-filter`'s `filter`, its further restrictions, omitted where it has
+ * none;
  * `present-if`,
  * `absent-if`, `requires` and `excludes` their `conditions`, alternatives,
  * each conditions joined by `and`;
@@ -563,6 +584,7 @@ export interface ConstraintRule {
   document?: string | null;
   element?: string | null;
   element_entry?: ElementEntry | null;
+  filter?: ConstraintIpFilter | null;
   high?: number | null;
   kind:
     | 'length'
@@ -648,6 +670,33 @@ export interface ElementSource {
   document: string;
   edition: string;
   where: string;
+}
+/**
+ * How a clause restricts an `ip-filter`: the one `direction` it takes,
+ * omitted for either, and its `source` and `destination` ends.
+ */
+export interface ConstraintIpFilter {
+  destination?: ConstraintIpFilterEnd;
+  direction?: IpFilterDirection | null;
+  source?: ConstraintIpFilterEnd1;
+}
+/**
+ * What one end of an `ip-filter` may hold: an address always, the
+ * `keywords` among `any` and `assigned`, and `ports` of that form
+ * (`ports`, a list of ports and ranges; `port-or-range`; `port`).
+ */
+export interface ConstraintIpFilterEnd {
+  keywords?: IpFilterKeyword[];
+  ports?: IpFilterPorts;
+}
+/**
+ * What one end of an `ip-filter` may hold: an address always, the
+ * `keywords` among `any` and `assigned`, and `ports` of that form
+ * (`ports`, a list of ports and ranges; `port-or-range`; `port`).
+ */
+export interface ConstraintIpFilterEnd1 {
+  keywords?: IpFilterKeyword[];
+  ports?: IpFilterPorts;
 }
 /**
  * A registry's `; RESERVED first..last` line at `line`.
