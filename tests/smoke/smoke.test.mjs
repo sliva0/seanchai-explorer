@@ -2032,6 +2032,131 @@ test(
   },
 );
 
+/** Each heading of the table's head: its box, its text's box and its padding's right edge, and whether it overflows. */
+async function tableHeadings(page, selector) {
+  return page.locator(selector).evaluate(table =>
+    [...table.querySelectorAll('thead th')].map(th => {
+      const box = th.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(th);
+      const text = range.getBoundingClientRect();
+      return {
+        name: th.textContent,
+        left: box.left,
+        right: box.right,
+        contentRight: box.right - parseFloat(getComputedStyle(th).paddingRight),
+        textLeft: text.left,
+        textRight: text.right,
+        overflows: th.scrollWidth > th.clientWidth,
+      };
+    }),
+  );
+}
+
+/** Each heading's text inside its own cell, short of its padding, and no two headings' cells or texts overlapping. */
+function assertHeadingsApart(headings, what) {
+  assert.ok(headings.length > 1, what);
+  headings.forEach((heading, i) => {
+    assert.ok(!heading.overflows, `${what}: ${heading.name} overflows its cell`);
+    assert.ok(heading.textRight <= heading.contentRight + 0.5, `${what}: ${heading.name} ${JSON.stringify(heading)}`);
+    const next = headings[i + 1];
+    if (!next) return;
+    assert.ok(heading.right <= next.left + 0.5, `${what}: ${heading.name}'s cell reaches over ${next.name}'s`);
+    assert.ok(heading.textRight < next.textLeft, `${what}: ${heading.name} runs into ${next.name}`);
+  });
+}
+
+test(
+  "every tab of the index: no column narrower than its heading, which neither overflows its cell nor reaches the next, and a narrow window's rows stack under no headings",
+  { skip },
+  async () => {
+    // oneM2M's one document, as the corpus lists it: its one interface, "Mch", is narrower than "Interfaces".
+    const oneM2M = {
+      id: 'ts-0004-v2_35_0',
+      interfaces: ['Mch'],
+      path: 'documents/ts-0004-v2_35_0.json',
+      pinned: null,
+      publisher: 'oneM2M',
+      raw: null,
+      reference: 'oneM2M-TS-0004',
+      release: null,
+      source: { kind: 'other', local: null, text: null, url: 'https://onem2m.invalid/ts-0004' },
+      specification: 'oneM2M TS-0004',
+      title: 'Service Layer Core Protocol',
+      version: '2.35.0',
+    };
+    const withOneM2M = async page =>
+      page.route('**/data/index.json', async route => {
+        const response = await route.fetch();
+        const index = await response.json();
+        await route.fulfill({ response, json: { ...index, documents: [...index.documents, oneM2M] } });
+      });
+    for (const viewport of [
+      { width: 1920, height: 1080 },
+      { width: 1366, height: 768 },
+      { width: 761, height: 800 },
+      { width: 600, height: 800 },
+      { width: 390, height: 844 },
+    ]) {
+      const { page, done } = await open('', { viewport }, withOneM2M);
+      await page.waitForSelector('table.document-table');
+      const publishers = await page
+        .locator('nav.index-tabs:not(.release-tabs) a')
+        .evaluateAll(links => links.map(link => link.getAttribute('href')));
+      assert.deepEqual(publishers, ['#', '#index/ietf', '#index/onem2m']);
+      const tabs = [];
+      for (const publisher of publishers) {
+        await page.goto(base + publisher);
+        await page.waitForSelector('table.document-table');
+        const releases = await page
+          .locator('nav.release-tabs a')
+          .evaluateAll(links => links.map(link => link.getAttribute('href')));
+        tabs.push(...(releases.length ? releases : [publisher]));
+      }
+      assert.ok(tabs.length > publishers.length, `${tabs}: 3GPP's releases among them`);
+      for (const tab of tabs) {
+        await page.goto(base + tab);
+        await page.waitForSelector('table.document-table tbody tr');
+        const what = `${tab} at ${viewport.width}`;
+        const stacked = await page
+          .locator('.document-table thead')
+          .evaluate(head => getComputedStyle(head).position === 'absolute');
+        assert.equal(stacked, viewport.width <= 760, what);
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+          0,
+          `${what}: nothing wider than the window`,
+        );
+        if (stacked) continue;
+        const headings = await tableHeadings(page, 'table.document-table');
+        assertHeadingsApart(headings, what);
+        if (tab === '#index/onem2m') {
+          const interfaces = headings.find(heading => heading.name === 'Interfaces');
+          const mch = await page.locator('.document-table .doc-interfaces').boundingBox();
+          assert.equal(Math.round(mch.width), Math.round(interfaces.right - interfaces.left), what);
+        }
+      }
+      await done();
+    }
+  },
+);
+
+test("the Wireshark page's tables: no column narrower than its heading", { skip }, async () => {
+  for (const viewport of [
+    { width: 1920, height: 1080 },
+    { width: 761, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    const { page, done } = await open('#wireshark', { viewport });
+    await page.waitForSelector('table.plugin-folders');
+    const tables = ['table.plugin-folders'];
+    // Under 760 pixels the findings' rows stack under no headings.
+    if (viewport.width > 760) tables.push('table.plugin-findings');
+    for (const table of tables) assertHeadingsApart(await tableHeadings(page, table), `${table} at ${viewport.width}`);
+    await done();
+  }
+});
+
 test('the shell is chosen by keyboard, and its script keeps its lines inside a narrow page', { skip }, async () => {
   const { page, done } = await open('#wireshark', { viewport: { width: 360, height: 800 } });
   const posix = page.getByRole('radio', { name: 'bash / zsh / sh' });

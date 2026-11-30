@@ -434,7 +434,10 @@ A page of its own, the index, search, the Wireshark page or a failure, scrolls i
 that its scrollbar is at the window's edge; `layout.css` pads it into one column centred in it, `--page-width` (64rem)
 at most and a 1rem gutter on a narrow window. Give a block of such a page the column's width: no `max-width` of its own
 but a paragraph's measure (80ch, left on the column's edge), a table `width: 100%` in a box scrolling sideways or
-stacking its rows where the column is narrower than it, and a `<pre>` scrolling its lines in its box. Never set a
+stacking its rows where the column is narrower than it, and a `<pre>` scrolling its lines in its box. A column is never
+narrower than its heading: no `table-layout: fixed` with widths from its cells alone, which in oneM2M's tab of the
+index, its one interface `Mch`, drew `Interfaces` over `Title`; the index's `<col>` widths are what a column takes
+at least, its heading widening it, and a smoke test holds every heading inside its cell in each tab. Never set a
 width on `#content` itself, which made the Wireshark page's scrollbar stand mid-window. A document's page is laid out
 by its own rules (`#content.document-view`).
 

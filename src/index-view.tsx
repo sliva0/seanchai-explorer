@@ -139,7 +139,7 @@ function Tabs({ label, tabs, release }: { label: string; tabs: TabLink[]; releas
 
 /**
  * The tab's table, its columns as wide as the publisher's widest in any of its tabs, so that a switch of release moves
- * none: the narrow ones are monospace.
+ * none: the narrow ones are monospace. A heading wider than that widens its column (`.document-table` in layout.css).
  */
 function TabPanel({ tab, site }: { tab: IndexTab; site: Site }) {
   const { publisher, release } = tab;
