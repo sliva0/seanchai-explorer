@@ -6,13 +6,12 @@ export const wiresharkPage = {
   heading: 'Wireshark plugin',
   /** The first paragraph: what the plugin does. */
   about:
-    "Validates every Diameter message in a capture against the corpus: AVPs, flags, lengths, values, and command requirements. Each finding cites the relevant section, table, and page, with links to the publisher's copy and to this site.",
+    "Checks every Diameter message in a capture against the corpus: AVPs, flags, lengths, values and what its command requires. Each finding cites its section, table and page, with links to the publisher's copy and to this site.",
   /**
    * The second paragraph, around the form of a finding's line, which follows this in code type, its words standing for
    * what the plugin writes there; then an example of one, which is not words.
    */
-  findingLine:
-    'Each finding is one line under the message, on the octets of the AVP it is about, an AVP its parent holds more than once numbered in its place, as APN-Configuration[3], in the form ',
+  findingLine: 'Each finding is a line on the AVP it is about: ',
   findingForm: 'Severity: place: problem [source]',
   findingExample: ', as:',
   /** The findings table: its name for a screen reader and its headings. */
@@ -23,36 +22,17 @@ export const wiresharkPage = {
   reports: 'Reports',
   /** Each row of the table, by its expert info field, beside it and the filter for messages, which are not words. */
   rows: {
-    violation: { severity: 'Error', reports: 'Violated specification rules.' },
-    warning: {
-      severity: 'Warning',
-      reports:
-        '"Should not" rules broken, undefined values, the E bit against the Result-Code, or a DiameterIdentity character no host name holds.',
-    },
+    violation: { severity: 'Error', reports: 'Broken specification rules.' },
+    warning: { severity: 'Warning', reports: '"Should not" rules broken, undefined values, a wrong E bit.' },
     note: { severity: 'Note', reports: 'Incomplete corpus data, or an unknown AVP or command without the M bit.' },
-    interpreted: {
-      severity: 'Note',
-      reports:
-        'Violated interpreted constraints; the source ends in "interpreted". Rules on the request an answer answers are checked only when the capture holds the request.',
-    },
+    interpreted: { severity: 'Note', reports: 'Broken interpreted constraints.' },
     other_interpreted: {
       severity: 'Chat',
-      reports:
-        'Interpreted constraints broken in another print of the command that reads the message as well, shown after the findings under "Also read as …"; not counted.',
+      reports: 'Interpreted constraints broken in another print of the command, under "Also read as"; not counted.',
     },
   },
-  /**
-   * Under the table: which print of a command a message is held to where several read it, as the plugin ranks them,
-   * and the order between documents the corpus gives an application (its dictionary's `precedence`).
-   */
-  heldTo:
-    'Where several prints of a command read a message, it is held to the one it breaks least: fewest errors, then warnings. Interpreted constraints decide only between one document\'s prints; between documents a tie goes by the order the corpus gives the application, as TS 29.229 before 3GPP2 X.S0013-006 for Cx. Another print\'s broken interpreted constraints show under "Also read as …".',
-  /** Then, around `seanchai.notes`, which follows this. */
-  notesCount: 'Interpreted notes are counted in ',
-  /** Then, around `seanchai.request_missing`, which follows this. */
-  requestMissing: ', and the rules an answer leaves unchecked without its request in ',
-  /** Then, around the tshark command, which follows this; a full stop closes it. */
-  runs: '. Requires Wireshark 4.2 or later, and also works with tshark: ',
+  /** Under the table, before the tshark command, which follows this; a full stop closes it. */
+  runs: 'Requires Wireshark 4.2 or later; works with tshark too: ',
   /** The install section's name, for a screen reader. */
   install: 'Install',
   /** Where the build has no plugin. [unlinked] */
@@ -62,12 +42,9 @@ export const wiresharkPage = {
    * showing the page, `address`, to none, or, in a build naming nothing of the project, to a site not its own, which
    * it does not name: why they set this site's address in it.
    */
-  otherSite: (address: string) =>
-    `The plugin was built to link to ${address}, not this site, so the commands and the download below set this site's address in it.`,
-  noSite:
-    "The plugin was built to link to no site, so the commands and the download below set this site's address in it.",
-  anotherSite:
-    "The plugin was built to link to another site, so the commands and the download below set this site's address in it.",
+  otherSite: (address: string) => `The plugin links to ${address}; the commands and download below link it here.`,
+  noSite: 'The plugin links to no site; the commands and download below link it here.',
+  anotherSite: 'The plugin links to another site; the commands and download below link it here.',
   /** The heading over the install commands. */
   terminal: 'Install from a terminal (Linux and macOS)',
   /** The choice of shell, for a screen reader, and its options. [limit] short */

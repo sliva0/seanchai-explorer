@@ -345,7 +345,7 @@ test(
     const { page, done } = await open('#29272-j60/5.2.2.1.1');
     const mark = page.locator('.constraint-mark[title*="Partly read"]').first();
     await mark.scrollIntoViewIfNeeded();
-    assert.match(await mark.getAttribute('title'), /\n {2}Partly read: its quote says more than this checks(\n|$)/);
+    assert.match(await mark.getAttribute('title'), /\n {2}Partly read: the quote says more(\n|$)/);
     await mark.click();
     const tag = page.locator('.inspector-entry .constraint-partial .constraint-partly-read .constraint-tag').first();
     await tag.waitFor();
@@ -2313,10 +2313,7 @@ test(
     const { page, done } = await open('#29272-j60/5A.2.1.1.1');
     const row = page.locator('.dad-line[data-section="5A.2.1.1.1"]', { hasText: /^"SGSN number \(See 7\.3\.102\)"/ });
     const mark = row.locator('button.constraint-mark');
-    assert.match(
-      await mark.getAttribute('title'),
-      /^From this row's description:\n• cannot be checked on a single message: /,
-    );
+    assert.match(await mark.getAttribute('title'), /^From this row's description:\n• not checked: /);
     assert.deepEqual(
       await mark.evaluate(node => [getComputedStyle(node).cursor, getComputedStyle(node, '::after').content]),
       ['pointer', '"¶"'],
@@ -2448,10 +2445,7 @@ test(
     );
     const tag = readers.first().locator('.constraint-rule .constraint-tag');
     assert.equal(await tag.textContent(), 'needs request');
-    assert.equal(
-      await tag.getAttribute('title'),
-      'The Wireshark plugin checks this only when the capture holds the request.',
-    );
+    assert.equal(await tag.getAttribute('title'), 'Checked only when the capture holds the request');
     // Its quote says more than it checks: a tag of its own after the reading's rules.
     assert.equal(await readers.first().locator('.constraint-partly-read .constraint-tag').textContent(), 'partly read');
     await page.keyboard.press('Escape');
@@ -2678,7 +2672,7 @@ test(
     await elsewhere.locator('.plugin-elsewhere').waitFor();
     assert.equal(
       await elsewhere.locator('.plugin-elsewhere').textContent(),
-      "The plugin was built to link to http://smoke.invalid/, not this site, so the commands and the download below set this site's address in it.",
+      'The plugin links to http://smoke.invalid/; the commands and download below link it here.',
     );
     assert.equal(await elsewhere.locator('.plugin-download a[download]').count(), 0);
     await done();

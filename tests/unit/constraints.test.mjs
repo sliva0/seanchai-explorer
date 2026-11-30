@@ -81,7 +81,7 @@ test('a rule is said in plain words, and a kind the site does not know as the fi
   );
   assert.equal(words({ kind: 'absent-if', conditions: [{ avp: 'Other' }] }), 'absent if Other is present');
   assert.equal(words({ kind: 'excludes', conditions: [{ avp: 'Other' }] }), 'never present if Other is present');
-  assert.equal(words({ kind: 'text-only' }), 'cannot be checked on a single message');
+  assert.equal(words({ kind: 'text-only' }), 'not checked');
   assert.equal(words({ kind: 'default', value: 0 }), 'defaults to 0 when absent');
   assert.equal(words({ kind: 'default', value: 'NOT_RELAY_NODE' }), 'defaults to NOT_RELAY_NODE when absent');
   assert.equal(words({ kind: 'bits', relation: 'at-most-one', bits: [3, 6] }), 'at most one of bits 3, 6 set');

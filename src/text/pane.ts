@@ -10,11 +10,9 @@ export const pane = {
   /** The pane's region, for a screen reader, where it shows what a name is instead of the source. */
   inspector: 'Inspector',
   /** The inspector until a name is clicked, under the index's click hint. */
-  inspectorEmpty:
-    'Clicking keeps your place in the document view; Alt-click jumps to the name. You can also press Menu or Shift+F10 on a focused name to open its popup.',
+  inspectorEmpty: 'A click keeps your place in the document view; Alt-click jumps to the name.',
   /** The same in a SEANCHAI_UNLINKED=1 build, which names no other build; once a name is shown it says nothing. [public] [unlinked] */
-  unlinkedNote: (name: string) =>
-    `The PDF for ${name} is not embedded in this build due to publisher licensing restrictions.`,
+  unlinkedNote: (name: string) => `This build does not embed the PDF for ${name}, for licensing reasons.`,
   /** The bar between the document view and the pane, for a screen reader; the arrow keys move it. */
   divider: 'Document view width',
   /** A notice where a document the pane was sent to fails to load: `label` is its name. */
@@ -52,6 +50,6 @@ export const rfcReader = {
 
 /** Under the inspector of a public build: why it shows no PDF. `name` is "TS 29.153 V19.0.0". [public] [linked] */
 export const publicBuildNote = (name: string) =>
-  `This public build does not embed the PDF for ${name} due to publisher licensing restrictions. Use a self-hosted build to view it here.`;
+  `This public build does not embed the PDF for ${name}, for licensing reasons; a self-hosted build shows it here.`;
 /** The same, once a name is shown, shorter. [public] [linked] */
 export const publicBuildBrief = (name: string) => `A self-hosted build displays the PDF for ${name} here.`;

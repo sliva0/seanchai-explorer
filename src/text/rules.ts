@@ -8,53 +8,53 @@ import type { Codec, ConstraintRule } from '../types.ts';
  * by the help. A kind the export adds later is said as the file prints it.
  */
 export const ruleKinds: Record<ConstraintRule['kind'], { printed: string; says: string }> = {
-  length: { printed: 'length 3', says: 'Required payload length in octets, digits, or characters.' },
-  range: { printed: 'range 0 255', says: 'Allowed numeric range for an integer value.' },
-  exclude: { printed: 'exclude 0', says: 'Values that are not allowed.' },
+  length: { printed: 'length 3', says: 'Length in octets, digits or characters.' },
+  range: { printed: 'range 0 255', says: 'Values an integer may take.' },
+  exclude: { printed: 'exclude 0', says: 'Values it may not take.' },
   encoding: {
     printed: 'encoding e164-tbcd',
-    says: 'Payload encoding format: one of the codecs below, or an information element from another specification.',
+    says: "How the payload is laid out: an encoding below, or another document's element.",
   },
-  'present-if': { printed: 'present-if Other-AVP', says: 'Must be present when a condition on a sibling AVP holds.' },
-  'absent-if': { printed: 'absent-if Other-AVP', says: 'Must be absent when a condition on a sibling AVP holds.' },
-  requires: { printed: 'requires Flags bit 3', says: 'May be present only if a condition on a sibling AVP holds.' },
-  excludes: { printed: 'excludes Other-AVP', says: 'Must not be present if a condition on a sibling AVP holds.' },
-  default: { printed: 'default FALSE', says: 'Default value assumed when the AVP is absent.' },
+  'present-if': { printed: 'present-if Other-AVP', says: 'Present when a condition on a sibling AVP holds.' },
+  'absent-if': { printed: 'absent-if Other-AVP', says: 'Absent when a condition holds.' },
+  requires: { printed: 'requires Flags bit 3', says: 'Present only if a condition holds.' },
+  excludes: { printed: 'excludes Other-AVP', says: 'Never present if a condition holds.' },
+  default: { printed: 'default FALSE', says: 'What an absent AVP is read as.' },
   bits: {
     printed: 'bits at-most-one 3 6',
-    says: "Bit constraint on the AVP's value: at most one bit set (at-most-one), at least one set (at-least-one), all listed bits set (set), all listed bits clear (clear), or only listed bits may be set (only). For an OctetString, octets are read as a single big-endian integer with bit 0 as the least-significant bit of the last octet.",
+    says: "Which of the value's bits may or must be set.",
   },
   members: {
     printed: 'members at-least-one A B',
-    says: 'Member constraint on a grouped AVP: at least one listed AVP must be present (at-least-one; with one name, that AVP must be present), no other members may be present (only), at most one instance of the listed AVPs (at-most-one), or exactly one (exactly-one), every instance counted; after "if", only where a condition holds.',
+    says: "Which of a grouped AVP's members must or may be present.",
   },
   occurs: {
     printed: 'occurs 0..2',
-    says: 'How many instances of the AVP each instance of the block\'s scope holds, beyond what its ABNF allows: a low and a high bound, * for no high bound; after "if", only where a condition on a sibling AVP holds.',
+    says: 'How many times it occurs, beyond what its ABNF says.',
   },
   unique: {
     printed: 'unique',
-    says: 'Value must be unique across repeated instances of the enclosing grouped AVP (;\u00a0Within:).',
+    says: 'Differs across instances of the grouped AVP it is in.',
   },
   values: {
     printed: 'values 1 if Other-AVP = 1',
-    says: 'Allowed integer values when a condition on a sibling AVP holds.',
+    says: 'Values it takes when a condition holds.',
   },
   equals: {
     printed: 'equals request/User-Name',
-    says: "Holds the same value, octet for octet, as the AVP named, where both are present: in an answer, usually the request's.",
+    says: "Same value as the AVP named, usually the request's.",
   },
   absent: {
     printed: 'absent',
-    says: "Never sent in the block's scope: its command (; Command:), its grouped AVP (; Within:), every answer or request (; Messages:), or anywhere the document uses it.",
+    says: 'Never sent where the block holds.',
   },
   present: {
     printed: 'present',
-    says: "Always sent in the block's scope, though its ABNF prints it optional: its command (; Command:), its grouped AVP (; Within:), or every answer or request (; Messages:).",
+    says: 'Always sent where the block holds, though its ABNF says optional.',
   },
   'text-only': {
     printed: 'text-only',
-    says: 'Prose-only rule that cannot be checked on a single message; read the quote directly.',
+    says: 'Not checkable on a message: the quote says it.',
   },
 };
 
@@ -68,16 +68,15 @@ export const codecs: Record<Exclude<Codec, 'element'>, { words: string; layout: 
   'e164-tbcd': {
     words: 'TBCD-encoded E.164 number',
     layout:
-      'International ITU-T E.164 number (1 to 15 decimal digits) encoded as a TBCD string: two digits per octet (first digit in bits 1-4, "1111" padding in bits 5-8 of the last octet for an odd digit count), with no nature-of-address or numbering-plan octet (TS 29.002 section 17.7.8).',
+      'An E.164 number, 1 to 15 digits, as a TBCD string: two digits an octet, "1111" filling an odd count (TS 29.002 section 17.7.8).',
   },
   'plmn-id': {
     words: 'PLMN ID (MCC and MNC in 3 octets)',
-    layout:
-      'MCC and MNC in 3 octets: MCC digits 2 and 1, MNC digit 3 (or "1111" for a 2-digit MNC) and MCC digit 3, then MNC digits 2 and 1 (TS 29.272 table 7.3.9/1, based on TS 24.008 section 10.5.1.13).',
+    layout: 'MCC and MNC in 3 octets, "1111" for a 2-digit MNC (TS 29.272 table 7.3.9/1).',
   },
   'plmn-id-prefix': {
     words: 'PLMN ID in the first 3 octets, followed by additional octets',
-    layout: 'PLMN ID in the first 3 octets, followed by additional octets (TS 29.272 table 7.3.64/1, Trace-Reference).',
+    layout: 'A PLMN ID in the first 3 octets, more octets after it (TS 29.272 table 7.3.64/1).',
   },
   digits: { words: 'decimal digits as text', layout: 'Decimal digits encoded as text characters.' },
   labels: { words: 'labels separated by dots', layout: 'One or more non-empty labels separated by dots, as text.' },
@@ -85,47 +84,43 @@ export const codecs: Record<Exclude<Codec, 'element'>, { words: string; layout: 
   'apn-ni': {
     words: 'APN Network Identifier (no Operator Identifier)',
     layout:
-      'An APN Network Identifier as text: labels of letters, digits and hyphens separated by dots, each beginning and ending with a letter or digit, at most 62 characters (63 octets encoded), not beginning with "rac", "lac", "sgsn" or "rnc", not ending in ".gprs", in any case, and never the wildcard "*" (TS 23.003 sections 9.1 and 9.1.1).',
+      'An APN Network Identifier: labels separated by dots, at most 62 characters, never "*" (TS 23.003 section 9.1).',
   },
   'plmn-domain': {
     words: 'mnc<MNC>.mcc<MCC>.3gppnetwork.org',
-    layout: '"mnc<MNC>.mcc<MCC>.3gppnetwork.org" (2- or 3-digit MNC, 3-digit MCC, case-insensitive).',
+    layout: '"mnc<MNC>.mcc<MCC>.3gppnetwork.org", in any case.',
   },
   'epc-plmn-domain': {
     words: 'epc.mnc<MNC>.mcc<MCC>.3gppnetwork.org',
-    layout: '"epc.mnc<MNC>.mcc<MCC>.3gppnetwork.org" (2- or 3-digit MNC, 3-digit MCC, case-insensitive).',
+    layout: '"epc.mnc<MNC>.mcc<MCC>.3gppnetwork.org", in any case.',
   },
   'ip-address': {
     words: 'IPv4 or IPv6 address',
-    layout: 'Diameter Address of family 1 (IPv4, 4 octets) or 2 (IPv6, 16 octets), per RFC 6733 section 4.3.1.',
+    layout: 'An Address of family 1 (IPv4) or 2 (IPv6), RFC 6733 section 4.3.1.',
   },
   'time-zone': {
     words: 'time zone offset from UTC (15-minute units)',
-    layout: 'Signed decimal offset from UTC in 15-minute units (for example, "+8"; a zero offset is "+0", never "-0").',
+    layout: 'A signed offset from UTC in 15-minute units, as "+8".',
   },
   'mac-address': {
     words: 'MAC address as text (00-10-A4-23-19-C0)',
-    layout:
-      'A 6-octet MAC address as text: each octet as two upper-case hexadecimal digits, separated by dashes (for example, "00-10-A4-23-19-C0"; TS 29.273 sections 5.2.3.23 and 5.2.3.30).',
+    layout: 'Six octets as upper-case hexadecimal pairs separated by dashes, as "00-10-A4-23-19-C0".',
   },
   'ip-filter': {
     words: 'IP filter rule (permit, no options)',
     layout:
-      'An IPFilterRule as TS 29.212 restricts it: "permit", the direction "in" or "out", a protocol number or "ip", "from" a source and "to" a destination, each "any", "assigned" or an IPv4 or IPv6 address with an optional mask width, then optional ports, a list of ports and port ranges; no options and no "!" (RFC 6733 section 4.3.1, as TS 29.212 section 5.3.34 restricts it). A clause may restrict it further: one direction, the keywords each address may be, and the ports one port, or one port or one range (TS 29.212 sections 5.3.13, 5.3.54 and 5.4.2, TS 29.214 section 5.3.8, ETSI TS 183 017 section 7.3.17).',
+      'An IPFilterRule as TS 29.212 section 5.3.34 restricts it: "permit", no options; a clause may restrict it further.',
   },
   'session-id': {
     words: "Session-Id: the sender's DiameterIdentity first, then “;” and more",
-    layout:
-      'A Session-Id as text: the sender\'s DiameterIdentity (a host name in ASCII: labels of letters, digits and inner hyphens, at most 63 octets each and 255 in all), then a ";" and the rest, any text of at least one character (for example, "aaa.example.com;1876543210;523"; RFC 6733 sections 8.8 and 9.8.5).',
+    layout: 'The sender\'s DiameterIdentity, then ";" and more text (RFC 6733 section 8.8).',
   },
   base64: {
     words: 'base64 text',
-    layout:
-      'Text in base64: characters of its alphabet, four to a group, the last group padded with "=" (for example, "c2VhbmNoYWk="; RFC 4648 section 4, as TS 29.214 section 5.3.77 names it).',
+    layout: 'Base64 text, padded with "=" (RFC 4648 section 4).',
   },
   element: {
-    layout:
-      "An information element of another specification, named by its document, section, and name. The rule's popup and the inspector show what the element is, how far the Wireshark plugin checks it, and the editions its layout was read from.",
+    layout: 'An information element of another specification, by its document, section and name.',
   },
 };
 
@@ -261,7 +256,7 @@ export const ruleText = {
   neverSentInMessages: (messages: 'answers' | 'requests') =>
     messages === 'answers' ? 'never sent in an answer' : 'never sent in a request',
   /** A rule no checker can run on one message. */
-  textOnly: 'cannot be checked on a single message',
+  textOnly: 'not checked',
 };
 
 /**
@@ -356,14 +351,14 @@ export const markText = {
   /** On a command's `* [ AVP ]` line, the many AVPs never sent there in one line: "never sent in CER: A, B, C". */
   grouped: (words: string, avps: string) => `${words}: ${avps}`,
   /** A rule no checker can run, as its quote, cut at a word near 100 characters with … */
-  textOnly: (quote: string) => `cannot be checked on a single message: “${quote}”`,
+  textOnly: (quote: string) => `not checked: “${quote}”`,
   cut: (quote: string) => `${quote}…`,
   /** Under a reading's rules where its quotes state more than they check (`partial`), as an element's depth is. */
-  partial: '  Partly read: its quote says more than this checks',
+  partial: '  Partly read: the quote says more',
   /** Rules of one reading on one line. */
   joined: '; ',
   /** The title's last line. */
-  click: 'Click to view each rule, its source quote, and a link to its block.',
+  click: 'Click for the rules and their quotes.',
 };
 
 /** The Interpreted section of a name's popup and the inspector. */
@@ -388,30 +383,27 @@ export const constraintsSection = {
       .join(' · '),
   /** [limit] Its button opening the help at what they are, at the heading's right, and the button's tooltip. */
   about: 'What is this?',
-  aboutTitle:
-    'Rules extracted manually from specification prose rather than tables or ABNF, each paired with its source quote. Verify against the quote before relying on a rule.',
+  aboutTitle: 'Rules read from the prose, each with its quote',
   /** [limit] Beside a quote, where the pane shows its document: its button showing that sentence there, and its tooltip. */
   quoteSource: 'Source',
-  quoteSourceTitle: 'Show this sentence in the source pane, highlighted',
+  quoteSourceTitle: 'Show this sentence in the source pane',
   /** A rule's words' tooltip: the rule as the document view prints it. */
   printedTitle: (printed: string) => `As written: ${printed}`,
   /**
    * [limit] Terse tags after a rule on what the Wireshark plugin makes of it, a word or two, with tooltips: a text-only
    * reading, in place of a rule, before its quote; an element rule checked partly or not at all; a rule reading the
-   * request. The help and the Wireshark page say more.
+   * request.
    */
   notChecked: 'not checked',
-  textOnlyTitle:
-    'Cannot be checked automatically on a single message (marked text-only in the document view); read the quote directly.',
+  textOnlyTitle: 'Not checkable on a message: read the quote',
   partlyChecked: 'partly checked',
   /**
    * [limit] After the rules of a reading ending in `partial`, whose quote states more than its rules check, and its
    * tooltip.
    */
   partlyRead: 'partly read',
-  partlyReadTitle:
-    'The quote says more than these rules check (marked partial in the document view); read the quote for the rest.',
-  elementTitle: (how: string) => `The Wireshark plugin checks this element: ${how}`,
+  partlyReadTitle: 'The quote says more than these rules check',
+  elementTitle: (how: string) => `Wireshark plugin checks: ${how}`,
   needsRequestTag: 'needs request',
   /** [inspector] The disclosure under an element rule over what the element registry says of how far it is checked. */
   checking: 'Checking',
@@ -428,7 +420,7 @@ export const constraintsSection = {
    * is read, which follow as links to those blocks: "never sent in: CER, CEA, DWR". The tooltip of each link.
    */
   absentIn: 'never sent in: ',
-  absentInTitle: (command: string, section: string) => `Never sent in ${command}: the block in ${section}`,
+  absentInTitle: (command: string, section: string) => `Never sent in ${command} (${section})`,
   /** In that line, a block on every answer or request: "every answer". */
   everyMessage: (messages: 'answers' | 'requests') => (messages === 'answers' ? 'every answer' : 'every request'),
   /** One of those commands where the line names it more than once, with the clause printing it or else the block's. */
@@ -445,7 +437,7 @@ export const constraintsSection = {
    */
   command: 'Command',
   /** The tooltip of the tag after a rule reading the request its answer answers. */
-  needsRequest: 'The Wireshark plugin checks this only when the capture holds the request.',
+  needsRequest: 'Checked only when the capture holds the request',
   /**
    * The scope line of a block on another AVP whose rules read the name here: "rule on Subscription-Data", before where it
    * holds.

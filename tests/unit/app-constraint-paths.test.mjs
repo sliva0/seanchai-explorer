@@ -93,7 +93,7 @@ test('TS 29.272: rules reading the request, and names on a path', async t => {
         assert.equal(popup.querySelector('.constraints-gist').textContent.trim(), '2 on this AVP · 3 reading it');
         const tag = readers[0].querySelector('.constraint-tag');
         assert.equal(tag.textContent, 'needs request', 'a terse tag');
-        assert.equal(tag.title, 'The Wireshark plugin checks this only when the capture holds the request.');
+        assert.equal(tag.title, 'Checked only when the capture holds the request');
         await closePopup(page);
       },
     );
@@ -242,7 +242,7 @@ test("read in no command, an AVP's popup says in one line the commands it is nev
     assert.match(more.textContent, /^and \d+ more$/);
     assert.equal(links[0].textContent, 'DER (4.2.2.1.1)', "DER is never sent in four applications: its print's clause");
     assert.equal(links[0].getAttribute('href'), '#29273-j20/4.2.4?line=1831');
-    assert.equal(links[0].title, 'Never sent in DER: the block in 4.2.4');
+    assert.equal(links[0].title, 'Never sent in DER (4.2.4)');
     assert.match(
       popup.querySelector('.popup-constraints .constraint-words').textContent,
       /^never sent in: DER \(4\.2\.2\.1\.1\), DEA \(4\.2\.2\.1\.2\), .* and \d+ more$/,

@@ -201,8 +201,8 @@ test("RFC 6733's blocks on every answer hold in TS 29.272's answers, nearest fir
   const session = ula.rule.members.find(member => member.name === 'Session-Id').line;
   assert.deepEqual(markTitle(doc, doc, session, lines.get(session), names), [
     'From RFC 6733 section 6.2, in every answer:',
-    "• present if the request's Session-Id is present; holds the same value as the request's Session-Id\n  Partly read: its quote says more than this checks",
-    'Click to view each rule, its source quote, and a link to its block.',
+    "• present if the request's Session-Id is present; holds the same value as the request's Session-Id\n  Partly read: the quote says more",
+    'Click for the rules and their quotes.',
   ]);
   const ulrSession = ulr.rule.members.find(member => member.name === 'Session-Id').line;
   assert.ok(!lines.get(ulrSession)?.some(item => item.home), "a request's member holds none");
@@ -448,7 +448,7 @@ test("a grouped AVP's print holds the blocks within it of its bases, its origin 
     '• Z: never sent in OC-OLR',
     'From RFC 8581 section 6.6:',
     '• SourceID: never sent in OC-OLR',
-    'Click to view each rule, its source quote, and a link to its block.',
+    'Click for the rules and their quotes.',
   ]);
   // In the application's: RFC 7683's X and Z, each on its line.
   const appBases = baseConstraints(index, '29272-j60');
@@ -485,7 +485,7 @@ test("TS 29.273's MIP6-Agent-Info holds RFC 5447's MIP-Home-Agent-Address block,
   assert.deepEqual(markTitle(doc, doc, address, lines.get(address), names), [
     'From RFC 5447 section 4.2.2:',
     '• IPv4 or IPv6 address',
-    'Click to view each rule, its source quote, and a link to its block.',
+    'Click for the rules and their quotes.',
   ]);
   const subscription = doc.blocks.find(block => block.type === 'Grouped AVP' && block.name === 'Subscription-Id');
   const data = subscription.rule.members.find(member => member.name === 'Subscription-Id-Data').line;
@@ -637,14 +637,14 @@ test("a procedures document's blocks on another's command hold there as its own,
   assert.deepEqual(markTitle(protocol, protocol, 32, marked.get(32), names), [
     'From TS 29.228 section 6.6:',
     '• present if Server-Name is present',
-    'Click to view each rule, its source quote, and a link to its block.',
+    'Click for the rules and their quotes.',
   ]);
   assert.deepEqual(markTitle(protocol, protocol, 34, marked.get(34), names), [
     'From TS 29.228 section 6.6:',
     '• Origin-State-Id: never sent in UAA',
     'From RFC 6733 section 6.6, in every answer:',
     '• Proxy-Info: never sent in an answer',
-    'Click to view each rule, its source quote, and a link to its block.',
+    'Click for the rules and their quotes.',
   ]);
   assert.deepEqual(baseConstraints(index, '29228-j20'), [], 'the companion holds none of its own in others');
 });
@@ -673,10 +673,10 @@ test("TS 29.328's blocks on TS 29.329's commands hold there, as base-rules.json 
     'From TS 29.328 section 6.1.1:',
     '• absent if Data-Reference is none of InitialFilterCriteria, DSAI',
     'From TS 29.328 section 6.1.1.1:',
-    '• present if Data-Reference is InitialFilterCriteria\n  Partly read: its quote says more than this checks',
+    '• present if Data-Reference is InitialFilterCriteria\n  Partly read: the quote says more',
     'From TS 29.328 section 7.6:',
     '• present if Data-Reference is DSAI',
-    'Click to view each rule, its source quote, and a link to its block.',
+    'Click for the rules and their quotes.',
   ]);
   const uda = doc.blocks.find(block => block.type === 'Message' && block.abbreviation === 'UDA');
   assert.ok(

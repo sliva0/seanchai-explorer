@@ -48,33 +48,28 @@ place: problem [source]`, and which expert info field and filter each severity h
 error `seanchai.violation`, a warning `seanchai.warning`, a note `seanchai.note`, an
 interpreted constraint broken a note too, under `seanchai.interpreted`, and one broken in
 another print of the command that reads the message as well, which the plugin shows after the
-findings under "Also read as …" and does not count, a Chat under `seanchai.other_interpreted`,
-the messages with one `seanchai.other_reading`, and in a sentence under the table which print a
-message several read is held to: the one it breaks least, by errors and then warnings, interpreted
-constraints deciding only between one document's prints and a tie between documents going by the
-order the corpus gives the application, TS 29.229 before 3GPP2 X.S0013-006 for Cx, which the
-export the site reads does not carry, so that no page lists it; a finding is on its AVP's octets, an AVP its
-parent holds more than once numbered in its place, `APN-Configuration[3]`, and a warning is
-also the E bit against the Result-Code or a DiameterIdentity's character no host name holds.
+findings under "Also read as" and does not count, a Chat under `seanchai.other_interpreted`,
+the messages with one `seanchai.other_reading`, each in a line of its own; which print a
+message several read is held to, and the plugin's counters, are left to Seanchaí's own
+documentation.
 
 ## Mouse
 
 | On a name | |
 |---|---|
-| Click | its Details or its definition, as "Click goes to" in the document toolbar says (Details unless changed), in the source pane alone, which opens if it was switched off; where the pane cannot show the source, what the name is, in the pane; with "Click shows uses" on, where it is used |
-| Alt-click | the same place in the text and the pane; on the Grouped rule a document prints for an AVP it reuses from another, the definition in that document |
-| Right-click | where it is used, and every place it is declared but the one opened on, each offering `Jump to`, which moves the text and the pane, and `Show in source`, which moves the pane alone and opens it if hidden: `Definition`, `Reused`, `Rule` and `Details` (see below), and the rows on the way from where it is read to its definition, every other table naming it closed under `Also named in`; for a command, what it is and its Information Elements tables, each place offering the same two, where else it is printed closed under `Also named in`; for a member a table describes, its element, category and row, and for the row its member; for an AVP, the interpreted constraints that hold where it is read, which a click on the ¶ beside its line opens too, and the rules on other AVPs that read it there, and where it is read in no command the commands it is never sent in; for a command, those of its constraints its lines cannot show, as an AVP never sent in it |
+| Click | its Details or Definition, as "Click goes to" in the document toolbar says, in the source pane only; where the pane cannot show the source, the inspector; with "Click shows uses" on, its popup |
+| Alt-click | the same place in the text and the pane |
+| Right-click | its popup: uses, flags, the tables stating it and its interpreted constraints, each place with `Jump to`, which moves both panes, and `Show in source`, the source pane only |
 | Ctrl-, Shift- or Cmd-click | the browser's |
-| `; Section:`, `; Page:` or `; Table:` in a block header | that place in the source document, a `; Table:` its table's caption |
-| `; Command-Section:` in an Information Elements or Interpreted Constraints header | the section printing the command the block is about |
-| `; Request-Section:` in an Interpreted Constraints header | the section printing the request an answer's rules read |
+| `; Section:`, `; Page:` or `; Table:` in a block header | that place in the source document |
+| `; Command-Section:` or `; Request-Section:` in a block header | the section printing the command, or the request its rules read |
 | a table in a popup or the inspector | the table's block in the text |
 
 | Line marks, after a line's end and left out of a copy | |
 |---|---|
-| `C`, `OC`, `OM` | a member's category in its command's Information Elements table that its brackets cannot say: C conditional, TS 32.299's OC and OM conditional or mandatory where the operator provisions it; its title names the row stating it, `C, conditional, in TS 29.328 table 6.1.3.1: Service Indication (See 7.4)`, and a click or Enter opens the popup or inspector at that row's line, flashing |
-| `M`, `O`, `C`, `-` in a warning's colour | a category its brackets contradict, as an M on `[ ]`, or a member the ABNF holds, not struck out, that the table marks `-`, not used; its title says how, and a click opens the rows stating it |
-| `¶` | interpreted constraints hold for the AVP here: its title lists them, and a click or Enter opens them; on a command's `* [ AVP ]` line, those on AVPs only that line admits, as one never sent in the command, its title naming the AVP of each, those of many never sent there in one line, which open in the command's popup |
+| `C`, `OC`, `OM` | a member's category in its Information Elements table, where its brackets cannot say it; a click opens the row |
+| `M`, `O`, `C`, `-` in a warning's colour | a category the ABNF brackets contradict; a click opens the rows |
+| `¶` | interpreted constraints hold for the AVP here: its title lists the rules, a click opens them with their quotes |
 
 The text is what is being read and the pane only beside it, so a plain click leaves the
 text where it is. "Click goes to" is kept in the browser for every document. In a window
@@ -256,9 +251,9 @@ in the command, which sets it aside (Seanchaí's constraints.md, "Precedence"); 
 that blocks hold for there has a ¶ after its line, a paragraph's mark for a rule read from
 prose, beside any category. Its title says where the rules were read from, "From this row's
 description:", "From this member's description in table 5.2.2.2.1/1" or "From the prose of
-section 7.3.102", then each in words, a text-only one as "cannot be checked on a single
-message" and its quote, and under the rules of a reading ending in `partial`, whose quote states
-more than they check, "Partly read: its quote says more than this checks"; a click on it, or Enter, opens the AVP's popup, or the inspector where the
+section 7.3.102", then each in words, a text-only one as "not checked" and its quote, and under
+the rules of a reading ending in `partial`, whose quote states more than they check, "Partly
+read: the quote says more"; a click on it, or Enter, opens the AVP's popup, or the inspector where the
 pane is one, at them, unfolded and flashing. The popup and the inspector list them in a section of their
 own, on a faint tint of the ¶'s hue behind a firmer rule than the text's, folded as Uses is
 under a heading counting them and saying what they are, `Interpreted 5  2 on this AVP · 3
@@ -299,7 +294,7 @@ no checker can run on one message, as a `not checked` tag and its quote. A readi
 its title saying so, as RFC 6733's on every answer's Session-Id does. What the
 Wireshark plugin makes of a rule is a terse tag at most, its title saying more: `partly
 checked` or `not checked` for an element rule it checks so, `needs request` for one reading
-the request; the help and the Wireshark page say how checking works. A rule's conditions read as the
+the request. A rule's conditions read as the
 grammar joins them, `and` binding tighter than `or`, `not` negating one: "present if
 Result-Code is DIAMETER_SUCCESS and TWAN-Connection-Mode has bit “MC-MODE” set", and a
 comma before `or` where an alternative joins several. A condition may test an AVP for any of a
@@ -416,9 +411,8 @@ document's request. In the procedures document, such a block's `; AVP:` name, wh
 leaves a plain link, is the AVP's name, its popup saying under "Here:" the print it holds on,
 `Holds on TS 29.329 · UDR · 6.1.1`, a link to that command's block with `Show in source`, and a
 popup listing the block there names that print as `Command`, beside `From` and `Request`. The help says what each kind of rule says,
-as the text prints one, what each encoding's codec is, and above them, in three short
-paragraphs, what they are and how far to trust them, how the site shows them and the
-Wireshark plugin checks them, and where a block holds, which the section's "What is this?"
+as the text prints one, and what each encoding's codec is, a line each, and above them, in two
+lines, what they are and how the text shows them, which the section's "What is this?"
 opens it at;
 [docs/constraints.md](https://github.com/sliva0/seanchai/blob/main/docs/constraints.md)
 says more, but the site links to no documentation. Search has no entries of its own for them, as the export
@@ -442,10 +436,10 @@ to keep its contrast; with reduced motion the tint and outline hold still as lon
 | `[d` | the place before on the list in another document |
 | `]d` | the place after on the list in another document |
 | `Menu`, `Shift+F10` | on a name with the focus, what a right-click does |
-| `←`, `→` | on the divider between the panes, widen or narrow the source pane |
+| `←`, `→` | on the divider between the panes, resize the panes |
 | `/` | goes to search: its box, from any page |
 | `Escape` | closes a popup, or the help |
-| `?` | opens the help |
+| `?` | opens or closes the help |
 
 The keys wait while the focus is in a text box or a list, and a bracket's second key
 must come within a second.

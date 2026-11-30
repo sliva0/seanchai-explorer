@@ -34,9 +34,8 @@ function Group({ title, note, controls, marks }: ControlGroup) {
 }
 
 /**
- * What interpreted constraints are, said once for every popup naming one: what they are and how far to trust them,
- * how the text and the toolbar show them and what the Wireshark plugin checks, where a block holds, then each kind of rule as the text
- * prints it, how a rule's conditions are written, and each codec's layout.
+ * What interpreted constraints are, said once for every popup naming one: what they are, how the text and the toolbar
+ * show them, then each kind of rule as the text prints it and each codec's layout.
  */
 function ConstraintsHelp() {
   return (
@@ -44,7 +43,6 @@ function ConstraintsHelp() {
       <h3>{helpText.constraints}</h3>
       <p class="help-note">{helpText.constraintsIntro}</p>
       <p class="help-note">{helpText.constraintsShown}</p>
-      <p class="help-note">{helpText.constraintsScope}</p>
       <p class="help-note">{helpText.ruleKinds}</p>
       <dl class="help-list help-rule-kinds">
         {Object.entries(ruleKinds).map(([kind, { printed, says }]) => (
@@ -56,7 +54,6 @@ function ConstraintsHelp() {
           </Fragment>
         ))}
       </dl>
-      <p class="help-note">{helpText.conditions}</p>
       <p class="help-note">{helpText.codecs}</p>
       <dl class="help-list help-codecs">
         {Object.entries(codecs).map(([codec, { layout }]) => (

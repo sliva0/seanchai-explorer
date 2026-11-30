@@ -88,8 +88,8 @@ test("TS 29.272's answers hold RFC 6733's rules on every answer, named as RFC 67
         assert.deepEqual(mark.title.split('\n'), [
           'From RFC 6733 section 6.2, in every answer:',
           "• present if the request's Session-Id is present; holds the same value as the request's Session-Id",
-          '  Partly read: its quote says more than this checks',
-          'Click to view each rule, its source quote, and a link to its block.',
+          '  Partly read: the quote says more',
+          'Click for the rules and their quotes.',
         ]);
         assert.equal(lineAt(document, ULR_SESSION_ID).querySelector('.constraint-mark'), null, "a request's none");
         const result = lineAt(document, ULA_RESULT_CODE).querySelector('.constraint-mark');
@@ -128,10 +128,7 @@ test("TS 29.272's answers hold RFC 6733's rules on every answer, named as RFC 67
         );
         const partly = section.querySelector('.constraint-partial .constraint-partly-read .constraint-tag');
         assert.equal(partly.textContent, 'partly read', "after the reading's rules, before its quote");
-        assert.match(
-          partly.title,
-          /^The quote says more than these rules check \(marked partial in the document view\)/,
-        );
+        assert.equal(partly.title, 'The quote says more than these rules check');
         assert.equal(partly.parentNode.nextElementSibling.className, 'constraint-quote-line');
         await closePopup(page);
       },
@@ -271,7 +268,7 @@ test("TS 29.273's MIP6-Agent-Info's member holds RFC 5447's block within it, nam
     assert.deepEqual(mark.title.split('\n'), [
       'From RFC 5447 section 4.2.2:',
       '• IPv4 or IPv6 address',
-      'Click to view each rule, its source quote, and a link to its block.',
+      'Click for the rules and their quotes.',
     ]);
     const popup = await popupOf(page, nameOn(document, 'MIP-Home-Agent-Address', AGENT_ADDRESS));
     const section = popup.querySelector('.popup-constraints');

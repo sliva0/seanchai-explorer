@@ -117,11 +117,11 @@ test('the corrected text of TS 29.272', async t => {
           '• present only if DSR-Flags has bit “PDN subscription contexts Withdrawal” set or DSR-Flags has bit “PDP contexts Withdrawal” set',
           mark.title.split('\n')[2],
           '• not 0',
-          'Click to view each rule, its source quote, and a link to its block.',
+          'Click for the rules and their quotes.',
         ]);
         assert.match(
           mark.title.split('\n')[2],
-          /^• cannot be checked on a single message: “In the "PDN subscription contexts Withdrawal" case, .{20,100}…”$/,
+          /^• not checked: “In the "PDN subscription contexts Withdrawal" case, .{20,100}…”$/,
           'a rule no checker can run, as its quote, shortened',
         );
         assert.equal(line.querySelectorAll('.line-marks').length, 1, 'one group of marks');
@@ -132,10 +132,7 @@ test('the corrected text of TS 29.272', async t => {
           onlyRules.title,
           /^From the prose of section 7\.3\.35:\n• not 0\n• unique across APN-Configuration instances/,
         );
-        assert.match(
-          onlyRules.title,
-          /\n• cannot be checked on a single message: “NOTE: If interworking with MAP is needed[^”]*”\n/,
-        );
+        assert.match(onlyRules.title, /\n• not checked: “NOTE: If interworking with MAP is needed[^”]*”\n/);
       },
     );
 
@@ -149,10 +146,10 @@ test('the corrected text of TS 29.272', async t => {
           row.querySelector('.constraint-mark').title,
           [
             "From this row's description:",
-            '• cannot be checked on a single message: “It shall be present when the message is sent on the S7d interface.”',
+            '• not checked: “It shall be present when the message is sent on the S7d interface.”',
             'From the prose of section 7.3.102:',
             '• TBCD-encoded E.164 number',
-            'Click to view each rule, its source quote, and a link to its block.',
+            'Click for the rules and their quotes.',
           ].join('\n'),
         );
       },
@@ -209,14 +206,14 @@ test('the corrected text of TS 29.272', async t => {
         assert.equal(window.localStorage.getItem('seanchai-rules-as-written'), null, 'nothing kept');
         assert.equal(
           section.querySelector('.constraints-about').title,
-          'Rules extracted manually from specification prose rather than tables or ABNF, each paired with its source quote. Verify against the quote before relying on a rule.',
+          'Rules read from the prose, each with its quote',
         );
         assert.match(section.querySelector('.constraint-reading q').textContent, /shall not have a value of zero/);
         const textOnly = texts(section, '.constraint-text-only');
         assert.equal(textOnly.length, 1);
         // No rule to say: a terse tag, which its tooltip explains, then the quote.
         assert.deepEqual(texts(section, '.constraint-text-only .constraint-tag'), ['not checked']);
-        assert.match(section.querySelector('.constraint-text-only .constraint-tag').title, /^Cannot be checked/);
+        assert.match(section.querySelector('.constraint-text-only .constraint-tag').title, /^Not checkable/);
         absent(section.querySelector('.constraint-text-only .constraint-words'));
         absent(section.querySelector('.constraint-text-only .constraint-printed'));
         assert.match(
@@ -437,7 +434,7 @@ test('the corrected text of TS 29.272', async t => {
         assert.deepEqual(texts(trace, '.constraint-value'), ['23 octets']);
         const partly = trace.querySelector('.constraint-tag');
         assert.equal(partly.textContent, 'partly checked');
-        assert.equal(partly.title, 'The Wireshark plugin checks this element: length only — 23 octets');
+        assert.equal(partly.title, 'Wireshark plugin checks: length only — 23 octets');
         await closePopup(page);
         const csg = await popupOf(page, document.querySelector('.dad-line.interpreted [data-avp="CSG-Id"]'));
         assert.ok(texts(csg, '.constraint-tag').includes('not checked'), 'an element checked not at all');

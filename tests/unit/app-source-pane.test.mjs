@@ -29,11 +29,11 @@ test('public: a PDF gets the pane and its toggle, with an inspector in place of 
     );
     assert.match(
       inspector.querySelector('.inspector-empty').textContent,
-      /Alt-click jumps to the name\. You can also press Menu or Shift\+F10/,
+      /A click keeps your place in the document view; Alt-click jumps to the name\.$/,
     );
     assert.match(
       inspector.querySelector('.inspector-note').textContent,
-      /This public build does not embed the PDF for TS 29\.153 V19\.0\.0 due to publisher licensing restrictions\. Use a self-hosted build to view it here\./,
+      /This public build does not embed the PDF for TS 29\.153 V19\.0\.0, for licensing reasons; a self-hosted build shows it here\./,
     );
     assert.equal(selfHostLink(document), undefined, 'the note links nowhere');
     assert.ok(document.querySelector('.source-document').textContent.startsWith('TS 29.153 V19.0.0 — '));

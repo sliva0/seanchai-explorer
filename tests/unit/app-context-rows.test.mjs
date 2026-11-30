@@ -102,7 +102,7 @@ test('TS 29.212: read in a command, the table for its interface; read in none, t
       const popup = await open(page, GROUPED_HEAD);
       assert.deepEqual(texts(popup, '.popup-row-title'), ['AVP Table 5.3.0.1 · Gx · Definition']);
       absent(popup.querySelector('.popup-row .popup-facts'), 'no one interface applies: no marks');
-      assert.match(factText(popup.querySelector('.popup-scope-note')), /^Not read in a command here/);
+      assert.match(factText(popup.querySelector('.popup-scope-note')), /^Not read in a command;/);
       assert.equal(factText(popup.querySelector('.popup-named summary')), 'Also named in 3');
       await close(page);
     });

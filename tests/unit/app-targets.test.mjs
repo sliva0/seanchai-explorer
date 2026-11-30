@@ -140,7 +140,7 @@ test('self-hosted: the popup gives each target both panels first and the pane al
     assert.deepEqual(words(details), ['Details:', '17.7.2', 'Jump to', 'Show in source']);
     assert.equal(definition.querySelector('button').className, 'control pane-action');
     assert.equal(definition.querySelector('a').className, 'claim-where');
-    assert.match(definition.querySelector('a').title, /both the document view and the source pane/);
+    assert.match(definition.querySelector('a').title, /^Jump here in both panes$/);
     assert.match(definition.querySelector('button').title, /in the source pane only \(opens it if hidden\)/);
     definition.querySelector('button').click();
     await settle();

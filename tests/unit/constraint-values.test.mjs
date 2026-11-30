@@ -343,7 +343,7 @@ test('an IP filter is said in words with the restrictions its clause adds, and i
     filter({ source: { keywords: ['nowhere'] } }, 'encoding ip-filter from nowhere'),
     'encoding ip-filter from nowhere',
   );
-  assert.match(ruleNote({ kind: 'encoding', codec: 'ip-filter', line: 0 }), /A clause may restrict it further/);
+  assert.match(ruleNote({ kind: 'encoding', codec: 'ip-filter', line: 0 }), /a clause may restrict it further/);
   for (const gone of ['ip-filter-out', 'ip-filter-flow'])
     assert.equal(words({ kind: 'encoding', codec: gone }), `encoded as ${gone}`, 'gone from the codecs: said by name');
   assert.equal(words({ kind: 'encoding', codec: 'ip-filter-next' }), 'encoded as ip-filter-next', 'one to come');
@@ -351,12 +351,9 @@ test('an IP filter is said in words with the restrictions its clause adds, and i
 
 test('base64 and a session id are said in words, their layouts for a title', () => {
   assert.equal(words({ kind: 'encoding', codec: 'base64' }), 'base64 text');
-  assert.match(ruleNote({ kind: 'encoding', codec: 'base64', line: 0 }), /"c2VhbmNoYWk="; RFC 4648 section 4/);
-  assert.match(
-    ruleNote({ kind: 'encoding', codec: 'session-id', line: 0 }),
-    /then a ";" and the rest, any text of at least one character/,
-  );
-  assert.match(ruleNote({ kind: 'encoding', codec: 'time-zone', line: 0 }), /"\+0", never "-0"/);
+  assert.match(ruleNote({ kind: 'encoding', codec: 'base64', line: 0 }), /padded with "=" \(RFC 4648 section 4\)/);
+  assert.match(ruleNote({ kind: 'encoding', codec: 'session-id', line: 0 }), /then ";" and more text/);
+  assert.match(ruleNote({ kind: 'encoding', codec: 'time-zone', line: 0 }), /15-minute units, as "\+8"/);
 });
 
 test('the index of tables holds the tables alone, no count of interpreted blocks', async () => {

@@ -116,51 +116,20 @@ test("it lists every control of controls.ts but the PDF viewer's, the README's k
     const kinds = [...help.querySelectorAll('.help-rule-kinds dt')].map(node => node.textContent);
     assert.ok(kinds.includes('default FALSE') && kinds.includes('bits at-most-one 3 6'), kinds.join('\n'));
     const said = [...help.querySelectorAll('.help-rule-kinds dd')].map(node => node.textContent);
-    assert.ok(said.includes('Default value assumed when the AVP is absent.'));
+    assert.ok(said.includes('What an absent AVP is read as.'));
     const constraints = help.querySelector('.help-constraints');
     assert.deepEqual(
       [...constraints.children].map(node => node.className || node.tagName),
-      [
-        'H3',
-        'help-note',
-        'help-note',
-        'help-note',
-        'help-note',
-        'help-list help-rule-kinds',
-        'help-note',
-        'help-note',
-        'help-list help-codecs',
-      ],
-      'two paragraphs, where a block holds, then the rule kinds, how conditions are written, and the codecs, each after its line',
+      ['H3', 'help-note', 'help-note', 'help-note', 'help-list help-rule-kinds', 'help-note', 'help-list help-codecs'],
+      'a line on what they are, one on how the text shows them, then the rule kinds and the codecs, each after its line',
     );
-    assert.match(
-      constraints.children[2].textContent,
-      /a note under seanchai\.interpreted, or, broken in another reading of the message, under "Also read as", as seanchai\.other_interpreted\. A rule reading the request an answer answers is checked only when the capture holds that request\.$/,
-    );
-    assert.match(
-      constraints.children[2].textContent,
-      /A reading ending in "partial" in the document view is tagged "partly read": its quote says more than its rules check/,
-      'once, where the tags are',
-    );
-    assert.match(
-      constraints.children[3].textContent,
-      /"; Messages: answers" \(or requests\) every answer \(or request\) of every document built on this one/,
-    );
-    assert.match(
-      constraints.children[3].textContent,
-      /TS 29\.228's blocks do TS 29\.229's Cx commands: they hold on that print as the protocol document's own/,
-      "a procedures document's blocks on another's commands",
-    );
-    assert.match(constraints.children[6].textContent, /request\/Name is a member of the request it answers/);
-    assert.match(
-      constraints.children[6].textContent,
-      /a Feature-List's its features table's name \("Feature-List bit Update-Eff"\)/,
-    );
+    for (const note of constraints.querySelectorAll('.help-note'))
+      assert.ok(note.textContent.length <= 200, `a line, not a paragraph: ${note.textContent}`);
+    assert.match(constraints.children[2].textContent, /"Interpreted" in the toolbar shows or hides them/);
     assert.ok(kinds.includes('equals request/User-Name') && kinds.includes('absent'), kinds.join('\n'));
     const codecs = [...help.querySelectorAll('.help-codecs dt')].map(node => node.textContent);
     assert.ok(codecs.includes('mac-address') && codecs.includes('base64'), codecs.join('\n'));
     assert.ok(!codecs.some(codec => codec.startsWith('ip-filter-')), 'the parametrised ip-filter alone');
-    assert.match(constraints.children[2].textContent, /"encoding element" rule only as far as the document defining/);
     const mouse = help.querySelector('.help-group');
     assert.equal(mouse.querySelectorAll('.help-note').length, 1);
     assert.equal(mouse.querySelector('.help-note').textContent.split('. ').length, 1, 'one sentence of note');
@@ -170,11 +139,9 @@ test("it lists every control of controls.ts but the PDF viewer's, the README's k
       "a block header's links and a popup's table as rows of their own",
     );
     const codec = [...help.querySelectorAll('.help-codecs dt')].findIndex(node => node.textContent === 'element');
-    assert.match(help.querySelectorAll('.help-codecs dd')[codec].textContent, /how far the Wireshark plugin checks it/);
-    assert.ok(
-      said.some(text => text.includes('(;\u00a0Within:)')),
-      '; Within: kept whole',
-    );
+    assert.match(help.querySelectorAll('.help-codecs dd')[codec].textContent, /by its document, section and name/);
+    for (const text of [...help.querySelectorAll('.help-rule-kinds dd, .help-codecs dd')].map(node => node.textContent))
+      assert.ok(text.length <= 140, `a line each: ${text}`);
   } finally {
     await page.close();
   }

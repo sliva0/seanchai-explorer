@@ -250,8 +250,8 @@ test("many AVPs never sent in a command are one line of the ¶'s title on its * 
   assert.deepEqual(markTitle(many, many, 2, lines.get(2)), [
     'From the prose of section 10.1:',
     '• never sent in CER: Acct-Interim-Interval, Destination-Host, Destination-Realm, Session-Id',
-    '• Host-IP-Address: cannot be checked on a single message: “0 The AVP MUST NOT be present in the message.”',
-    'Click to view each rule, its source quote, and a link to its block.',
+    '• Host-IP-Address: not checked: “0 The AVP MUST NOT be present in the message.”',
+    'Click for the rules and their quotes.',
   ]);
   const few = command(['Destination-Host', 'Destination-Realm']);
   const said = markTitle(few, few, 2, constraintLines(few, few).get(2));
@@ -274,9 +274,9 @@ test('a reading whose quote says more than its rules check says so under them, o
   assert.deepEqual(markTitle(file, file, 2, lines.get(2)), [
     'From the prose of section 10.1:',
     '• never sent in CER: Acct-Interim-Interval, Destination-Host, Destination-Realm',
-    '• Session-Id: never sent in CER\n  Partly read: its quote says more than this checks',
-    '• Host-IP-Address: cannot be checked on a single message: “0 The AVP MUST NOT be present in the message.”',
-    'Click to view each rule, its source quote, and a link to its block.',
+    '• Session-Id: never sent in CER\n  Partly read: the quote says more',
+    '• Host-IP-Address: not checked: “0 The AVP MUST NOT be present in the message.”',
+    'Click for the rules and their quotes.',
   ]);
   assert.deepEqual(lines.get(2).map(onlyAbsent), [true, true, true, true, false], 'it says only that still');
   assert.deepEqual(lines.get(2).map(partlyRead), [false, false, false, true, false]);
@@ -374,10 +374,7 @@ test('a quote wrapped over `> ` lines is read over all of them, from the first, 
     'a name on a rule still is',
   );
   const title = markTitle(file, file, 0, constraintBlocks(file));
-  assert.ok(
-    title.includes('• present only if A is present\n  Partly read: its quote says more than this checks'),
-    title.join('\n'),
-  );
+  assert.ok(title.includes('• present only if A is present\n  Partly read: the quote says more'), title.join('\n'));
   assert.ok(title.includes('• 3 octets'), 'the other reading is read whole');
 });
 
@@ -391,7 +388,10 @@ test('a quote is looked for in its clause, then in each clause containing it', (
 test("RFC 6733's Session-Id layout is a codec of its own, in words and with its layout for a title", () => {
   assert.equal(words({ kind: 'encoding', codec: 'session-id' }), codecs['session-id'].words);
   assert.match(words({ kind: 'encoding', codec: 'session-id' }), /DiameterIdentity first/);
-  assert.match(ruleNote({ kind: 'encoding', codec: 'session-id', line: 0 }), /"aaa\.example\.com;1876543210;523"/);
+  assert.match(
+    ruleNote({ kind: 'encoding', codec: 'session-id', line: 0 }),
+    /^The sender's DiameterIdentity, then ";" and more text \(RFC 6733 section 8\.8\)\.$/,
+  );
 });
 
 test("an element's check is said in a few words beside its rule, a text template's by its fields or its template alone", () => {

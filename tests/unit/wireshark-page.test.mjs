@@ -156,18 +156,17 @@ test('the page shows its versions, the script for the chosen shell and the downl
       [
         'Wireshark plugin',
         'seanchai 0.2.0, corpus 2026.11.12',
-        "Validates every Diameter message in a capture against the corpus: AVPs, flags, lengths, values, and command requirements. Each finding cites the relevant section, table, and page, with links to the publisher's copy and to this site.",
-        'Each finding is one line under the message, on the octets of the AVP it is about, an AVP its parent holds more than once numbered in its place, as APN-Configuration[3], in the form Severity: place: problem [source], as:',
+        "Checks every Diameter message in a capture against the corpus: AVPs, flags, lengths, values and what its command requires. Each finding cites its section, table and page, with links to the publisher's copy and to this site.",
+        'Each finding is a line on the AVP it is about: Severity: place: problem [source], as:',
         'Note: … > MIP-Home-Agent-Host > Destination-Realm: not epc.mnc<MNC>.mcc<MCC>.3gppnetwork.org [TS 29.272 7.3.43, interpreted]',
         'SeverityExpert infoMessages with oneReports',
-        'Errorseanchai.violationseanchai.errors > 0Violated specification rules.',
-        'Warningseanchai.warningseanchai.warnings > 0"Should not" rules broken, undefined values, the E bit against the Result-Code, or a DiameterIdentity character no host name holds.',
+        'Errorseanchai.violationseanchai.errors > 0Broken specification rules.',
+        'Warningseanchai.warningseanchai.warnings > 0"Should not" rules broken, undefined values, a wrong E bit.',
         'Noteseanchai.noteseanchai.notes > 0Incomplete corpus data, or an unknown AVP or command without the M bit.',
-        'Noteseanchai.interpretedseanchai.interpretedViolated interpreted constraints; the source ends in "interpreted". Rules on the request an answer answers are checked only when the capture holds the request.',
-        'Chatseanchai.other_interpretedseanchai.other_readingInterpreted constraints broken in another print of the command that reads the message as well, shown after the findings under "Also read as …"; not counted.',
-        'Where several prints of a command read a message, it is held to the one it breaks least: fewest errors, then warnings. Interpreted constraints decide only between one document\'s prints; between documents a tie goes by the order the corpus gives the application, as TS 29.229 before 3GPP2 X.S0013-006 for Cx. Another print\'s broken interpreted constraints show under "Also read as …".',
-        'Interpreted notes are counted in seanchai.notes, and the rules an answer leaves unchecked without its request in seanchai.request_missing. Requires Wireshark 4.2 or later, and also works with tshark: tshark -r capture.pcap -X lua_script:seanchai_diameter.lua -Y "seanchai.errors > 0".',
-        "The plugin was built to link to https://sliva0.github.io/seanchai-explorer/, not this site, so the commands and the download below set this site's address in it.",
+        'Noteseanchai.interpretedseanchai.interpretedBroken interpreted constraints.',
+        'Chatseanchai.other_interpretedseanchai.other_readingInterpreted constraints broken in another print of the command, under "Also read as"; not counted.',
+        'Requires Wireshark 4.2 or later; works with tshark too: tshark -r capture.pcap -X lua_script:seanchai_diameter.lua -Y "seanchai.errors > 0".',
+        'The plugin links to https://sliva0.github.io/seanchai-explorer/; the commands and download below link it here.',
         'Install from a terminal (Linux and macOS)',
         'bash / zsh / sh',
         'fish',
@@ -659,7 +658,7 @@ test('viewed at a later one of its addresses, a build offers the plugin as serve
     present(downloadButton(document), 'at none of them, the address set as before');
     assert.equal(
       document.querySelector('.plugin-elsewhere').textContent,
-      "The plugin was built to link to http://abcdef:9001/seanchai/, not this site, so the commands and the download below set this site's address in it.",
+      'The plugin links to http://abcdef:9001/seanchai/; the commands and download below link it here.',
     );
   } finally {
     await other.close();
@@ -694,8 +693,8 @@ test('where the build and the served file disagree on the site, or either is ano
         said === null
           ? null
           : said
-            ? `The plugin was built to link to ${said}, not this site, so the commands and the download below set this site's address in it.`
-            : "The plugin was built to link to no site, so the commands and the download below set this site's address in it.",
+            ? `The plugin links to ${said}; the commands and download below link it here.`
+            : 'The plugin links to no site; the commands and download below link it here.',
         what,
       );
     } finally {

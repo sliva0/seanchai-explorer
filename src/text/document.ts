@@ -17,17 +17,15 @@ export const strip = {
   corrected: 'Corrected',
   /** [limit] The box showing and hiding the Interpreted Constraints blocks, and its tooltip. */
   interpreted: 'Interpreted ',
-  interpretedTitle:
-    'Show or hide Interpreted Constraints blocks (rules extracted from specification prose rather than tables or ABNF). Saved across documents.',
+  interpretedTitle: 'Show or hide the Interpreted Constraints blocks, in every document',
   /** [limit] In a narrow window, the button folding the click options below. */
   clickOptions: 'Click options',
   /** [limit] The box making a plain click list a name's uses, and its tooltip. */
   clickShowsUses: 'Click shows uses ',
-  clickShowsUsesTitle: 'When enabled, clicking a name opens its popup (same as right-click) instead of navigating.',
+  clickShowsUsesTitle: 'A click opens the popup, as right-click does',
   /** [limit] The choice of where a click on a name goes first, its tooltip and its two options. */
   clickGoesTo: 'Click goes to',
-  clickGoesToTitle:
-    "Choose whether click and Alt-click open a name's definition or details when both exist; right-click always offers both.",
+  clickGoesToTitle: 'What a click goes to where a name has both',
   definition: 'Definition',
   details: 'Details',
   /**

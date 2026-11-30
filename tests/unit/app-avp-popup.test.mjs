@@ -269,10 +269,7 @@ test("a name's title follows the pane and the control, and the control says what
     );
     const control = document.querySelector('.uses-toggle');
     assert.equal(control.textContent.trim(), 'Click shows uses');
-    assert.equal(
-      control.title,
-      'When enabled, clicking a name opens its popup (same as right-click) instead of navigating.',
-    );
+    assert.equal(control.title, 'A click opens the popup, as right-click does');
     control.querySelector('input').click();
     hover();
     assert.equal(name.title, 'Click or right-click: uses · Alt-click: definition in both panes');

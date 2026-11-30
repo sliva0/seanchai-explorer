@@ -36,7 +36,7 @@ test("the Wireshark page sets this site's address in a plugin linking to the pub
     await page.settle();
     assert.equal(
       document.querySelector('.plugin-elsewhere').textContent,
-      "The plugin was built to link to another site, so the commands and the download below set this site's address in it.",
+      'The plugin links to another site; the commands and download below link it here.',
     );
     assert.match(document.querySelector('.plugin-command code').textContent, /local EXPLORER = "http:\/\/localhost\/"/);
     assert.doesNotMatch(document.body.innerHTML, named);
@@ -69,7 +69,7 @@ test('an unlinked build given its own addresses offers the plugin as served at o
     await elsewhere.settle();
     assert.match(
       elsewhere.document.querySelector('.plugin-elsewhere').textContent,
-      /^The plugin was built to link to http:\/\/intranet\.example\/seanchai\/, not this site/,
+      /^The plugin links to http:\/\/intranet\.example\/seanchai\/; the commands and download below link it here/,
     );
   } finally {
     await elsewhere.close();
@@ -99,7 +99,7 @@ test('the pane says this build cannot show a PDF, and points at no other build',
     const { document } = page;
     assert.equal(
       document.querySelector('.inspector-note').textContent,
-      'The PDF for TS 29.153 V19.0.0 is not embedded in this build due to publisher licensing restrictions.',
+      'This build does not embed the PDF for TS 29.153 V19.0.0, for licensing reasons.',
     );
     assert.doesNotMatch(document.body.innerHTML, named);
   } finally {

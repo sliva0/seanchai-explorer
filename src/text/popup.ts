@@ -8,7 +8,7 @@ export const popupShared = {
   close: 'Close',
   /** [limit] A place's two buttons, and their tooltips: the first as it moves the document view alone or the pane too. */
   jumpTo: 'Jump to',
-  jumpToBoth: 'Jump here in both the document view and the source pane',
+  jumpToBoth: 'Jump here in both panes',
   jumpToText: 'Jump here in the document view',
   showOnTheRight: 'Show in source',
   showOnTheRightTitle: 'Show in the source pane only (opens it if hidden)',
@@ -67,8 +67,8 @@ export const flagText = {
     V: 'Vendor-Specific: if set, the AVP header includes a Vendor-ID and the code is vendor-defined; if clear, the code is IETF-defined.',
   },
   /** The "?"'s list, of what the popup leaves out. */
-  protectedBit: 'Protected (not shown): reserved for end-to-end security, which RFC 6733 deprecated; leave clear.',
-  encrypt: 'Not shown: whether the AVP may be encrypted for RFC 3588 end-to-end security (deprecated in RFC 6733).',
+  protectedBit: 'Protected (not shown): deprecated by RFC 6733; leave clear.',
+  encrypt: 'Not shown: whether it may be encrypted, deprecated by RFC 6733.',
   /** The "?" button's tooltip and name. [limit] the button shows "?" */
   key: 'What these mean',
   /** A value the rows give differently, with the table each is from: "must be set (AVP Table 7.3.1/1)". */
@@ -139,10 +139,8 @@ export const avpPopup = {
    * Above the rows, where no table of this document is known to apply where the name is read, which rows it shows and
    * why: read in a command no table is stated for, as `noTableFor("RAR")`, or in none, as in prose or a grouped AVP.
    */
-  noTableFor: (command: string) =>
-    `No table of this document is stated for ${command}: shown are the definition and the way there; the other rows are under Also named in.`,
-  noCommandHere:
-    'Not read in a command here, so no one table applies: shown are the definition and the way there; the other rows are under Also named in.',
+  noTableFor: (command: string) => `No table here is stated for ${command}; other rows are under Also named in.`,
+  noCommandHere: 'Not read in a command; other rows are under Also named in.',
   /** After a table's name, for a row that is a place the AVP is declared at, which no place row repeats: " · Definition". */
   rowRole: (role: string) => ` · ${role}`,
   /**
@@ -200,7 +198,7 @@ export const avpPopup = {
    * interfaces' and other documents' tables, with a count; its tooltip.
    */
   alsoNamed: 'Also named in',
-  alsoNamedTitle: 'Other tables naming this AVP, which do not apply where it is read here',
+  alsoNamedTitle: 'Tables naming this AVP that do not apply here',
   /** The value tables' group, for a screen reader. */
   valueTables: 'Value tables',
   /** [limit] Between Previous and Next: which of the document's uses the popup is at, "Use 3/14". */
@@ -238,7 +236,7 @@ export const commandPopup = {
    * from this print's facts, with a count; its tooltip.
    */
   elsewhere: 'Also named in',
-  elsewhereTitle: 'Other documents printing this command or registering its code, which say nothing of this print',
+  elsewhereTitle: 'Other prints and registry rows of this command',
   /** [limit] A place: a table of the result codes the procedure's answer may carry, a Command Result Codes block. */
   resultCodes: 'Result codes',
   sameName: 'Same name, other command',
