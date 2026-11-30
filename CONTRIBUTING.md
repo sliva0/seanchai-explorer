@@ -430,6 +430,14 @@ What stays imperative does so on purpose, each behind one component or module:
 - The PDF and RFC readers, `viewer.ts` and `rfc.ts`, are pages of their own in the pane's frame, driving PDF.js.
 - `notice.ts` is a service any module, the PDF viewer's page too, can tell of a failure.
 
+A page of its own, the index, search, the Wireshark page or a failure, scrolls in `#content`, which spans the window so
+that its scrollbar is at the window's edge; `layout.css` pads it into one column centred in it, `--page-width` (64rem)
+at most and a 1rem gutter on a narrow window. Give a block of such a page the column's width: no `max-width` of its own
+but a paragraph's measure (80ch, left on the column's edge), a table `width: 100%` in a box scrolling sideways or
+stacking its rows where the column is narrower than it, and a `<pre>` scrolling its lines in its box. Never set a
+width on `#content` itself, which made the Wireshark page's scrollbar stand mid-window. A document's page is laid out
+by its own rules (`#content.document-view`).
+
 Drawing is synchronous (`render.ts`): `mount()` has drawn before it returns, and a state update before the handler
 making it returns, so the router can position a text it has just drawn and the tests read the page straight after
 what they did. An update made while a draw is under way, as from a layout effect, is drawn right after that draw ends,

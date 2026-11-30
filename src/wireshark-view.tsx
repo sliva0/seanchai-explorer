@@ -187,24 +187,26 @@ function TerminalInstall({ scripts }: { scripts: Map<InstallShell, string> | str
 
 function FolderTable() {
   return (
-    <table class="plugin-folders">
-      <thead>
-        <tr>
-          <th>{words.system}</th>
-          <th>{words.folder}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {FOLDERS.map(([system, folder]) => (
-          <tr key={system}>
-            <th>{system}</th>
-            <td>
-              <Path text={folder} />
-            </td>
+    <div class="plugin-table">
+      <table class="plugin-folders">
+        <thead>
+          <tr>
+            <th>{words.system}</th>
+            <th>{words.folder}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {FOLDERS.map(([system, folder]) => (
+            <tr key={system}>
+              <th>{system}</th>
+              <td>
+                <Path text={folder} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -303,30 +305,32 @@ export function WiresharkView({ site }: { site: Site }) {
         <pre class="plugin-finding">
           <code>{EXAMPLE_FINDING}</code>
         </pre>
-        <table class="plugin-findings" aria-label={words.findings}>
-          <thead>
-            <tr>
-              <th>{words.severity}</th>
-              <th>{words.expertInfo}</th>
-              <th>{words.messages}</th>
-              <th>{words.reports}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(Object.keys(FINDING_FILTERS) as (keyof typeof FINDING_FILTERS)[]).map(field => (
-              <tr key={field}>
-                <th>{words.rows[field].severity}</th>
-                <td>
-                  <code>seanchai.{field}</code>
-                </td>
-                <td>
-                  <code>{FINDING_FILTERS[field]}</code>
-                </td>
-                <td>{words.rows[field].reports}</td>
+        <div class="plugin-table">
+          <table class="plugin-findings" aria-label={words.findings}>
+            <thead>
+              <tr>
+                <th>{words.severity}</th>
+                <th>{words.expertInfo}</th>
+                <th>{words.messages}</th>
+                <th>{words.reports}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {(Object.keys(FINDING_FILTERS) as (keyof typeof FINDING_FILTERS)[]).map(field => (
+                <tr key={field}>
+                  <th>{words.rows[field].severity}</th>
+                  <td>
+                    <code>seanchai.{field}</code>
+                  </td>
+                  <td>
+                    <code>{FINDING_FILTERS[field]}</code>
+                  </td>
+                  <td>{words.rows[field].reports}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <p>{words.heldTo}</p>
         <p>
           {words.notesCount}

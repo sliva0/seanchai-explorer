@@ -32,7 +32,9 @@ over its text selects it. The tab shown is in the address, `#index/ietf`,
 so a link or Back and Forward come back to it, and the header's Index goes to the tab last
 shown in the browser. Pressing `?` in the site shows the help: the same list of mouse and
 keyboard controls and line marks as below, the PDF viewer's keys in a self-hosted build only,
-and what interpreted constraints are.
+and what interpreted constraints are. The index, search and the Wireshark page are one column
+centred in the window, 64rem at most, and scroll at the window's edge; a narrow window gives
+the column its whole width but a 1rem gutter.
 
 The header's Wireshark page offers Seanchaí's Wireshark plugin, with its links set to the
 copy of the site it is downloaded from. Viewed at one of the addresses the build counts as its

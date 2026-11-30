@@ -1950,6 +1950,88 @@ test(
   },
 );
 
+/**
+ * The page's column, the content box of #content, and how each of `selectors`' first match sits in it, as
+ * [left, width] rounded, beside the column's, and what scrolls: #content's box in the window, the page and #content
+ * sideways, and each `.plugin-table` box sideways.
+ */
+async function pageColumn(page, selectors) {
+  return page.evaluate(selectors => {
+    const content = document.querySelector('#content');
+    const style = getComputedStyle(content);
+    const box = content.getBoundingClientRect();
+    const left = box.left + parseFloat(style.paddingLeft);
+    const width = content.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const blocks = Object.fromEntries(
+      selectors.map(selector => {
+        const block = document.querySelector(selector).getBoundingClientRect();
+        return [selector, [Math.round(block.left), Math.round(block.width)]];
+      }),
+    );
+    return {
+      column: [Math.round(left), Math.round(width)],
+      blocks,
+      content: [box.left, box.right, innerWidth],
+      scrolls: content.scrollHeight > content.clientHeight,
+      pageWider: document.documentElement.scrollWidth - innerWidth,
+      contentWider: content.scrollWidth - content.clientWidth,
+      tablesWider: [...document.querySelectorAll('.plugin-table')].map(table => table.scrollWidth - table.clientWidth),
+    };
+  }, selectors);
+}
+
+test(
+  "a page of its own is one centred column: the scrollbar at the window's edge, every table and code block as wide as the column, nothing wider than the window",
+  { skip },
+  async () => {
+    const wireshark = [
+      '.plugin-title',
+      'pre.plugin-finding',
+      'table.plugin-findings',
+      '.plugin-ways h2',
+      '.plugin-command-bar',
+      'pre.plugin-command',
+      '.plugin-download',
+      'table.plugin-folders',
+    ];
+    const index = ['form.search-form', '.index-intro', 'nav.index-tabs', 'table.document-table'];
+    const pages = [
+      ['#wireshark', wireshark],
+      ['', index],
+      ['#search?q=Session-Id', ['form.search-form', '.search-section']],
+    ];
+    for (const viewport of [
+      { width: 1920, height: 1080 },
+      { width: 1366, height: 768 },
+      { width: 390, height: 844 },
+    ]) {
+      for (const [hash, selectors] of pages) {
+        const { page, done } = await open(hash, { viewport });
+        await page.waitForSelector(selectors.at(-1));
+        const layout = await pageColumn(page, selectors);
+        const what = `${hash || '#'} at ${viewport.width}`;
+        // The scroll container spans the window, so its scrollbar is at the window's right edge.
+        assert.deepEqual(layout.content, [0, viewport.width, viewport.width], what);
+        assert.equal(layout.pageWider, 0, what);
+        assert.equal(layout.contentWider, 0, what);
+        // At most 64rem, centred in the window, or the whole width but a 1rem gutter.
+        const [left, width] = layout.column;
+        if (viewport.width > 1100) {
+          assert.ok(width <= 1024 && width >= 1000, `${what}: ${width}`);
+          assert.equal(left, Math.round((viewport.width - 1024) / 2), what);
+        } else assert.equal(left, 16, what);
+        for (const selector of selectors)
+          assert.deepEqual(layout.blocks[selector], layout.column, `${what}: ${selector}`);
+        if (hash === '#wireshark') {
+          assert.ok(layout.scrolls, `${what}: the page is taller than the window, scrolled by #content`);
+          assert.deepEqual(layout.tablesWider, [0, 0], `${what}: neither table scrolls sideways`);
+        }
+        await done();
+      }
+    }
+  },
+);
+
 test('the shell is chosen by keyboard, and its script keeps its lines inside a narrow page', { skip }, async () => {
   const { page, done } = await open('#wireshark', { viewport: { width: 360, height: 800 } });
   const posix = page.getByRole('radio', { name: 'bash / zsh / sh' });
