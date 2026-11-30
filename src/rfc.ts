@@ -1,6 +1,6 @@
 import { locateRow, rfcPages, tableLines } from './rfc-text.ts';
 import { land } from './landing.ts';
-import { clauseAndParents, findQuote, quoteNeedles, runningLine } from './quote-text.ts';
+import { clauseAndParents, findQuote, quoteNeedles, quoteThrough, runningLine } from './quote-text.ts';
 import { namePattern } from './table-row.ts';
 import type { RfcLine } from './rfc-text.ts';
 import { initTheme } from './theme.ts';
@@ -63,8 +63,9 @@ function navigate() {
         )?.lines
       : null;
   const table = params.get('table') ? tableLines(lines, params.get('table')!) : null;
-  const quote =
+  const start =
     params.get('quote') && params.get('exact') !== '1' ? quoteAt(params.get('quote')!, params.get('section')) : null;
+  const quote = start && quoteThrough(readable(), start, params.get('quoteEnd'));
   goTo(
     params.get('exact') === '1'
       ? page
@@ -110,6 +111,9 @@ function clauseEnd(from: number, clause: string) {
   return end < 0 ? lines.length : end;
 }
 
+/** The text's lines as a quote is looked for over them: a page's running footer and header blank. */
+const readable = () => lines.map(line => (runningLine(line.text) ? '' : line.text));
+
 /**
  * The lines a quote an interpreted rule was read from runs over, across a page's running footer and header: starting
  * in its clause or a subclause of it, else in the clause containing that and so on up, as RFC 6733's clause 10 prints
@@ -117,7 +121,7 @@ function clauseEnd(from: number, clause: string) {
  * one. Null where neither is found.
  */
 function quoteAt(quote: string, section: string | null): [number, number] | null {
-  const texts = lines.map(line => (runningLine(line.text) ? '' : line.text));
+  const texts = readable();
   const needles = quoteNeedles(quote);
   const clauses = section ? clauseAndParents(section).filter(clause => sections.has(clause)) : [];
   for (const clause of clauses) {

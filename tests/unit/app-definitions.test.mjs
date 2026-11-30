@@ -11,7 +11,7 @@ import { absent, boot, click, factText, popupOf, present, readFixture, rightClic
 const AVP = 'Communication-Pattern-Set';
 /** TS 29.272's lines: its Reused AVPs row, and the head of its Grouped rule in 7.3.194. */
 const ROW = '939';
-const RULE = '5866';
+const RULE = '6394';
 
 const at = (document, line, name = AVP) =>
   [...document.querySelectorAll(`.dad-line[data-line="${line}"] [data-avp]`)].find(node => node.dataset.avp === name);
@@ -125,23 +125,27 @@ test('with the defining document in the build, its definition is one click from 
     rightClick(page, at(document, ROW));
     await settle();
     await settle();
-    let popup = document.querySelector('.avp-popup');
-    assert.deepEqual(places(popup)[0], ['Definition:', 'TS 29.336 · 8.4.26']);
-    assert.match(
-      popup.querySelector('.place-definition .view-action').getAttribute('href'),
-      /^#29336-j10\/8\.4\.26\?name=Communication-Pattern-Set/,
-    );
-    assert.deepEqual(
-      [...popup.querySelectorAll('.popup-row-title')].map(factText),
-      ['AVP Table 8.4.1/1 · TS 29.336'],
-      "the definition's row, its flags and code, under the one-line form of the row opened on",
-    );
-    assert.match(
-      popup.querySelector('.popup-row-title a.claim-where').getAttribute('href'),
-      /^#29336-j10\/8\.4\.1\?/,
-      'its table a link to the row there',
-    );
-    popup.querySelector('.popup-title button').click();
+    // Read in a function of its own: a closed popup's nodes held here to the test's end would hold the text it was
+    // opened on, which Back draws again, two drawings of TS 29.272 past the heap's cap.
+    (() => {
+      const popup = document.querySelector('.avp-popup');
+      assert.deepEqual(places(popup)[0], ['Definition:', 'TS 29.336 · 8.4.26']);
+      assert.match(
+        popup.querySelector('.place-definition .view-action').getAttribute('href'),
+        /^#29336-j10\/8\.4\.26\?name=Communication-Pattern-Set/,
+      );
+      assert.deepEqual(
+        [...popup.querySelectorAll('.popup-row-title')].map(factText),
+        ['AVP Table 8.4.1/1 · TS 29.336'],
+        "the definition's row, its flags and code, under the one-line form of the row opened on",
+      );
+      assert.match(
+        popup.querySelector('.popup-row-title a.claim-where').getAttribute('href'),
+        /^#29336-j10\/8\.4\.1\?/,
+        'its table a link to the row there',
+      );
+      popup.querySelector('.popup-title button').click();
+    })();
     // Alt on the rule, which is its Details here, goes to the definition there; Back comes back to the rule.
     click(page, at(document, RULE), { altKey: true });
     await settle();

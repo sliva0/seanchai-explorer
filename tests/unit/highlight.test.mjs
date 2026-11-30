@@ -321,7 +321,7 @@ test("an interpreted rule's in list is scoped as the rule is, on the lines the f
   const lines = highlight([
     line('; Type: Interpreted Constraints'),
     line('; AVP: Result-Code'),
-    line('"When one of the result codes defined here is included in a response ..."'),
+    line('> When one of the result codes defined here is included in a response ...'),
     line('    absent-if Experimental-Result/Experimental-Result-Code in DIAMETER_ERROR_A,'),
     line('        "DIAMETER_ERROR_TRANSPARENT_DATA OUT_OF_SYNC", 5000..5999,'),
     line('        DIAMETER_ERROR_B and not Origin-Host in X, Y'),
@@ -337,6 +337,29 @@ test("an interpreted rule's in list is scoped as the rule is, on the lines the f
   assert.equal(scopeFor(lines[5], 'not'), 'keyword.operator.condition.dad');
   assert.equal(scopeFor(lines[5], 'Origin-Host'), 'variable.other.avp.dad');
   assert.equal(scopeFor(lines[6], 'Session-Id'), 'support.class.avp.fixed.dad', 'a rule line indented as much is none');
+});
+
+test("an interpreted block's quote is its `> ` lines, literal, a bare `>` between two, and partial a rule's keyword", () => {
+  const lines = highlight([
+    line('; Type: Interpreted Constraints'),
+    line('; AVP: Result-Code'),
+    line('> When one of the result codes defined here is included in a response, it'),
+    line('> shall be inside an Experimental-Result AVP.'),
+    line('>'),
+    line('> A "quoted" \\ word ;; a note'),
+    line('    absent'),
+    line('    partial'),
+  ]);
+  for (const index of [2, 3, 4, 5]) assert.equal(scopeFor(lines[index], '>'), 'punctuation.definition.quote.dad');
+  assert.equal(
+    scopeFor(lines[2], 'When one of the result codes defined here is included in a response, it'),
+    'string.unquoted.quote.dad',
+  );
+  assert.equal(scopeFor(lines[3], 'shall be inside an Experimental-Result AVP.'), 'string.unquoted.quote.dad');
+  assert.equal(scopeFor(lines[5], 'A "quoted" \\ word'), 'string.unquoted.quote.dad', 'its text literal');
+  assert.match(scopeFor(lines[5], ';; a note') ?? '', /^comment/);
+  assert.equal(scopeFor(lines[6], 'absent'), 'keyword.control.constraint.dad');
+  assert.equal(scopeFor(lines[7], 'partial'), 'keyword.control.constraint.dad');
 });
 
 test("an IP filter rule's restrictions after its codec are scoped as words of their own, and base64 is a codec", () => {

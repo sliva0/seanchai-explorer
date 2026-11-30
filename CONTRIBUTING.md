@@ -195,7 +195,14 @@ transcription's block, which nothing reads either, its `;; interpreted` note say
 `request_target`, where the request its rules read is printed, `command_target`, where the
 command is printed for a procedures document's block on another document's command, which
 `scopeOf` keeps as the scope's `commandTarget`, its section the print's where the block names
-no `; Command-Section:`, and `readings`, each `quotes` and `rules` by line; a Message block's
+no `; Command-Section:`, and `readings`, each `quotes` and `rules` by line and `partial`, true
+where the reading ends in `partial`, its quotes stating more than its rules check, which the ¶'s
+title says under its rules and the popup as a `partly read` tag (`partlyRead`), and which keeps a
+block out of a command's one line of AVPs never sent there (`groupedAbsent`); a quote's `line` is
+the first of the `> ` lines it is wrapped over, `quoteLines` giving them all and `partialLine` the
+line of a reading's `partial`, which the text classes as a quote's and a rule's, and
+`markConstraints` leaves a name a quote's line prints, which the export links, plain text
+(`plainQuote`); a Message block's
 `constrained_by` names those blocks of other documents holding on it, by document, clause, AVP
 and line, which prepare reads for `base-rules.json`. `src/constraints.ts` reads them: which hold where a name is read
 (unscoped ones always, a `Within` one as a member of that grouped AVP, whatever its
@@ -269,8 +276,11 @@ edition read where the corpus holds it, else to its newest; a popup gives only w
 check means for the value where that is short (`shortCheck`) and a tag where the depth is
 not `full`. A rule is said once, in words (`ruleWords`), its line as printed their title; where the
 words are the line as printed, a kind or shape the site does not know, it is shown as printed
-alone. A block's place carries its first quote's needle as `quote` in its position, which
-the route keeps as `sourceQuote` and the readers take as `quote`, looking for it from its
+alone. A block's place carries its first quote's needle as `quote` in its position, and its last
+words as `quoteEnd` where the needle does not reach them (`quotePosition`, `quoteTail`), which
+the route keeps as `sourceQuote` and `sourceQuoteEnd` and the readers take as `quote` and
+`quoteEnd`, the RFC reader marking it through to them (`quoteThrough`), the PDF viewer selecting
+its first words, looking for it from its
 clause and then from each clause containing it (`clauseAndParents`); each quote has a button of
 its own where the pane shows the document. A place in another document whose position the
 index cannot give is read by `linePosition` once that document loads, in `showPlace` and the

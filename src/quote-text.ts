@@ -16,6 +16,45 @@ export function quoteNeedle(quote: string, words = 12): string | undefined {
   return taken.join(' ').replace(/["“”'‘’]+$/, '');
 }
 
+/**
+ * What of a quote's end is looked for after its start, so that the source marks every line of it, however many lines
+ * the sentence or its `> ` lines run over: its last words, after an ellipsis where a .dadx file cut it, at most `words`
+ * of them, with no quotation marks around them; nothing where its needle already reaches its end, or where fewer than
+ * three words, or a dozen letters, are left to tell it from any other sentence.
+ */
+export function quoteTail(quote: string, words = 6): string | undefined {
+  const text = quote
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/["“”'‘’]+$/, '');
+  const parts = text.split(/\s*(?:\[\s*(?:\.\.\.|…)\s*\]|\.\.\.|…)\s*/);
+  if (parts.length === 1 && text.split(' ').length <= 12) return undefined;
+  const taken = parts.at(-1)!.split(' ').filter(Boolean).slice(-words);
+  if (taken.length < 3 || normalizeName(taken.join('')).length < 12) return undefined;
+  return taken.join(' ').replace(/^["“”'‘’]+/, '');
+}
+
+/**
+ * The lines a quote found at `start` by its first words runs over through to its last, `end`, where they follow within
+ * `reach` lines; `start` as it is where there is no end or it is not found there.
+ */
+export function quoteThrough(
+  lines: readonly string[],
+  start: [number, number],
+  end: string | null | undefined,
+  reach = 80,
+): [number, number] {
+  const found = end ? findQuote(lines, end, start[0]) : null;
+  return found && found[1] >= start[1] && found[1] - start[0] <= reach ? [start[0], found[1]] : start;
+}
+
+/** Where the source pane finds a quote: its first words, and its last where the first do not reach them. */
+export function quotePosition(quote: string): { quote?: string; quoteEnd?: string } {
+  const start = quoteNeedle(quote);
+  const end = start && quoteTail(quote);
+  return { ...(start ? { quote: start } : {}), ...(end ? { quoteEnd: end } : {}) };
+}
+
 /** The needles a quote is looked for by, the longer first: a page break or a misprint can end the longer one early. */
 export function quoteNeedles(quote: string): string[] {
   return [

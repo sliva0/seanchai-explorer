@@ -22,13 +22,13 @@ test("a listed code is a value row of Result-Code or Experimental-Result-Code, l
       ['DIAMETER_UNABLE_TO_COMPLY', 5012, 'Result-Code'],
     ],
   );
-  const token = file.lines[633].tokens[0];
+  const token = file.lines[752].tokens[0];
   assert.equal(token.text, 'DIAMETER_ERROR_USER_DATA_NOT_RECOGNIZED');
   assert.deepEqual(token.target, { document: '29328-j20', section: '6.1.4.1', name: token.text });
   assert.deepEqual(token.source, { section: '6.1.4.1', page: 30, name: token.text, row: true, value: 5100 });
   assert.deepEqual(
     listingsFor(file, { document: '29329-j10', section: '6.1.8' }, 'Push-Notification-Answer').map(block => block.line),
-    [626],
+    [745],
     "the block listing the codes of the answer printed there, which the answer's popup names",
   );
   assert.deepEqual(listingsFor(file, { document: '29329-j10', section: '6.1.2' }, 'User-Data-Answer'), []);
@@ -38,7 +38,7 @@ test("a listed code's popup says its number, AVP and answer, and goes to its row
   const page = await boot({ hash: '#29328-j20/6.1.4.1' });
   try {
     const { document } = page;
-    const name = codeAt(document, 633);
+    const name = codeAt(document, 752);
     assert.equal(name.getAttribute('href').split('?')[0], '#29328-j20/6.1.4.1');
     rightClick(page, name);
     await settle();
@@ -49,7 +49,7 @@ test("a listed code's popup says its number, AVP and answer, and goes to its row
     assert.equal(defined.querySelector('.place-where').textContent, 'TS 29.329 · 6.2.2.1', 'its own clause');
     assert.match(defined.querySelector('.view-action').getAttribute('href'), /^#29329-j10\/6\.2\.2\.1\?.*&line=\d+$/);
     popup.querySelector('.popup-title button').click();
-    rightClick(page, codeAt(document, 632));
+    rightClick(page, codeAt(document, 751));
     await settle();
     await settle();
     // DIAMETER_SUCCESS is RFC 6733's, which the fixture lacks: no place, and nothing waits.

@@ -245,9 +245,9 @@ test("an interpreted rule's value is its row's name: a popup of the row, and an 
   const page = await boot({ hash: '#29329-j10' });
   try {
     const { document, window } = page;
-    // The rule's in list, wrapped from 330 onto the ten lines after it.
+    // The rule's in list, wrapped from 333 onto the ten lines after it.
     const lines = Array.from({ length: 11 }, (_, index) =>
-      document.querySelector(`.dad-line[data-line="${330 + index}"]`),
+      document.querySelector(`.dad-line[data-line="${333 + index}"]`),
     );
     const values = lines.flatMap(line => [...line.querySelectorAll('a.value-name')]);
     assert.equal(values.length, 14, "each of the rule's result codes, which the document's table defines");

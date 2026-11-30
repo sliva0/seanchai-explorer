@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { locateRow, rfcPages, rowLines, tableLines as tableOf } from '../../src/rfc-text.ts';
+import { quotePosition } from '../../src/quote-text.ts';
 import { boot, fixture, readFixture } from './helpers.mjs';
 
 const text = await readFile(new URL('sources/rfc7944.txt', fixture), 'utf8');
@@ -401,4 +402,34 @@ test("an RFC's table is the run of lines above its caption, and only its own cap
   } finally {
     await page.close();
   }
+});
+
+test("a quote's every line is marked, through to its last words where its first dozen do not reach them", async () => {
+  // RFC 7944 clause 8's second quote, wrapped over four `> ` lines in its block and five in the RFC.
+  const doc = await readFixture('documents/rfc7944.json');
+  const [, reading] = doc.blocks.find(block => block.interpreted).readings;
+  const { quote, quoteEnd } = quotePosition(reading.quotes[0].text);
+  assert.ok(quoteEnd, 'it runs past its first dozen words');
+  const marked = async hash => {
+    const page = await start('http://localhost/data/sources/rfc7944.txt', hash);
+    try {
+      return [...page.document.querySelectorAll('.rfc-match-line')].map(line => line.textContent.trim());
+    } finally {
+      await page.close();
+    }
+  };
+  const first = 'When determining the priority to apply to answer messages, Diameter';
+  const whole = await marked(new URLSearchParams({ section: '8', page: '10', quote, quoteEnd }).toString());
+  assert.deepEqual(whole, [
+    first,
+    'nodes SHOULD use the priority indicated in the DRMP AVP carried in',
+    'the answer message, if it exists.  If there is not DRMP AVP in the',
+    'answer message, then the Diameter node SHOULD use the priority',
+    'indicated in the DRMP AVP of the associated request message.',
+  ]);
+  assert.deepEqual(
+    await marked(new URLSearchParams({ section: '8', page: '10', quote }).toString()),
+    whole.slice(0, 2),
+    'without its end, the lines of its first dozen words alone',
+  );
 });

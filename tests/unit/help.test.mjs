@@ -138,6 +138,11 @@ test("it lists every control of controls.ts but the PDF viewer's, the README's k
       /a note under seanchai\.interpreted, or, broken in another reading of the message, under "Also read as", as seanchai\.other_interpreted\. A rule reading the request an answer answers is checked only when the capture holds that request\.$/,
     );
     assert.match(
+      constraints.children[2].textContent,
+      /A reading ending in "partial" in the document view is tagged "partly read": its quote says more than its rules check/,
+      'once, where the tags are',
+    );
+    assert.match(
       constraints.children[3].textContent,
       /"; Messages: answers" \(or requests\) every answer \(or request\) of every document built on this one/,
     );

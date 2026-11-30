@@ -20,15 +20,15 @@ const closePopup = async page => {
 };
 
 // TS 29.272's lines, as the fixture holds them.
-const DSR_BLOCK = 1563;
-const DSR_QUOTE = 1571;
+const DSR_BLOCK = 1650;
+const DSR_QUOTE = 1658;
 const DSR_MEMBER = 286;
-const APN_MEMBER = 3836;
-const APN_BLOCK = 3866;
+const APN_MEMBER = 4184;
+const APN_BLOCK = 4214;
 const DSR_FLAGS_MEMBER = 284;
 const NOR_FLAGS_MEMBER = 512;
 const NOR_TERMINAL_MEMBER = 505;
-const NOR_MEMBERS_RULE = 1875;
+const NOR_MEMBERS_RULE = 2003;
 
 /**
  * No element rule of TS 29.272 names a document the corpus holds, so RAND's, which names TS 33.401, stands in for one
@@ -59,8 +59,17 @@ test('the corrected text of TS 29.272', async t => {
         assert.ok(type.classList.contains('corrected-line'), 'its note cites the declaration');
         assert.ok(lineAt(document, DSR_QUOTE).classList.contains('interpreted-quote'));
         assert.ok(lineAt(document, DSR_QUOTE).classList.contains('interpreted'));
-        assert.ok(!lineAt(document, DSR_QUOTE + 1).classList.contains('interpreted-quote'), 'a rule is no quote');
-        assert.ok(lineAt(document, DSR_QUOTE + 1).classList.contains('interpreted-rule'), 'it wraps as a rule');
+        // The quote is wrapped over two `> ` lines, both of it, each `>` and its text scoped as the grammar scopes them.
+        assert.ok(lineAt(document, DSR_QUOTE + 1).classList.contains('interpreted-quote'), 'its second line too');
+        for (const line of [DSR_QUOTE, DSR_QUOTE + 1]) {
+          assert.equal(
+            lineAt(document, line).querySelector('[class*="punctuation.definition.quote"]')?.textContent,
+            '>',
+          );
+          assert.ok(lineAt(document, line).querySelector('[class*="string.unquoted.quote"]'));
+        }
+        assert.ok(!lineAt(document, DSR_QUOTE + 2).classList.contains('interpreted-quote'), 'a rule is no quote');
+        assert.ok(lineAt(document, DSR_QUOTE + 2).classList.contains('interpreted-rule'), 'it wraps as a rule');
         assert.ok(!lineAt(document, DSR_BLOCK).classList.contains('interpreted-rule'));
         assert.ok(lineAt(document, DSR_BLOCK - 1).classList.contains('interpreted-gap'));
         assert.ok(!lineAt(document, DSR_BLOCK - 1).classList.contains('interpreted'));
@@ -325,7 +334,10 @@ test('the corrected text of TS 29.272', async t => {
       // The codec's layout its tooltip; not the rule as printed, which its line is.
       assert.match(rule.querySelector('.constraint-words').title, /^MCC and MNC in 3 octets/);
       await closePopup(page);
-      const condition = await popupOf(page, nameOn(document, 'DSR-Flags', DSR_QUOTE + 1));
+      // The quote prints DSR-Flags too, which is the specification's words there and no name read.
+      assert.match(lineAt(document, DSR_QUOTE + 1).textContent, /DSR-Flags/);
+      absent(lineAt(document, DSR_QUOTE + 1).querySelector('[data-avp]'), 'no name in a quote');
+      const condition = await popupOf(page, nameOn(document, 'DSR-Flags', DSR_QUOTE + 2));
       assert.equal(
         texts(condition, '.popup-context p')[0],
         'Here: condition AVP in an interpreted rule on Context-Identifier · in Delete-Subscriber-Data-Request · 5.2.2.2.1',

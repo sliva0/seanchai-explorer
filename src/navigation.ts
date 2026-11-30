@@ -16,6 +16,8 @@ export interface SourcePosition extends Citation {
   table?: string;
   /** A sentence an interpreted rule was read from, which the pane finds from its clause on: its first words. */
   quote?: string;
+  /** Its last words, where its first do not reach them, which a reader marking its lines marks it through to. */
+  quoteEnd?: string;
 }
 export interface PaneState {
   document: string;
@@ -75,6 +77,7 @@ export function routeFor(target: Target, options: RouteOptions = {}): string {
     if (position.value !== undefined) params.set('value', String(position.value));
     if (position.table) params.set('sourceTable', position.table);
     if (position.quote) params.set('sourceQuote', position.quote);
+    if (position.quote && position.quoteEnd) params.set('sourceQuoteEnd', position.quoteEnd);
   }
   if (options.paneHidden) params.set('pane', '0');
   if (options.line !== undefined) params.set('line', String(options.line));
@@ -98,6 +101,7 @@ function parseSource(params: URLSearchParams): PaneState | undefined {
       ...(params.get('titled') === '1' ? { titled: true } : {}),
       ...(params.get('sourceTable') ? { table: params.get('sourceTable')! } : {}),
       ...(params.get('sourceQuote') ? { quote: params.get('sourceQuote')! } : {}),
+      ...(params.get('sourceQuote') && params.get('sourceQuoteEnd') ? { quoteEnd: params.get('sourceQuoteEnd')! } : {}),
       ...(params.has('value') && Number.isInteger(Number(params.get('value')))
         ? { value: Number(params.get('value')) }
         : {}),

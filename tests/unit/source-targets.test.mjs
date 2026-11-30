@@ -5,7 +5,15 @@ import test from 'node:test';
 import { linePosition } from '../../src/avp-places.ts';
 import { parseRoute, routeFor } from '../../src/navigation.ts';
 import { cellRowOnPage, quoteOnPage } from '../../src/pdf-navigation.ts';
-import { findQuote, quoteNeedle, quoteNeedles, runningLine } from '../../src/quote-text.ts';
+import {
+  findQuote,
+  quoteNeedle,
+  quoteNeedles,
+  quotePosition,
+  quoteTail,
+  quoteThrough,
+  runningLine,
+} from '../../src/quote-text.ts';
 import { boot, click, paneAt, popupOf, present, readFixture, settle } from './helpers.mjs';
 
 test('a quote is looked for by its first dozen words, up to an ellipsis, without its quotation marks', () => {
@@ -47,6 +55,51 @@ test('a quote matches the lines it runs over, however they wrap, hyphenate, spac
   assert.equal(findQuote(lines, 'the out-of-order messages'), null, "the page's footer between, left in, breaks it");
   assert.equal(findQuote(texts, 'Data read', 1), null, 'only from the line asked for on');
   assert.equal(findQuote(texts, 'not there at all'), null);
+});
+
+test('a quote is marked through to its last words, however many lines it runs over, where its first do not reach them', () => {
+  // TS 29.272's DSR Context-Identifier, a quote its .dadx file wraps over two `> ` lines: the export joins them.
+  const dsr =
+    'This element shall be present only if the "PDN subscription contexts Withdrawal" bit or the "PDP context withdrawal" bit is set in the DSR-Flags.';
+  assert.deepEqual(quotePosition(dsr), {
+    quote: 'This element shall be present only if the "PDN subscription contexts Withdrawal',
+    quoteEnd: 'bit is set in the DSR-Flags.',
+  });
+  assert.equal(quoteTail('The AVP MUST NOT be present in the message.'), undefined, 'its needle reaches its end');
+  assert.deepEqual(quotePosition('The AVP MUST NOT be present in the message.'), {
+    quote: 'The AVP MUST NOT be present in the message.',
+  });
+  assert.equal(
+    quoteTail('If the IP address is not available … or if it is not known to the node at the time'),
+    'to the node at the time',
+    'after the ellipsis',
+  );
+  assert.equal(
+    quoteTail('one two three four five six seven eight nine ten eleven twelve … a b c'),
+    undefined,
+    'too little',
+  );
+  assert.deepEqual(quotePosition('It is not.'), {}, 'nothing to look for');
+  const lines = [
+    '6.1.1  Data read',
+    '   A request that is not able to be proxied (such as a CER) MUST',
+    '   NOT contain either Destination-Realm or Destination-Host AVPs,',
+    '',
+    'Fajardo, et al.              Standards Track                   [Page 81]',
+    'RFC 6733                 Diameter Base Protocol             October 2012',
+    '',
+    '   which a relay would otherwise forward on. Another sentence.',
+  ];
+  const texts = lines.map(line => (runningLine(line) ? '' : line));
+  const quote =
+    'A request that is not able to be proxied (such as a CER) MUST NOT contain either Destination-Realm or Destination-Host AVPs, which a relay would otherwise forward on.';
+  const { quote: needle, quoteEnd } = quotePosition(quote);
+  const start = findQuote(texts, needle);
+  assert.deepEqual(start, [1, 1], 'its first dozen words, on its first line');
+  assert.deepEqual(quoteThrough(texts, start, quoteEnd), [1, 7], 'every line of it, over the page break');
+  assert.deepEqual(quoteThrough(texts, start, undefined), [1, 1], 'its first words alone without an end');
+  assert.deepEqual(quoteThrough(texts, start, 'not printed anywhere here'), [1, 1], 'nor where its end is not found');
+  assert.deepEqual(quoteThrough(texts, start, quoteEnd, 3), [1, 1], 'nor too far on');
 });
 
 /** A PDF page's text items, each [str, x, y, width], 9 high. */
@@ -116,6 +169,22 @@ test('a route keeps the quote the pane was sent to', () => {
   );
   assert.match(hash, /sourceQuote=The\+AF\+shall\+set\+the/);
   assert.equal(parseRoute(hash).source.position.quote, 'The AF shall set the');
+  const ended = routeFor(
+    { document: 'd', section: '5.4.0' },
+    {
+      source: {
+        document: 'd',
+        position: { section: '5.4.0', page: 16, quote: 'The AF shall set the', quoteEnd: 'in the AA-Request' },
+      },
+    },
+  );
+  assert.match(ended, /sourceQuoteEnd=in\+the\+AA-Request/);
+  assert.equal(parseRoute(ended).source.position.quoteEnd, 'in the AA-Request', 'and its end');
+  const alone = routeFor(
+    { document: 'd', section: '5.4.0' },
+    { source: { document: 'd', position: { section: '5.4.0', page: 16, quoteEnd: 'in the AA-Request' } } },
+  );
+  assert.doesNotMatch(alone, /sourceQuoteEnd/, 'an end alone, with no quote to start from, says nothing');
 });
 
 test("self-hosted: a member's element row in another document goes to that row, in the text and in the pane", async () => {
@@ -166,7 +235,7 @@ test("self-hosted: an interpreted rule's place and each of its quotes send the p
   const page = await boot({ hash: '#29272-j60/7.3.35', mode: 'self-hosted' });
   try {
     const { document } = page;
-    const name = [...document.querySelectorAll('.dad-line[data-line="3836"] [data-avp="Context-Identifier"]')][0];
+    const name = [...document.querySelectorAll('.dad-line[data-line="4184"] [data-avp="Context-Identifier"]')][0];
     const popup = await popupOf(page, name);
     const quotes = [...popup.querySelectorAll('.constraint-reading q')];
     const from = popup.querySelector('.place-constraint .view-action');
@@ -179,6 +248,7 @@ test("self-hosted: an interpreted rule's place and each of its quotes send the p
     await settle();
     const pane = paneAt(document);
     assert.equal(pane.get('quote'), quoteNeedle(quotes[1].textContent));
+    assert.equal(pane.get('quoteEnd'), quoteTail(quotes[1].textContent) ?? null, 'and its end where it runs past them');
     assert.equal(pane.get('search'), '7.3.35');
   } finally {
     await page.close();
@@ -188,7 +258,7 @@ test("self-hosted: an interpreted rule's place and each of its quotes send the p
 test('public: where the pane cannot show the document, a quote has no way there of its own', async () => {
   const page = await boot({ hash: '#29272-j60/7.3.35' });
   try {
-    const name = page.document.querySelector('.dad-line[data-line="3836"] [data-avp="Context-Identifier"]');
+    const name = page.document.querySelector('.dad-line[data-line="4184"] [data-avp="Context-Identifier"]');
     const popup = await popupOf(page, name);
     assert.ok(popup.querySelectorAll('.constraint-quote-line').length > 0);
     assert.equal(popup.querySelector('.quote-source'), null);

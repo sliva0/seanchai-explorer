@@ -241,38 +241,56 @@ test(
 );
 
 test(
-  'an Interpreted Constraints block reads as the text: one font, its quote wrapped at the pane under its first letter, a long rule four characters in past its indent, one rule left of it',
+  'an Interpreted Constraints block reads as the text: one font, its quote over its `> ` lines, each wrapped at the pane under its first letter, a long rule four characters in past its indent, one rule left of it',
   { skip },
   async () => {
     const { page, done } = await open('#29272-j60/5.2.2.2.1');
-    // TS 29.272's lines, as the fixture holds them: a block's Type line, a long quote and the rule read from it.
-    const [type, quote, rule] = [1563, 1571, 1572].map(line => page.locator(`.dad-line[data-line="${line}"]`));
+    // TS 29.272's lines, as the fixture holds them: a block's Type line, a quote over two `> ` lines and the rule read
+    // from it.
+    const [type, quote, rule] = [1650, 1658, 1660].map(line => page.locator(`.dad-line[data-line="${line}"]`));
     await quote.waitFor();
     await quote.scrollIntoViewIfNeeded();
     const laid = await page.evaluate(() => {
       const line = n => document.querySelector(`.dad-line[data-line="${n}"]`);
-      const quote = line(1571);
       const font = node => {
         const style = getComputedStyle(node);
         return [style.fontFamily, style.fontSize, style.lineHeight, style.fontStyle].join(' ');
       };
-      const string = quote.querySelector('[class*="string.quoted"]');
-      const parts = [...string.getClientRects()];
       const pane = document.querySelector('#document');
       const content =
         pane.getBoundingClientRect().left + pane.clientLeft + parseFloat(getComputedStyle(pane).paddingLeft);
       const probe = document.createElement('span');
       probe.textContent = 'x';
-      quote.append(probe);
+      line(1658).append(probe);
       const char = probe.getBoundingClientRect().width;
       probe.remove();
-      const pre = pane.querySelector('pre').getBoundingClientRect().width;
-      quote.style.whiteSpace = 'pre';
-      const unwrapped = quote.scrollWidth;
-      quote.style.whiteSpace = '';
-      const gutter = getComputedStyle(line(1563), '::before');
+      // Each of the quote's lines: its `>` and its text in the quote's hue, the same font as the text's.
+      const quoteLines = [1658, 1659].map(n => {
+        const at = line(n);
+        const mark = at.querySelector('[class*="punctuation.definition.quote"]');
+        const string = at.querySelector('[class*="string.unquoted.quote"]');
+        return {
+          quote: at.classList.contains('interpreted-quote'),
+          mark: mark.textContent,
+          hue: getComputedStyle(mark).color === getComputedStyle(string).color,
+          sameFont: [font(at), font(string)].every(f => f === font(line(1629))),
+        };
+      });
+      // A pane narrower than the line wraps it under the first letter after its `> `: squeezed as a narrow pane would.
+      const quote = line(1658);
+      quote.style.maxWidth = '30ch';
+      const mark = quote.querySelector('[class*="punctuation.definition.quote"]').getBoundingClientRect();
+      const parts = [...quote.querySelector('[class*="string.unquoted.quote"]').getClientRects()];
+      const wrapped = {
+        lines: parts.length,
+        firstAtLine: Math.round(mark.left - content),
+        hanging: Math.abs(parts[1].left - mark.left - 2 * char) < 1,
+        withinLine: Math.max(...parts.map(part => part.right)) <= quote.getBoundingClientRect().right + 1,
+      };
+      quote.style.maxWidth = '';
+      const gutter = getComputedStyle(line(1650), '::before');
       // The rule read from the quote is longer than the pane: its lines after the first start 8 characters in.
-      const rule = line(1572);
+      const rule = line(1660);
       const range = document.createRange();
       range.selectNodeContents(rule);
       const boxes = [...range.getClientRects()].filter(box => box.width > 0);
@@ -284,14 +302,10 @@ test(
       const ruleUnwrapped = rule.scrollWidth;
       rule.style.whiteSpace = '';
       return {
-        sameFont: [font(quote), font(string), font(line(1572)), font(line(1543))].every(f => f === font(line(1543))),
-        lines: parts.length,
-        firstAtLine: Math.round(parts[0].left - content),
-        hanging: Math.abs(parts[1].left - parts[0].left - char) < 1,
-        withinPane: Math.max(...parts.map(part => part.right)) <= pane.getBoundingClientRect().right,
-        widensNothing: unwrapped > pre,
+        quoteLines,
+        wrapped,
         gutter: [gutter.content, gutter.width, gutter.backgroundColor !== 'rgba(0, 0, 0, 0)'],
-        typeTint: getComputedStyle(line(1563)).backgroundColor,
+        typeTint: getComputedStyle(line(1650)).backgroundColor,
         rule: {
           wraps: later.length > 0,
           firstAtLine: Math.round(ruleFirst - content),
@@ -299,26 +313,42 @@ test(
           withinPane: Math.max(...boxes.map(box => box.right)) <= pane.getBoundingClientRect().right,
           // Unwrapped it ran off the pane, though the text others scroll in may be wider still.
           offPaneUnwrapped: ruleUnwrapped > pane.clientWidth,
-          sameFont: font(rule) === font(line(1543)),
+          sameFont: font(rule) === font(line(1629)),
         },
       };
     });
+    const each = { quote: true, mark: '>', hue: true, sameFont: true };
     assert.deepEqual(laid, {
-      sameFont: true,
-      lines: 3,
-      firstAtLine: 0,
-      hanging: true,
-      withinPane: true,
-      widensNothing: true,
+      quoteLines: [each, each],
+      wrapped: { lines: 3, firstAtLine: 0, hanging: true, withinLine: true },
       gutter: ['""', '2px', true],
       typeTint: 'rgba(0, 0, 0, 0)',
       rule: { wraps: true, firstAtLine: 0, hanging: true, withinPane: true, offPaneUnwrapped: true, sameFont: true },
     });
+    assert.match(await quote.textContent(), /^> This element shall be present only if the "PDN subscription contexts/);
     assert.match(await rule.textContent(), /^ {4}requires DSR-Flags bit/);
     // Its note's record would repeat the block: plain text, what it cites its tooltip.
     assert.equal(await type.locator('.correction-toggle').count(), 0);
     assert.equal(await type.locator('.plain-note').textContent(), ';; interpreted');
     assert.match(await type.locator('.plain-note').getAttribute('title'), /^Written in \(TS29\.272\.dadx#[\w-]+\)$/);
+    await done();
+  },
+);
+
+test(
+  'public, desktop: a reading whose quote says more than its rules check is tagged so, in the ¶ and the inspector',
+  { skip },
+  async () => {
+    const { page, done } = await open('#29272-j60/5.2.2.1.1');
+    const mark = page.locator('.constraint-mark[title*="Partly read"]').first();
+    await mark.scrollIntoViewIfNeeded();
+    assert.match(await mark.getAttribute('title'), /\n {2}Partly read: its quote says more than this checks(\n|$)/);
+    await mark.click();
+    const tag = page.locator('.inspector-entry .constraint-partial .constraint-partly-read .constraint-tag').first();
+    await tag.waitFor();
+    assert.ok(await tag.isVisible(), 'the section opened at it');
+    assert.equal(await tag.textContent(), 'partly read');
+    assert.match(await tag.getAttribute('title'), /^The quote says more than these rules check/);
     await done();
   },
 );
@@ -2111,7 +2141,7 @@ test(
   { skip },
   async () => {
     const { page, done } = await open('#29272-j60/7.3.35', { viewport: { width: 700, height: 900 } });
-    const name = page.locator('.dad-line[data-line="3836"] [data-avp="Context-Identifier"]');
+    const name = page.locator('.dad-line[data-line="4184"] [data-avp="Context-Identifier"]');
     await name.click({ button: 'right' });
     const section = page.locator('.avp-popup .popup-constraints');
     await section.waitFor();
@@ -2155,7 +2185,7 @@ test(
     await section.waitFor();
     assert.equal(await fold.evaluate(node => node.open), false, 'folded again');
     await page.keyboard.press('Escape');
-    await page.locator('.dad-line[data-line="3836"] button.constraint-mark').click();
+    await page.locator('.dad-line[data-line="4184"] button.constraint-mark').click();
     await section.waitFor();
     assert.equal(await fold.evaluate(node => node.open), true, 'the ¶ unfolds it');
     assert.ok(await section.evaluate(node => node.classList.contains('landing')), 'flashing');
@@ -2206,12 +2236,14 @@ test(
       await readers.first().locator('.constraint-words').textContent(),
       "present if the request's IDR-Flags has bit “EPS User State Request” set and Result-Code is DIAMETER_SUCCESS",
     );
-    const tag = readers.first().locator('.constraint-tag');
+    const tag = readers.first().locator('.constraint-rule .constraint-tag');
     assert.equal(await tag.textContent(), 'needs request');
     assert.equal(
       await tag.getAttribute('title'),
       'The Wireshark plugin checks this only when the capture holds the request.',
     );
+    // Its quote says more than it checks: a tag of its own after the reading's rules.
+    assert.equal(await readers.first().locator('.constraint-partly-read .constraint-tag').textContent(), 'partly read');
     await page.keyboard.press('Escape');
     await done();
   },
@@ -2290,13 +2322,13 @@ test(
     await page.waitForFunction(() => location.hash.startsWith('#29336-j10/8.4.26'));
     await page.goBack();
     await page.waitForFunction(() => location.hash.startsWith('#29272-j60'));
-    const rule = page.locator('.dad-line[data-line="5866"] [data-avp="Communication-Pattern-Set"]');
+    const rule = page.locator('.dad-line[data-line="6394"] [data-avp="Communication-Pattern-Set"]');
     await rule.scrollIntoViewIfNeeded();
     await rule.click({ modifiers: ['Alt'] });
     await page.waitForFunction(() => location.hash.startsWith('#29336-j10/8.4.26'));
     await page.goBack();
     await page.waitForFunction(() => location.hash.startsWith('#29272-j60'));
-    await page.locator('.dad-line[data-line="5866"]').waitFor();
+    await page.locator('.dad-line[data-line="6394"]').waitFor();
     await done();
   },
 );
@@ -2306,8 +2338,8 @@ test(
   { skip },
   async () => {
     const { page, done } = await open('#29329-j10');
-    // UDA's Result-Code rule at 330, its in list wrapped onto the ten lines after it.
-    const value = page.locator('.dad-line[data-line="336"] a.value-name', {
+    // UDA's Result-Code rule at 333, its in list wrapped onto the ten lines after it.
+    const value = page.locator('.dad-line[data-line="339"] a.value-name', {
       hasText: 'DIAMETER_ERROR_TRANSPARENT_DATA OUT_OF_SYNC',
     });
     await value.scrollIntoViewIfNeeded();
@@ -2327,7 +2359,7 @@ test(
   { skip },
   async () => {
     const { page, done } = await open('#29329-j10/6.1.2');
-    const wrapped = page.locator('.dad-line[data-line="337"]');
+    const wrapped = page.locator('.dad-line[data-line="340"]');
     await wrapped.scrollIntoViewIfNeeded();
     assert.ok(await wrapped.evaluate(line => line.classList.contains('interpreted-rule')));
     assert.equal(await wrapped.locator('a.value-name').count(), 2, 'two values, each a link to its row');

@@ -245,6 +245,7 @@ export function paneURL(doc: Pick<DocumentSummary, 'source'>, position: SourcePo
   if (position.exact) hash.set('exact', '1');
   if (position.table) hash.set('table', position.table);
   if (position.quote) hash.set('quote', position.quote);
+  if (position.quote && position.quoteEnd) hash.set('quoteEnd', position.quoteEnd);
   url.hash = hash.toString();
   return url;
 }

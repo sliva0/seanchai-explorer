@@ -582,15 +582,18 @@ export interface ElementRow {
   printed?: string | null;
 }
 /**
- * Quotes and the rules read from them.
+ * Quotes and the rules read from them. `partial` is true where the
+ * reading ends in `partial`, the quotes stating more than the rules check,
+ * and omitted otherwise.
  */
 export interface ConstraintReading {
+  partial?: boolean;
   quotes: ConstraintQuote[];
   rules: ConstraintRule[];
 }
 /**
- * A sentence an Interpreted Constraints block quotes, at `line`,
- * unescaped.
+ * A sentence an Interpreted Constraints block quotes, at `line`, the
+ * first of the `> ` lines it is wrapped over, and its lines joined.
  */
 export interface ConstraintQuote {
   line: number;

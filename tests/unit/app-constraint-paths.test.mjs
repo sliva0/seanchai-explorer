@@ -20,10 +20,10 @@ const closePopup = async page => {
 
 // TS 29.272's lines, as the fixture holds them: the IDA's EPS-User-State block and its rule reading the IDR's
 // IDR-Flags, the S6a IDR's IDR-Flags and the IDA's EPS-User-State, and NOR's Visited-Network-Identifier rule.
-const IDA_RULE = 1410;
+const IDA_RULE = 1480;
 const IDR_FLAGS_MEMBER = 190;
 const IDA_EPS_USER_STATE = 237;
-const NOR_VNI_RULE = 1899;
+const NOR_VNI_RULE = 2032;
 
 test('TS 29.272: rules reading the request, and names on a path', async t => {
   const page = await boot({ hash: '#29272-j60/5.2.2.1.1' });
@@ -128,7 +128,7 @@ test('TS 29.272: rules reading the request, and names on a path', async t => {
 const STA_DEA = 148;
 const STA_DEA_WILDCARD = 197;
 const SWA_DEA_WILDCARD = 73;
-const S6B_BLOCK = 6289;
+const S6B_BLOCK = 6816;
 // STa's STA (5.2.2.2.1), printing Auth-Session-State, which clause 5.2.4 says is never sent in STa's other commands.
 const STA_AUTH_SESSION_STATE = 213;
 
@@ -205,7 +205,7 @@ test("TS 29.273: an AVP a command's body admits only through * [ AVP ], and the 
           'DER (4.2.2.1.1)',
           "DER is never sent in four applications: its print's clause",
         );
-        assert.equal(links[0].getAttribute('href'), '#29273-j20/4.2.4?line=1819');
+        assert.equal(links[0].getAttribute('href'), '#29273-j20/4.2.4?line=1831');
         assert.equal(links[0].title, 'Never sent in DER: the block in 4.2.4');
         assert.match(
           popup.querySelector('.popup-constraints .constraint-words').textContent,
@@ -237,8 +237,8 @@ test("TS 29.273: an AVP a command's body admits only through * [ AVP ], and the 
 });
 
 // TS 29.329's Experimental-Result rules, one a command, each excluding Result-Code beside a path into
-// Experimental-Result: UDA's at 330, its in list wrapped onto 331 to 340.
-const UDA_RESULT_CODE_RULE = 330;
+// Experimental-Result: UDA's at 333, its in list wrapped onto 334 to 343.
+const UDA_RESULT_CODE_RULE = 333;
 
 test("TS 29.329: a path's name in one answer's rule lists no other answer's rule reading the same path", async () => {
   const page = await boot({ hash: '#29329-j10/6.2' });
@@ -315,7 +315,7 @@ const moreAbsent = count => (path, data) => {
       '; Application-ID: 16777250\n',
       '; Command-Section: 5.2.2.1.2\n',
       '; Section: 5.2.4\n',
-      '"The AVP MUST NOT be present in the message."\n',
+      '> The AVP MUST NOT be present in the message.\n',
       '    absent\n',
     ];
     lines.push(...text.map(item => ({ section: '11.1.2.1.1', tokens: [{ text: item }] })));

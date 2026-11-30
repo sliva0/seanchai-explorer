@@ -4,7 +4,16 @@ import { baseFile, basesHolding, companionsHolding, kinHolding } from './base-ru
 import type { BaseFile, BaseRuleIndex, KinBlocks } from './base-rules.ts';
 import { codecs, elementText, filterText, markText, ruleKinds, ruleText, scopeText } from './text/rules.ts';
 import { blockRowKey, commandDocument, markSectionLine } from './elements.ts';
-import type { Block, ConstraintIpFilter, ConstraintRule, ElementRow, Line, Target } from './types.ts';
+import type {
+  Block,
+  ConstraintIpFilter,
+  ConstraintQuote,
+  ConstraintReading,
+  ConstraintRule,
+  ElementRow,
+  Line,
+  Target,
+} from './types.ts';
 import { namedValueRow } from './values.ts';
 import type { ValueRow, ValueToken } from './values.ts';
 
@@ -976,6 +985,35 @@ export function ruleLines({ lines }: Pick<DadFile, 'lines'>, rule: Pick<Constrai
   return Array.from({ length: last - rule.line + 1 }, (_, index) => rule.line + index);
 }
 
+/** A line a quote is wrapped over: `> ` and its text. A bare `>` stands between two quotes of one reading. */
+const QUOTED = /^> /;
+const BETWEEN_QUOTES = /^>\s*(;;.*)?$/;
+/** A reading's last line where its quotes state more than its rules check. */
+const PARTIAL = /^ {4}partial\b/;
+
+/**
+ * The lines a quote is printed on, first to last: its own, the export's `line`, and the `> ` lines the formatter wrapped
+ * it over after it, up to a bare `>`, which opens the reading's next quote, or its first rule.
+ */
+export function quoteLines({ lines }: Pick<DadFile, 'lines'>, quote: Pick<ConstraintQuote, 'line'>): number[] {
+  let last = quote.line;
+  while (QUOTED.test(textOf(lines, last + 1))) last++;
+  return Array.from({ length: last - quote.line + 1 }, (_, index) => quote.line + index);
+}
+
+/** The line a reading ends in `partial` on, after its last rule, where the export marks it so. */
+export function partialLine({ lines }: Pick<DadFile, 'lines'>, reading: ConstraintReading): number | undefined {
+  if (!reading.partial || !reading.rules.length) return undefined;
+  const last = Math.max(...reading.rules.flatMap(rule => ruleLines({ lines }, rule)));
+  for (let line = last + 1; line < lines.length; line++) {
+    const text = textOf(lines, line);
+    if (PARTIAL.test(text)) return line;
+    // A comment of a line of its own may stand between; anything else ends the reading.
+    if (!/^\s*;;/.test(text)) return undefined;
+  }
+  return undefined;
+}
+
 /** A rule as the file prints it, its wrapped lines joined into one, their indent left out. */
 export const ruleLineText = (file: DadFile, rule: Pick<ConstraintRule, 'line'>) =>
   ruleLines(file, rule)
@@ -1045,7 +1083,7 @@ export function markTitle(
   // There, many AVPs never sent in the command are said in one line, as RFC 6733's table 10.1 has dozens of them.
   const absent = new Map<string, ConstraintBlock[]>();
   for (const item of blocks)
-    if (admitted.has(item.avp) && onlyAbsent(item)) {
+    if (admitted.has(item.avp) && groupedAbsent(item)) {
       const heading = markHeading(file, line, item, names);
       absent.set(heading, [...(absent.get(heading) ?? []), item]);
     }
@@ -1086,6 +1124,7 @@ export function markTitle(
               const entry = elementEntry(rule);
               return entry ? [elementText.mark(entry.depth)] : [];
             }),
+            ...(reading.partial ? [markText.partial] : []),
           ].join('\n');
       const named = admitted.has(item.avp) ? markText.named(item.avp, words) : words;
       if (!said.includes(named)) said.push(named);
@@ -1105,6 +1144,16 @@ export const ABSENT_GROUP = 3;
 export const onlyAbsent = ({ block }: Pick<ConstraintBlock, 'block'>) =>
   !!block.readings?.length &&
   block.readings.every(reading => reading.rules.length > 0 && reading.rules.every(rule => rule.kind === 'absent'));
+
+/** Whether a block has a reading ending in `partial`, whose quotes state more than its rules check. */
+export const partlyRead = ({ block }: Pick<ConstraintBlock, 'block'>) =>
+  (block.readings ?? []).some(reading => reading.partial === true);
+
+/**
+ * A block said with others in one line of AVPs never sent in a command: one saying only that, and no more than its
+ * quotes, as a partly read one, which is said on its own line with its flag, does not.
+ */
+export const groupedAbsent = (item: Pick<ConstraintBlock, 'block'>) => onlyAbsent(item) && !partlyRead(item);
 
 /** A command's `* [ AVP ]` line, and the blocks on AVPs its rule does not print that hold in it, which that line admits. */
 function admittedLine(
@@ -1198,8 +1247,8 @@ export function constraintLines(
 
 /**
  * The lines of a file's Interpreted Constraints blocks, and of the blank lines before each that part it from the
- * block above: what hiding them leaves out. Each block's own lines are `interpreted`, its quotes `quote` and its rules
- * `rule` too.
+ * block above: what hiding them leaves out. Each block's own lines are `interpreted`, every line of its quotes and the
+ * bare `>` between two `quote`, and its rules, and the `partial` ending a reading, `rule` too.
  */
 export const interpretedLines = perFile(({ lines, blocks }) => {
   const kinds = new Map<number, 'interpreted' | 'quote' | 'rule' | 'gap'>();
@@ -1207,9 +1256,14 @@ export const interpretedLines = perFile(({ lines, blocks }) => {
     if (!isInterpreted(block)) continue;
     for (let line = block.line; line <= block.last; line++) kinds.set(line, 'interpreted');
     for (const reading of block.readings ?? []) {
-      for (const quote of reading.quotes) kinds.set(quote.line, 'quote');
+      for (const quote of reading.quotes) for (const line of quoteLines({ lines }, quote)) kinds.set(line, 'quote');
       for (const rule of reading.rules) for (const line of ruleLines({ lines }, rule)) kinds.set(line, 'rule');
+      const partial = partialLine({ lines }, reading);
+      if (partial !== undefined) kinds.set(partial, 'rule');
     }
+    // The bare `>` between two quotes of one reading is the quotes'.
+    for (let line = block.line; line <= block.last; line++)
+      if (BETWEEN_QUOTES.test(textOf(lines, line))) kinds.set(line, 'quote');
     for (let line = block.line - 1; line >= 0 && !kinds.has(line); line--) {
       const text = (lines[line]?.tokens ?? []).map(token => token.text).join('');
       if (text.trim()) break;
@@ -1532,7 +1586,23 @@ function markSubjectLine(file: DadFile, { block, avp }: ConstraintBlock) {
 }
 
 /**
- * Marks what an Interpreted Constraints block's lines name beyond the export's links: `; AVP:` the AVP's name where
+ * Leaves a quote's lines the sentence they quote: the export links a name a `> ` line prints as it does on any line,
+ * but a quote is the specification's words, which the site shows as a string, as it did a quote in double quotes,
+ * and its names are no AVP read there. A note's token is kept.
+ */
+function plainQuote(file: DadFile, quote: ConstraintQuote) {
+  for (const index of quoteLines(file, quote)) {
+    const line = file.lines[index];
+    if (!line) continue;
+    line.tokens = line.tokens.map(token =>
+      token.kind || token.correction || Object.keys(token).length === 1 ? token : { text: token.text },
+    );
+  }
+}
+
+/**
+ * Marks what an Interpreted Constraints block's lines name beyond the export's links: its quotes' names none, as
+ * `plainQuote` says; `; AVP:` the AVP's name where
  * the export left it a plain link, `; Command:` a link to the command's print where the export gives none,
  * `; Command-Section:` a link to the command's clause and
  * `; Request-Section:` to the request's, and on a rule's line every name of each path it reads, `request/` left out,
@@ -1547,6 +1617,7 @@ export const markConstraints = perFile(file => {
     markCommandLine(file, item);
     markSectionLine(file, block, 'Command-Section', commandDocument(file, block));
     markSectionLine(file, block, 'Request-Section', block.request_target?.document ?? undefined);
+    for (const reading of block.readings ?? []) for (const quote of reading.quotes) plainQuote(file, quote);
     for (const reading of block.readings ?? [])
       for (const rule of reading.rules) {
         if (!file.lines[rule.line]) continue;

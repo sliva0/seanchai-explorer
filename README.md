@@ -203,8 +203,10 @@ presence, "encoded as a TBCD-string", "values 0 to 255", "shall be present only 
 is set", as a reader read it: each rule follows the sentences it was read from, verbatim.
 No document prints it as structure, so the site marks it as interpreted wherever it shows
 it, quietly. The blocks stand in the corrected text after the blocks of their clause and
-read as the rest of it, in the same font and colours: a quote is a string, a little dimmer
-than the rules read from it, wrapped at the pane's edge under its first letter, and a rule
+read as the rest of it, in the same font and colours: a quote is its `> ` lines, as the corpus
+wraps it at 80 columns, a bare `>` between two quotes of one reading, in a string's hue a little
+dimmer than the rules read from it, each line wrapped at the pane's edge under its first letter
+after `> ` where the pane is narrower, and the names it prints are its words, no links; a rule
 its kind and operands as the grammar scopes them, a long one wrapped at the pane's edge
 four characters in past its own indent. Two things mark a block as interpreted: a
 thin rule left of its lines, in the hue of the ¶ below, and its `;; interpreted` note.
@@ -232,7 +234,8 @@ that blocks hold for there has a ¶ after its line, a paragraph's mark for a rul
 prose, beside any category. Its title says where the rules were read from, "From this row's
 description:", "From this member's description in table 5.2.2.2.1/1" or "From the prose of
 section 7.3.102", then each in words, a text-only one as "cannot be checked on a single
-message" and its quote; a click on it, or Enter, opens the AVP's popup, or the inspector where the
+message" and its quote, and under the rules of a reading ending in `partial`, whose quote states
+more than they check, "Partly read: its quote says more than this checks"; a click on it, or Enter, opens the AVP's popup, or the inspector where the
 pane is one, at them, unfolded and flashing. The popup and the inspector list them in a section of their
 own, on a faint tint of the ¶'s hue behind a firmer rule than the text's, folded as Uses is
 under a heading counting them and saying what they are, `Interpreted 5  2 on this AVP · 3
@@ -263,11 +266,14 @@ whole and closes again, and where the pane shows the document a `Source` button 
 pane to that sentence, as the block's place's `Show in source` does to its first: the PDF
 viewer finds its first dozen words, or six, from the clause's heading on through its
 subclauses and a page past, compared on letters and digits alone, and selects them; the RFC
-reader marks and flashes every line of it, over a page's running footer and header; where the
+reader marks and flashes every line of it, from its first words through to its last, over a
+page's running footer and header; where the
 clause does not print it, each in turn looks in the clause containing it and so on up, as RFC
 6733's clause 10 prints the symbol "0" its table 10.1's blocks quote; where it
 is not found the clause is the place, with nothing highlighted; and a text-only one, a rule
-no checker can run on one message, as a `not checked` tag and its quote. What the
+no checker can run on one message, as a `not checked` tag and its quote. A reading ending in
+`partial`, its quote stating more than its rules check, has a `partly read` tag after its rules,
+its title saying so, as RFC 6733's on every answer's Session-Id does. What the
 Wireshark plugin makes of a rule is a terse tag at most, its title saying more: `partly
 checked` or `not checked` for an element rule it checks so, `needs request` for one reading
 the request; the help and the Wireshark page say how checking works. A rule's conditions read as the
@@ -319,7 +325,8 @@ AVP's `* [ AVP ]` line is marked so too, for the blocks within it on AVPs its bo
 print, "SourceID: present if …" in RFC 7683's OC-OLR, and a click opens the grouped AVP's
 popup on its head, which lists them, each by its AVP, its heading counting them, `2 on its
 other members`. Where
-three or more blocks of a command say only that an AVP is never sent there, as RFC 6733's
+three or more blocks of a command say only that an AVP is never sent there, and are not partly
+read, as RFC 6733's
 table 10.1 does of dozens in each of its own commands, they are one line of the ¶'s title,
 "never sent in CER: Acct-Interim-Interval, Accounting-Realtime-Required, …", and one of the
 popup, its AVPs links to their definitions, the first eight shown and `and 19 more` the
@@ -544,7 +551,7 @@ themselves 0.2.0 and 2026.11.12:
   "seanchai": "0.2.0",
   "seanchai-corpus": "2026.11.12",
   "repository": "https://github.com/sliva0/seanchai",
-  "commit": "11304e7d61bcd3806b1928dc454813859a388dbc"
+  "commit": "6a403edcf5cc4ff34ce09fbd37454c0de2b588ca"
 }
 ```
 

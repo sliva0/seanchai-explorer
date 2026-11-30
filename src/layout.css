@@ -669,6 +669,7 @@ pre [class*="support.type"] {
 }
 pre [class*="variable.other.enum"],
 pre [class*="string.quoted"],
+pre [class*="string.unquoted.quote"],
 pre [class*="enum-note"] {
   color: var(--syntax-string);
   background: var(--syntax-string-bg);
@@ -760,10 +761,10 @@ pre [class*="link.declaration"] {
   background: none;
 }
 /*
- * A quote is one long line: it wraps at the pane's edge, in the same font, each line after its first under the first
- * letter after its opening quote, never widening the text that the other blocks scroll in. A little dimmer than the
- * rules read from it, so the eye lands on the rules. A rule too long for the pane wraps the same way, each line after
- * its first four characters further in than the rule's own four-space indent.
+ * A quote is a run of `> ` lines, each wrapping at the pane's edge where the pane is narrower than it, in the same font,
+ * under the first letter after its `> `, never widening the text that the other blocks scroll in. A little dimmer than
+ * the rules read from it, so the eye lands on the rules. A rule too long for the pane wraps the same way, each line
+ * after its first four characters further in than the rule's own four-space indent.
  */
 .dad-line.interpreted-quote,
 .dad-line.interpreted-rule {
@@ -772,8 +773,8 @@ pre [class*="link.declaration"] {
   overflow-wrap: break-word;
 }
 .dad-line.interpreted-quote {
-  padding-left: 1ch;
-  text-indent: -1ch;
+  padding-left: 2ch;
+  text-indent: -2ch;
 }
 .dad-line.interpreted-rule {
   padding-left: 8ch;
@@ -783,7 +784,9 @@ pre [class*="link.declaration"] {
 .dad-line.interpreted-rule [data-avp] {
   white-space: nowrap;
 }
-.dad-line.interpreted-quote [class*="string.quoted"] {
+/* A quote's text and the `>` opening each of its lines, the bare `>` between two quotes too. */
+.dad-line.interpreted-quote [class*="string.unquoted.quote"],
+.dad-line.interpreted-quote [class*="punctuation.definition.quote"] {
   color: var(--quote);
 }
 #document.interpreted-hidden .dad-line.interpreted,

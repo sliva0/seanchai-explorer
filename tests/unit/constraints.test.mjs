@@ -167,13 +167,13 @@ test('every element rule of TS 29.272 carries its registry entry, said by how fa
   assert.equal(ruleWords(ecgi.rule, ''), 'encoded as TS 29.002 section 17.7.8 “E-UTRAN-CGI”');
   const title = markTitle(file, file, ecgi.rule.line, [ecgi.item]);
   assert.ok(
-    title.some(line => line.endsWith('“E-UTRAN-CGI”\n  Checked: full layout')),
+    title.some(line => line.includes('“E-UTRAN-CGI”\n  Checked: full layout')),
     title.join('\n'),
   );
   const none = elements.find(({ rule }) => elementEntry(rule).depth === 'none');
   const unchecked = markTitle(file, file, none.rule.line, [none.item]);
   assert.ok(
-    unchecked.some(line => line.endsWith('\n  Not checked')),
+    unchecked.some(line => line.includes('\n  Not checked')),
     unchecked.join('\n'),
   );
 });
@@ -426,7 +426,7 @@ test('a name an interpreted rule reads is its own name, linking to the member it
   markConstraints(doc);
   const named = line => doc.lines[line].tokens.filter(token => token.avp);
   // EPS-User-State in IDA: present-if request/IDR-Flags bit "EPS User State Request" and Result-Code = DIAMETER_SUCCESS
-  const ida = named(1410);
+  const ida = named(1480);
   assert.deepEqual(
     ida.map(token => [token.text, token.constraintRef]),
     [
@@ -436,14 +436,14 @@ test('a name an interpreted rule reads is its own name, linking to the member it
   );
   assert.deepEqual(ida[0].target, { document: '29272-j60', section: '7.3.103' }, "the IDR's member's link");
   assert.equal(
-    doc.lines[1410].tokens.map(token => token.text).join(''),
+    doc.lines[1480].tokens.map(token => token.text).join(''),
     '    present-if request/IDR-Flags bit "EPS User State Request" and Result-Code = DIAMETER_SUCCESS\n',
     'the line as printed',
   );
-  assert.ok(!doc.lines[1410].tokens.some(token => token.avp === 'request'), 'request/ is not a name');
+  assert.ok(!doc.lines[1480].tokens.some(token => token.avp === 'request'), 'request/ is not a name');
   // Visited-Network-Identifier in NOR: present-if MIP6-Agent-Info and not MIP6-Agent-Info/MIP-Home-Agent-Host
   assert.deepEqual(
-    named(1899).map(token => [token.text, token.constraintRef.path.join('/'), token.target?.document]),
+    named(2032).map(token => [token.text, token.constraintRef.path.join('/'), token.target?.document]),
     [
       ['MIP6-Agent-Info', 'MIP6-Agent-Info', '29272-j60'],
       ['MIP6-Agent-Info', 'MIP6-Agent-Info', '29272-j60'],
@@ -452,8 +452,8 @@ test('a name an interpreted rule reads is its own name, linking to the member it
     "each name of the path its own, the member's link where MIP6-Agent-Info's rule gives it",
   );
   assert.equal(markConstraints(doc), true, 'read once a file');
-  assert.equal(named(1410).length, 2, 'not marked twice');
-  const block = constraintBlocks(doc).find(item => item.block.line === 1401).block;
+  assert.equal(named(1480).length, 2, 'not marked twice');
+  const block = constraintBlocks(doc).find(item => item.block.line === 1471).block;
   assert.equal(requestMessage(doc, block).line, 174, "the IDR of the block's application, of the two 7.2.9 prints");
   assert.deepEqual(referenceContext(doc, block, { root: 'request', path: ['IDR-Flags'] }), {
     command: { name: 'Insert-Subscriber-Data-Request', application: 16777251, section: '7.2.9' },
@@ -527,9 +527,9 @@ test("TS 29.273's blocks hold in the print their Command-Section names, and an a
   );
   // ; Command-Section: and ; Request-Section: of an Interpreted Constraints block link to their clauses.
   const linked = (line, section) => doc.lines[line].tokens.find(token => token.text === section)?.target;
-  assert.deepEqual(linked(6293, '9.2.2.2.2'), { document: '29273-j20', section: '9.2.2.2.2' });
-  assert.deepEqual(linked(6294, '9.2.2.2.1'), { document: '29273-j20', section: '9.2.2.2.1' });
-  const block = constraintBlocks(doc).find(item => item.block.line === 6289);
+  assert.deepEqual(linked(6820, '9.2.2.2.2'), { document: '29273-j20', section: '9.2.2.2.2' });
+  assert.deepEqual(linked(6821, '9.2.2.2.1'), { document: '29273-j20', section: '9.2.2.2.1' });
+  const block = constraintBlocks(doc).find(item => item.block.line === 6816);
   assert.equal(block.scope.commandSection, '9.2.2.2.2');
   assert.equal(block.scope.requestSection, '9.2.2.2.1');
   assert.equal(requestMessage(doc, block.block).section, '9.2.2.2.1');

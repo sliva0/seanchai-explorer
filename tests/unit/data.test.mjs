@@ -204,6 +204,19 @@ test('the RFC reader gets the row too', () => {
   assert.deepEqual(Object.fromEntries(hash), { page: '83', section: '6.4', query: 'Y', row: '1' });
 });
 
+test("the RFC reader gets a quote's first and last words, to mark every line of it", () => {
+  const hash = new URLSearchParams(
+    paneURL(rfc, { ...position, quote: 'A request that is not able', quoteEnd: 'forward on.' }, 'public').hash.slice(1),
+  );
+  assert.deepEqual(Object.fromEntries(hash), {
+    page: '83',
+    section: '6.4',
+    query: '',
+    quote: 'A request that is not able',
+    quoteEnd: 'forward on.',
+  });
+});
+
 test('source links open the publisher at the position, or the viewer of a self-hosted PDF', () => {
   assert.equal(publisherURL(etsi, position).href, 'https://www.etsi.org/a.pdf#page=83');
   assert.equal(publisherURL(rfc, position).href, 'https://www.rfc-editor.org/rfc/rfc6733.html#section-6.4');

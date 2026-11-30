@@ -77,7 +77,7 @@ const interpreted = (avp, at, fields, rule = { kind: 'absent' }) => ({
 test("the index holds each document's blocks on every answer or request with their lines, and the documents built on it", () => {
   const holding = [
     line('; Type: Interpreted Constraints'),
-    line('"The Destination-Realm AVP MUST NOT be present in answer messages."'),
+    line('> The Destination-Realm AVP MUST NOT be present in answer messages.'),
     line('    absent'),
   ];
   const base = documentOf('rfc6733', [], [interpreted('Destination-Realm', 1, { Messages: 'answers' })], holding);
@@ -201,7 +201,7 @@ test("RFC 6733's blocks on every answer hold in TS 29.272's answers, nearest fir
   const session = ula.rule.members.find(member => member.name === 'Session-Id').line;
   assert.deepEqual(markTitle(doc, doc, session, lines.get(session), names), [
     'From RFC 6733 section 6.2, in every answer:',
-    "• present if the request's Session-Id is present; holds the same value as the request's Session-Id",
+    "• present if the request's Session-Id is present; holds the same value as the request's Session-Id\n  Partly read: its quote says more than this checks",
     'Click to view each rule, its source quote, and a link to its block.',
   ]);
   const ulrSession = ulr.rule.members.find(member => member.name === 'Session-Id').line;
@@ -220,13 +220,13 @@ test('in the document reading them, they hold in its own answers, an <answer-mes
     line('        < Session-Id >'),
     line('        { Result-Code }'),
     line('; Type: Interpreted Constraints'), // 9
-    line('"If the Session-Id is present in the request, it MUST be included in the answer."'),
+    line('> If the Session-Id is present in the request, it MUST be included in the answer.'),
     line('    equals request/Session-Id'),
     line('; Type: Interpreted Constraints'), // 12
-    line('"All Diameter answer messages … MUST include either one Result-Code AVP or one Experimental-Result AVP."'),
+    line('> All Diameter answer messages … MUST include either one Result-Code AVP or one Experimental-Result AVP.'),
     line('    present-if not Experimental-Result'),
     line('; Type: Interpreted Constraints'), // 15
-    line('"The Session-Id MUST NOT be present in CEA."'),
+    line('> The Session-Id MUST NOT be present in CEA.'),
     line('    absent'),
   ];
   const member = (name, at, presence = 'required') => ({ name, line: at, min: 1, max: 1, presence });
@@ -510,7 +510,7 @@ const companion = (avp, at, command, section, rule) => ({
 test("a procedures document's blocks on another's command hold there as its own, setting a base's block on every answer aside", () => {
   const holding = [
     line('; Type: Interpreted Constraints'),
-    line('"All Diameter answer messages … MUST include either one Result-Code AVP or one Experimental-Result AVP."'),
+    line('> All Diameter answer messages … MUST include either one Result-Code AVP or one Experimental-Result AVP.'),
     line('    present-if not Experimental-Result'),
   ];
   const base = documentOf(
@@ -673,7 +673,7 @@ test("TS 29.328's blocks on TS 29.329's commands hold there, as base-rules.json 
     'From TS 29.328 section 6.1.1:',
     '• absent if Data-Reference is none of InitialFilterCriteria, DSAI',
     'From TS 29.328 section 6.1.1.1:',
-    '• present if Data-Reference is InitialFilterCriteria',
+    '• present if Data-Reference is InitialFilterCriteria\n  Partly read: its quote says more than this checks',
     'From TS 29.328 section 7.6:',
     '• present if Data-Reference is DSAI',
     'Click to view each rule, its source quote, and a link to its block.',

@@ -358,6 +358,8 @@ export const markText = {
   /** A rule no checker can run, as its quote, cut at a word near 100 characters with … */
   textOnly: (quote: string) => `cannot be checked on a single message: “${quote}”`,
   cut: (quote: string) => `${quote}…`,
+  /** Under a reading's rules where its quotes state more than they check (`partial`), as an element's depth is. */
+  partial: '  Partly read: its quote says more than this checks',
   /** Rules of one reading on one line. */
   joined: '; ',
   /** The title's last line. */
@@ -402,6 +404,13 @@ export const constraintsSection = {
   textOnlyTitle:
     'Cannot be checked automatically on a single message (marked text-only in the document view); read the quote directly.',
   partlyChecked: 'partly checked',
+  /**
+   * [limit] After the rules of a reading ending in `partial`, whose quote states more than its rules check, and its
+   * tooltip.
+   */
+  partlyRead: 'partly read',
+  partlyReadTitle:
+    'The quote says more than these rules check (marked partial in the document view); read the quote for the rest.',
   elementTitle: (how: string) => `The Wireshark plugin checks this element: ${how}`,
   needsRequestTag: 'needs request',
   /** [inspector] The disclosure under an element rule over what the element registry says of how far it is checked. */

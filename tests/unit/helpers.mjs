@@ -86,6 +86,11 @@ export async function boot({
     height: 800,
     settings: { disableIframePageLoading: true, disableCSSFileLoading: true },
   });
+  // happy-dom keeps every message its console prints, and each iframe the source pane connects logs one, its page not
+  // loaded here: the error holds the iframe, and through it the whole page it was in, so that a document drawn again,
+  // as on Back, was held twice, TS 29.272 past the heap's cap. Nothing reads them: each goes as it is printed.
+  const printer = window.happyDOM.virtualConsolePrinter;
+  printer.addEventListener('print', () => printer.clear());
   window.document.body.innerHTML = html;
   const fetched = [];
   const listeners = new Map();

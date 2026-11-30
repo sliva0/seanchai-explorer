@@ -118,7 +118,7 @@ test("a name's popup leaves out what it has nothing for, shows an Enumerated AVP
       );
       assert.match(
         popup.querySelector('.place-table .view-action').getAttribute('href'),
-        /^#rfc7944\/9\.1\?.*&line=29$/,
+        /^#rfc7944\/9\.1\?.*&line=39$/,
       );
       popup.querySelector('.place-table .pane-action').click();
       await settle();
@@ -153,7 +153,7 @@ test('a name defined in another document has its identity, flags and tables from
       tableRows(popup).map(cells => cells.slice(0, 3)),
       [['Enumerated:', 'RFC 7944 · 9.1', 'Jump to']],
     );
-    assert.match(popup.querySelector('.place-table .view-action').getAttribute('href'), /^#rfc7944\/9\.1\?line=29$/);
+    assert.match(popup.querySelector('.place-table .view-action').getAttribute('href'), /^#rfc7944\/9\.1\?line=39$/);
   } finally {
     await page.close();
   }
@@ -332,13 +332,13 @@ test("a name's popup says how the line opened on uses it, the flags its row sets
       'optional, any number of times · any other AVP',
     ]);
     popup.querySelector('.popup-title button').click();
-    popup = await popupOf(page, at('User-Identity', '427'));
+    popup = await popupOf(page, at('User-Identity', '434'));
     assert.deepEqual(texts(popup, '.popup-context p'), ['Here: rule for Grouped AVP User-Identity · 6.3.1']);
     absent(popup.querySelector('.popup-contents'), 'not on its own rule, whose members the text prints');
     absent(popup.querySelector('.place-rule'), 'nor the rule as a place');
     absent(popup.querySelector('.place-details'), 'nor the clause it is in');
     popup.querySelector('.popup-title button').click();
-    popup = await popupOf(page, at('External-Identifier', '299'));
+    popup = await popupOf(page, at('External-Identifier', '301'));
     assert.deepEqual(texts(popup, '.popup-context p'), ['Here: a row of Reused AVPs 6.3/2']);
     assert.deepEqual(texts(popup, '.popup-row-title'), [], 'the "Here:" line names the row opened on');
     absent(popup.querySelector('.popup-flags'), 'nor its cells again');
@@ -537,7 +537,7 @@ test("Next and a use in the list draw a name's popup again for the use gone to, 
     same(document.activeElement, popup.querySelectorAll('.usage-link')[head], 'the focus on the entry pressed');
     assert.match(popup.querySelector('.popup-actions span').textContent, new RegExp(`^\\Use ${head + 1}/`));
     const use = document.querySelector('pre .avp-current');
-    assert.equal(use.closest('.dad-line').dataset.line, '427');
+    assert.equal(use.closest('.dad-line').dataset.line, '434');
     await easing();
     await frames();
     const line = Number(use.closest('.dad-line').dataset.line);

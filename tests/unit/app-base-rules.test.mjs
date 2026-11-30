@@ -24,7 +24,7 @@ const ULA_SESSION_ID = 59;
 const ULA_RESULT_CODE = 62;
 const ULA_WILDCARD = 75;
 const ULR_SESSION_ID = 20;
-const RAND_BLOCK = 4232;
+const RAND_BLOCK = 4641;
 
 /** RFC 6733 as the index lists it, which the fixture does not hold. */
 const RFC6733 = {
@@ -88,6 +88,7 @@ test("TS 29.272's answers hold RFC 6733's rules on every answer, named as RFC 67
         assert.deepEqual(mark.title.split('\n'), [
           'From RFC 6733 section 6.2, in every answer:',
           "• present if the request's Session-Id is present; holds the same value as the request's Session-Id",
+          '  Partly read: its quote says more than this checks',
           'Click to view each rule, its source quote, and a link to its block.',
         ]);
         assert.equal(lineAt(document, ULR_SESSION_ID).querySelector('.constraint-mark'), null, "a request's none");
@@ -119,8 +120,19 @@ test("TS 29.272's answers hold RFC 6733's rules on every answer, named as RFC 67
           /^If the Session-Id is present in the request/,
         );
         const from = section.querySelector('.place-constraint .view-action');
-        assert.match(from.getAttribute('href'), /^#rfc6733\/6\.2\?.*line=478/, 'its block in RFC 6733');
-        assert.equal(section.querySelectorAll('.constraint-tag').length, 2, 'both read the request');
+        assert.match(from.getAttribute('href'), /^#rfc6733\/6\.2\?.*line=502/, 'its block in RFC 6733');
+        assert.deepEqual(
+          texts(section, '.constraint-tag'),
+          ['needs request', 'needs request', 'partly read'],
+          'both read the request, and the quote says more than they check',
+        );
+        const partly = section.querySelector('.constraint-partial .constraint-partly-read .constraint-tag');
+        assert.equal(partly.textContent, 'partly read', "after the reading's rules, before its quote");
+        assert.match(
+          partly.title,
+          /^The quote says more than these rules check \(marked partial in the document view\)/,
+        );
+        assert.equal(partly.parentNode.nextElementSibling.className, 'constraint-quote-line');
         await closePopup(page);
       },
     );
@@ -205,7 +217,7 @@ const withKin = (path, data) =>
 // TS 29.283's User-Identifier (7.3.8), its head and * [ AVP ]; TS 29.273's MIP6-Agent-Info's MIP-Home-Agent-Address.
 const USER_IDENTIFIER = 273;
 const USER_IDENTIFIER_WILDCARD = 277;
-const AGENT_ADDRESS = 6803;
+const AGENT_ADDRESS = 7372;
 
 test("TS 29.283's User-Identifier holds TS 29.336's blocks within it, on the members only its * [ AVP ] admits", async t => {
   const page = await boot({ hash: '#29283-j00/7.3.8', baseRules: true, transform: withKin });
@@ -240,7 +252,7 @@ test("TS 29.283's User-Identifier holds TS 29.336's blocks within it, on the mem
         node.getAttribute('href'),
       );
       assert.ok(
-        from.some(href => /^#29336-j10\/6\.4\.2\?.*line=708/.test(href)),
+        from.some(href => /^#29336-j10\/6\.4\.2\?.*line=765/.test(href)),
         from.join('\n'),
       );
       await closePopup(page);
@@ -268,7 +280,7 @@ test("TS 29.273's MIP6-Agent-Info's member holds RFC 5447's block within it, nam
     assert.deepEqual(texts(section, '.constraint-words'), ['IPv4 or IPv6 address']);
     assert.match(
       section.querySelector('.place-constraint .view-action').getAttribute('href'),
-      /^#rfc5447\/4\.2\.2\?.*line=34/,
+      /^#rfc5447\/4\.2\.2\?.*line=35/,
     );
     await closePopup(page);
   } finally {

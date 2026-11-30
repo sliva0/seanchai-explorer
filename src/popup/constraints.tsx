@@ -17,6 +17,7 @@ import {
   elementEntry,
   elementParts,
   membersParts,
+  groupedAbsent,
   onlyAbsent,
   readersFor,
   readsRequest,
@@ -44,7 +45,7 @@ import { blockPlace as commandBlockPlace } from '../command-places.ts';
 import { routeFor } from '../navigation.ts';
 import type { Block, ConstraintRule, Document, ElementEntry, ElementSource } from '../types.ts';
 import type { PopupRequest } from './root.tsx';
-import { quoteNeedle } from '../quote-text.ts';
+import { quoteNeedle, quotePosition } from '../quote-text.ts';
 import { Counted, placeRows, TableLink } from './shared.tsx';
 import { constraintsSection, elementDepth, elementText, ruleText, scopeText } from '../text/rules.ts';
 
@@ -562,10 +563,10 @@ const docLabel = (site: Site, doc: Document, request: PopupRequest) =>
 
 /** The way to a block: its line in the text, and in the source its clause, at its first quote where it has one. */
 function blockPlace(doc: Document, block: Block): Place {
-  const quote = quoteNeedle((block.readings ?? []).flatMap(reading => reading.quotes)[0]?.text ?? '');
+  const quote = quotePosition((block.readings ?? []).flatMap(reading => reading.quotes)[0]?.text ?? '');
   return {
     document: doc.id,
-    position: { section: block.section, page: block.page, ...(quote ? { quote } : {}) },
+    position: { section: block.section, page: block.page, ...quote },
     target: { document: doc.id, section: block.section },
     line: block.line,
   };
@@ -707,10 +708,10 @@ interface Listed {
 /**
  * A block's rules in a popup: where they hold, each reading's rules once, in plain words, the rule as the text prints it
  * their tooltip, or as printed alone where the words could not say it; what an element's layout means for the value
- * where that is short; a terse tag where the plugin checks a rule partly, not at all or only with the request; the
- * sentences they were read from, each folded to a line, and the way to the block, its clause and the request its rules
- * read. `here`, opened in the block itself, it says only its rules in words, as the text prints the
- * rest right there. `inline`, in the inspector, an element rule has what the registry says of its checking under a
+ * where that is short; a terse tag where the plugin checks a rule partly, not at all or only with the request, and
+ * after a reading's rules where its quotes state more than they check (`partial`); the sentences they were read from,
+ * each folded to a line, and the way to the block, its clause and the request its rules read. `here`, opened in the
+ * block itself, it says only its rules in words, the tag too, as the text prints the rest right there. `inline`, in the inspector, an element rule has what the registry says of its checking under a
  * closed Checking.
  */
 function ConstraintGroup({
@@ -733,10 +734,6 @@ function ConstraintGroup({
   const { block } = item;
   // Where the pane shows the document, each quote is a way to its sentence there, the first the block's place's.
   const inPane = pane.shows(site.summary(doc.id));
-  const quoted = (text: string | undefined) => {
-    const quote = text && quoteNeedle(text);
-    return quote ? { quote } : {};
-  };
   const quoteSource = (text: string) =>
     inPane && quoteNeedle(text) ? (
       <button
@@ -747,7 +744,7 @@ function ConstraintGroup({
           pane.openPlace(
             {
               document: doc.id,
-              position: { section: block.section, page: block.page, ...quoted(text) },
+              position: { section: block.section, page: block.page, ...quotePosition(text) },
               target: { document: doc.id, section: block.section },
               line: block.line,
             },
@@ -808,7 +805,7 @@ function ConstraintGroup({
             );
           const rules = reading.rules.filter(rule => rule.kind !== 'text-only');
           return (
-            <li key={index} class="constraint-reading">
+            <li key={index} class={`constraint-reading${reading.partial ? ' constraint-partial' : ''}`}>
               {rules.map(rule => {
                 const printed = ruleLineText(doc, rule);
                 const entry = elementEntry(rule);
@@ -852,6 +849,11 @@ function ConstraintGroup({
                   </span>
                 );
               })}
+              {reading.partial && (
+                <span class="constraint-meta constraint-partly-read">
+                  <Tag text={constraintsSection.partlyRead} title={constraintsSection.partlyReadTitle} />
+                </span>
+              )}
               {quotes}
             </li>
           );
@@ -995,7 +997,7 @@ export function CommandConstraintFacts({
   const placeRow = placeRows(site, pane, { ...request, raw: false });
   // Many AVPs never sent in the command, as RFC 6733's table 10.1 says of dozens in CER, are said in one line: the
   // document's own, whose places are its own blocks.
-  const absent = found.filter(item => !!item.scope.command && !item.home && onlyAbsent(item));
+  const absent = found.filter(item => !!item.scope.command && !item.home && groupedAbsent(item));
   const grouped = absent.length >= ABSENT_GROUP;
   const rest = grouped ? found.filter(item => !absent.includes(item)) : found;
   return (

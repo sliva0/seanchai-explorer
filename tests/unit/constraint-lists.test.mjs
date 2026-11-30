@@ -4,12 +4,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   alternativesOf,
+  constraintBlocks,
   constraintLines,
   interpretedLines,
   listWords,
   markConstraints,
   markTitle,
   onlyAbsent,
+  partialLine,
+  partlyRead,
+  groupedAbsent,
+  quoteLines,
   ruleLines,
   ruleLineText,
   ruleNote,
@@ -117,7 +122,7 @@ function wrapped() {
   const text = [
     '; Type: Interpreted Constraints\n',
     '; AVP: C\n',
-    '"A quote of it."\n',
+    '> A quote of it.\n',
     '    absent-if A in X,\n',
     '        Y,\n',
     '        Z and B = Q\n',
@@ -180,8 +185,11 @@ test('a rule the formatter wrapped is read over all its lines, from the first, w
   assert.equal(file.lines[5].tokens.map(token => token.text).join(''), '        Z and B = Q\n', 'the text as it was');
 });
 
-/** A file printing CER, whose * [ AVP ] admits the AVPs `absent` names, each never sent in it, and one rule of another kind. */
-function command(absent) {
+/**
+ * A file printing CER, whose * [ AVP ] admits the AVPs `absent` names, each never sent in it, those `partial` names read
+ * partly, and one rule of another kind.
+ */
+function command(absent, partial = []) {
   const text = ['<CER> ::= < Diameter Header: 257, REQ >\n', '  { Origin-Host }\n', '* [ AVP ]\n', '\n'];
   const blocks = [
     {
@@ -206,8 +214,11 @@ function command(absent) {
   ];
   const add = (avp, kind) => {
     const line = text.length;
+    const partly = partial.includes(avp);
     text.push('; Type: Interpreted Constraints\n', `; AVP: ${avp}\n`, '; Command: Capabilities-Exchange-Request\n');
-    text.push('"0 The AVP MUST NOT be present in the message."\n', `    ${kind}\n`, '\n');
+    text.push('> 0 The AVP MUST NOT be present in the message.\n', `    ${kind}\n`);
+    if (partly) text.push('    partial\n');
+    text.push('\n');
     blocks.push({
       type: 'Interpreted Constraints',
       interpreted: true,
@@ -217,11 +228,12 @@ function command(absent) {
       section: '10.1',
       page: 133,
       line,
-      last: line + 4,
+      last: line + (partly ? 5 : 4),
       readings: [
         {
           quotes: [{ line: line + 3, text: '0 The AVP MUST NOT be present in the message.' }],
           rules: [{ kind, line: line + 4 }],
+          ...(partly ? { partial: true } : {}),
         },
       ],
     });
@@ -251,6 +263,122 @@ test("many AVPs never sent in a command are one line of the ¶'s title on its * 
     'a block saying only that is absent, a text-only one not',
   );
   assert.equal(onlyAbsent({ block: { readings: [] } }), false, 'nor one saying nothing');
+});
+
+test('a reading whose quote says more than its rules check says so under them, on a line of its own, never grouped', () => {
+  const file = command(
+    ['Acct-Interim-Interval', 'Destination-Host', 'Destination-Realm', 'Session-Id'],
+    ['Session-Id'],
+  );
+  const lines = constraintLines(file, file);
+  assert.deepEqual(markTitle(file, file, 2, lines.get(2)), [
+    'From the prose of section 10.1:',
+    '• never sent in CER: Acct-Interim-Interval, Destination-Host, Destination-Realm',
+    '• Session-Id: never sent in CER\n  Partly read: its quote says more than this checks',
+    '• Host-IP-Address: cannot be checked on a single message: “0 The AVP MUST NOT be present in the message.”',
+    'Click to view each rule, its source quote, and a link to its block.',
+  ]);
+  assert.deepEqual(lines.get(2).map(onlyAbsent), [true, true, true, true, false], 'it says only that still');
+  assert.deepEqual(lines.get(2).map(partlyRead), [false, false, false, true, false]);
+  assert.deepEqual(lines.get(2).map(groupedAbsent), [true, true, true, false, false], 'but is said on its own');
+  const session = file.blocks.find(block => block.name === 'Session-Id');
+  assert.equal(partialLine(file, session.readings[0]), session.last, 'its partial line, after its rule');
+  assert.equal(interpretedLines(file).get(session.last), 'rule', 'which reads as a rule does');
+});
+
+/**
+ * A block on C: a quote wrapped over two `> ` lines, a bare `>`, a quote of one line, a rule and `partial`; then a second
+ * reading of one quote and one rule. The second line of the first quote names B, which the export links.
+ */
+function quoted() {
+  const text = [
+    '; Type: Interpreted Constraints\n',
+    '; AVP: C\n',
+    '> The C AVP shall be present when the A AVP is present, and it shall carry\n',
+    '> what the B AVP names.\n',
+    '>\n',
+    '> Another sentence.\n',
+    '    requires A\n',
+    '    partial\n',
+    '> A third.\n',
+    '    length 3\n',
+    '\n',
+  ];
+  const lines = text.map(line => ({ section: '1', tokens: [{ text: line }] }));
+  lines[3].tokens = [
+    { text: '> what the ' },
+    { text: 'B', avp: 'B', target: { document: 'doc', section: '2' } },
+    { text: ' AVP names.\n' },
+  ];
+  return {
+    id: 'doc',
+    lines,
+    blocks: [
+      {
+        type: 'Interpreted Constraints',
+        interpreted: true,
+        name: 'C',
+        fields: { AVP: 'C', Section: '1' },
+        section: '1',
+        page: 1,
+        line: 0,
+        last: 9,
+        readings: [
+          {
+            quotes: [
+              {
+                line: 2,
+                text: 'The C AVP shall be present when the A AVP is present, and it shall carry what the B AVP names.',
+              },
+              { line: 5, text: 'Another sentence.' },
+            ],
+            rules: [{ kind: 'requires', line: 6, conditions: [[{ path: ['A'] }]] }],
+            partial: true,
+          },
+          { quotes: [{ line: 8, text: 'A third.' }], rules: [{ kind: 'length', line: 9, low: 3, high: 3 }] },
+        ],
+      },
+    ],
+  };
+}
+
+test('a quote wrapped over `> ` lines is read over all of them, from the first, which the export names', () => {
+  const file = quoted();
+  const [first, second] = file.blocks[0].readings;
+  assert.deepEqual(quoteLines(file, first.quotes[0]), [2, 3], 'up to the bare > opening the next');
+  assert.deepEqual(quoteLines(file, first.quotes[1]), [5], 'up to the rule');
+  assert.deepEqual(quoteLines(file, second.quotes[0]), [8]);
+  assert.equal(partialLine(file, first), 7);
+  assert.equal(partialLine(file, second), undefined, 'a reading not partly read has none');
+  const kinds = interpretedLines(file);
+  assert.deepEqual(
+    [2, 3, 4, 5, 6, 7, 8, 9].map(line => kinds.get(line)),
+    ['quote', 'quote', 'quote', 'quote', 'rule', 'rule', 'quote', 'rule'],
+    'each line of a quote, the bare > between two, and partial as a rule',
+  );
+  assert.equal(kinds.get(0), 'interpreted');
+  markConstraints(file);
+  assert.deepEqual(
+    file.lines[3].tokens.map(token => Object.keys(token)),
+    [['text'], ['text'], ['text']],
+    'a name in a quote is the sentence’s word, no link',
+  );
+  assert.equal(
+    file.lines[3].tokens.map(token => token.text).join(''),
+    '> what the B AVP names.\n',
+    'the text as it was',
+  );
+  assert.deepEqual(
+    file.lines[6].tokens.filter(token => token.avp).map(token => token.text),
+    ['A'],
+    'a name on a rule still is',
+  );
+  const title = markTitle(file, file, 0, constraintBlocks(file));
+  assert.ok(
+    title.includes('• present only if A is present\n  Partly read: its quote says more than this checks'),
+    title.join('\n'),
+  );
+  assert.ok(title.includes('• 3 octets'), 'the other reading is read whole');
 });
 
 test('a quote is looked for in its clause, then in each clause containing it', () => {
