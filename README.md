@@ -137,6 +137,13 @@ entry alone, not its scope, rules as printed, quotes or place. Opened anywhere e
 sections are there. A row of a `Reused AVPs` block with no `; Table:`, an origin a clause's
 prose states, is that clause, which is its name's Details.
 
+The PDF pane moves across only to what it goes to out of view: fit to width fits the page
+at hand, and a document's landscape pages, as TS 29.328's, are wider at that scale, so the
+pane scrolls across, but a name's match, a quote, a page, a chapter or a clause the pane is
+sent to comes to its top with the pane left where it is across, unless it is out of view
+there, as it can be zoomed past the page's width: a match then comes to the middle, and a
+page or a clause to its left edge.
+
 Where the pane cannot show a document's source, as for a public build's PDFs, it is an
 inspector instead: a plain click on a name shows there what its popup would say, its
 code, type, flags, members or values, uses, Definition and Details, and opens no popup;

@@ -26,7 +26,7 @@ npm run format:check        # oxfmt: fail on a file not formatted
 npm test                    # unit tests over tests/fixtures/export; no build, no export
 npm run test:build          # one real build per mode, overwrites public/data and dist/
 npm run strings             # list the interface's words as Markdown: node scripts/strings.mjs [out.md]
-npm run test:smoke          # headless Chromium over a fixture build, and row links over a held PDF and RFC; CHROMIUM=path to choose the browser
+npm run test:smoke          # headless Chromium over a fixture build, and row links over a held PDF and RFC, the fixture's site beside TS 29.328's; CHROMIUM=path to choose the browser
 ```
 
 ## Before every push
@@ -367,7 +367,7 @@ Do not edit `src/types.ts` by hand.
 | `build-options.d.ts` | what a build is asked for beyond its mode, as globals `vite.config.ts` defines: `SEANCHAI_UNLINKED`, `SEANCHAI_EXPLORER_ADDRESSES` |
 | `help.tsx`, `notice.ts`, `theme.ts` | the help dialog, notices, the theme |
 | `text/` | every word of the interface that is not the corpus's, by where it shows: `site.ts` the header, the index and errors, `search.ts`, `document.ts`, `popup.ts`, `rules.ts` the interpreted constraints', `pane.ts`, `wireshark.ts`, `help.ts`, `terms.ts` what several share, and `controls.ts` the list of controls the help shows |
-| `rfc.ts`, `rfc-text.ts`, `viewer.ts`, `zoom.ts` | the pane's readers: `rfc.html` for RFC text and `viewer.html` for PDFs |
+| `rfc.ts`, `rfc-text.ts`, `viewer.ts`, `pdf-scroll.ts`, `zoom.ts` | the pane's readers: `rfc.html` for RFC text and `viewer.html` for PDFs, whose moves keep the pane across where what they go to is in view |
 | `types.ts` | generated from the export's schema |
 
 `text/controls.ts` is the list README.md's Mouse and Keyboard sections follow, its line marks

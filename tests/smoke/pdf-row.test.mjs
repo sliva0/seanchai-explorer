@@ -8,6 +8,9 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright-core';
 import { build } from 'vite';
+import { baseRuleIndex } from '../../src/base-rules.ts';
+import { elementIndex } from '../../src/elements.ts';
+import { tableIndex } from '../../src/tables.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const dist = path.join(root, '.smoke-viewer-dist');
@@ -35,38 +38,86 @@ const types = {
   '.txt': 'text/plain',
   '.pdf': 'application/pdf',
   '.wasm': 'application/wasm',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
 };
+const fixture = path.join(root, 'tests/fixtures/export');
+/**
+ * The fixture export as a self-hosted one holding TS 29.328's PDF, for the site beside its viewer, by the path a file
+ * is served at: its index and TS 29.328's document name the PDF, and the indexes prepare writes are made here, as
+ * public/ is the other smoke test's.
+ */
+async function selfHostedData() {
+  const read = async file => JSON.parse(await readFile(path.join(fixture, file), 'utf8'));
+  const local = 'sources/29328-j20.pdf';
+  const index = await read('index.json');
+  const documents = await Promise.all(index.documents.map(async doc => ({ ...(await read(doc.path)), id: doc.id })));
+  const shown = documents.find(doc => doc.id === '29328-j20');
+  const json = value => JSON.stringify(value);
+  return new Map([
+    [
+      '/data/index.json',
+      json({
+        ...index,
+        mode: 'self-hosted',
+        documents: index.documents.map(doc =>
+          doc.id === shown.id ? { ...doc, source: { ...doc.source, local } } : doc,
+        ),
+      }),
+    ],
+    [
+      '/data/documents/29328-j20.json',
+      json({ ...(await read('documents/29328-j20.json')), source: { ...shown.source, local } }),
+    ],
+    ['/data/elements.json', json(elementIndex(documents, index.schema_version))],
+    ['/data/tables.json', json(tableIndex(documents, index.schema_version))],
+    ['/data/base-rules.json', json(baseRuleIndex(documents, index.schema_version))],
+  ]);
+}
+
+/** The PDFs a test opens alone, and the one the self-hosted site names. */
+const held = new Map([
+  ['/29061-j10.pdf', pdf],
+  ['/29128-j20.pdf', reused],
+  ['/29272-j60.pdf', values],
+  ['/29468-j00.pdf', repeating],
+  ['/29328-j20.pdf', elements],
+  ['/29214-j30.pdf', quoted],
+  ['/data/sources/29328-j20.pdf', elements],
+]);
 
 let browser;
 let server;
 let base;
+/** The self-hosted site's files made for it, by path. */
+let made;
 
 before(async () => {
   if (skip) return;
   // No public directory: the other smoke test fills it, and the sources are served from where they are held.
   await build({ root, mode: 'self-hosted', publicDir: false, logLevel: 'error', build: { outDir: dist } });
+  made = await selfHostedData();
   server = http
     .createServer(async (request, response) => {
       const { pathname } = new URL(request.url, 'http://localhost');
       const name = decodeURIComponent(pathname);
+      if (made.has(name)) {
+        response.writeHead(200, { 'content-type': types['.json'] });
+        response.end(made.get(name));
+        return;
+      }
+      // The site's data from the fixture export, as the site and the viewer alone find the files they read.
       const file =
-        name === '/29061-j10.pdf'
-          ? pdf
-          : name === '/29128-j20.pdf'
-            ? reused
-            : name === '/29272-j60.pdf'
-              ? values
-              : name === '/29468-j00.pdf'
-                ? repeating
-                : name === '/29328-j20.pdf'
-                  ? elements
-                  : name === '/29214-j30.pdf'
-                    ? quoted
-                    : /^\/rfc\d+\.txt$/.test(name)
-                      ? path.join(specifications, 'rfc', name.slice(1))
-                      : name.startsWith('/pdfjs/')
-                        ? path.join(root, 'node_modules/pdfjs-dist', name.slice('/pdfjs/'.length))
-                        : path.join(dist, name);
+        held.get(name) ??
+        (name === '/'
+          ? path.join(dist, 'index.html')
+          : name.startsWith('/data/') || name.startsWith('/syntax/')
+            ? path.join(fixture, name.replace(/^\/data\//, '/'))
+            : /^\/rfc\d+\.txt$/.test(name)
+              ? path.join(specifications, 'rfc', name.slice(1))
+              : name.startsWith('/pdfjs/')
+                ? path.join(root, 'node_modules/pdfjs-dist', name.slice('/pdfjs/'.length))
+                : path.join(dist, name));
       try {
         const body = await readFile(file);
         response.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' });
@@ -837,6 +888,166 @@ test(
         ['Acct-Interim-       |0  |0  |0  |0  |0  |0  |0-1|0  |0  |0  |0  |0  |'],
         'and one its own clause prints there, the row its first dozen words start',
       );
+    } finally {
+      await context.close();
+    }
+  },
+);
+
+/**
+ * The viewer's pane across, and the selected match in it, from the frame or page holding the viewer, once its text
+ * layer draws the match, unless `match` is false: a match over two lines is the parts of it.
+ */
+async function across(frame, match = true) {
+  if (match) await frame.waitForFunction(() => document.querySelector('.highlight.selected'));
+  return frame.evaluate(() => {
+    const container = document.querySelector('#viewerContainer');
+    const pane = container.getBoundingClientRect();
+    const parts = [...document.querySelectorAll('.highlight.selected')];
+    const boxes = parts.map(part => part.getBoundingClientRect());
+    return {
+      scrollLeft: container.scrollLeft,
+      overflow: container.scrollWidth - container.clientWidth,
+      matches: document.querySelector('#matches').textContent,
+      selected: parts.map(part => part.textContent).join(' '),
+      selectedTop: Math.min(...boxes.map(box => box.top)) - pane.top,
+      selectedInView: boxes.every(box => box.left >= pane.left && box.right <= pane.left + container.clientWidth),
+    };
+  });
+}
+
+test(
+  "TS 29.328 clause 6.1.2: a rule's AVP clicked beside its PDF at fit width finds the match and leaves the pane across where it was",
+  { skip: skip || (!existsSync(elements) && `no ${elements}`) },
+  async () => {
+    const context = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(String(error)));
+    try {
+      await page.goto(`${base}#29328-j20/6.1.2`);
+      await page.waitForSelector('#source-pane iframe');
+      const frame = () => page.frames().find(frame => frame.url().includes('viewer.html'));
+      await page.waitForFunction(() =>
+        document.querySelector('#source-pane iframe')?.contentDocument?.querySelector('.pdfViewer .page canvas'),
+      );
+      const rule = clause =>
+        page
+          .locator(`.dad-line.interpreted-rule[data-section="${clause}"]`, {
+            hasText: 'Experimental-Result/Vendor-Id = 10415',
+          })
+          .locator('button[data-avp="Vendor-Id"]');
+      for (const clause of ['6.1.2', '6.1.3']) {
+        const before = await across(frame(), false);
+        assert.equal(await frame().locator('#zoom').inputValue(), 'page-width');
+        // TS 29.328's landscape pages are wider at the scale fitting its portrait ones: the pane can scroll across.
+        assert.ok(before.overflow > 0, JSON.stringify(before));
+        await rule(clause).click();
+        await page.waitForFunction(section => {
+          const viewer = document.querySelector('#source-pane iframe');
+          const hash = new URLSearchParams(new URL(viewer.src).hash.slice(1));
+          return (
+            hash.get('search') === section &&
+            hash.get('match') === '1' &&
+            viewer.contentWindow.location.hash.includes(`search=${section}`)
+          );
+        }, clause);
+        await settled(frame(), 'Vendor-Id');
+        await frame().waitForFunction(
+          matches => document.querySelector('#matches').textContent !== matches,
+          before.matches,
+        );
+        // The reported match, once the find has counted every page's.
+        if (clause === '6.1.2')
+          await frame().waitForFunction(() => document.querySelector('#matches').textContent === '3 / 12');
+        const after = await across(frame());
+        assert.match(after.selected, /^Vendor[- ]+I[Dd]$/);
+        assert.equal(after.scrollLeft, before.scrollLeft, `the pane stays across: ${JSON.stringify(after)}`);
+        assert.ok(after.selectedInView, JSON.stringify(after));
+        assert.ok(after.selectedTop >= 0 && after.selectedTop < 80, `the match at the top: ${JSON.stringify(after)}`);
+        // Nor did the find scroll anything of the page holding the viewer.
+        assert.deepEqual(
+          await page.evaluate(() =>
+            [document.scrollingElement, ...document.querySelectorAll('*')]
+              .filter(node => node.scrollLeft || (node !== document.querySelector('#document') && node.scrollTop))
+              .map(node => node.id || node.className),
+          ),
+          [],
+        );
+      }
+      await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/pane-across-29328.png` : undefined });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  },
+);
+
+test(
+  'TS 29.328 zoomed past its width: a page and a chapter stay where the pane is across, and a match out of view is brought into it',
+  { skip: skip || (!existsSync(elements) && `no ${elements}`) },
+  async () => {
+    const context = await browser.newContext({ viewport: { width: 1000, height: 900 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(String(error)));
+    const scrollLeft = () => page.evaluate(() => document.querySelector('#viewerContainer').scrollLeft);
+    // Two frames on, the page box is set for the scroll, as it is a frame after one.
+    const scrollTo = left =>
+      page.evaluate(left => {
+        document.querySelector('#viewerContainer').scrollLeft = left;
+        return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }, left);
+    try {
+      await page.goto(viewerOf('29328-j20.pdf', 'page=22'));
+      await page.waitForFunction(() => document.querySelector('.pdfViewer .page canvas'));
+      await page.locator('#zoom').selectOption('2');
+      await page.waitForFunction(() => window.PDFViewerApplication.pdfViewer.currentScale === 2);
+      // A page drawn sets the page box to the page shown: typing in it waits until no page has been drawn for a while.
+      await page.evaluate(
+        () =>
+          new Promise(resolve => {
+            const { eventBus } = window.PDFViewerApplication;
+            const done = () => {
+              eventBus.off('pagerendered', again);
+              resolve();
+            };
+            let quiet = setTimeout(done, 500);
+            function again() {
+              clearTimeout(quiet);
+              quiet = setTimeout(done, 500);
+            }
+            eventBus.on('pagerendered', again);
+          }),
+      );
+      await scrollTo(150);
+      await page.locator('#page').fill('25');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.querySelector('#page').value === '25');
+      assert.equal(await scrollLeft(), 150, 'a page gone to by its number');
+      await page.evaluate(() => {
+        for (const branch of document.querySelectorAll('#outline details')) branch.open = true;
+      });
+      await page
+        .locator('#outline a', { hasText: /^6\.1\.2\b/ })
+        .first()
+        .click();
+      await page.waitForFunction(() => document.querySelector('#page').value !== '25');
+      // Its page's text takes the focus once drawn, for the keys to scroll the pages.
+      await page.waitForFunction(() => document.activeElement?.classList.contains('textLayer'));
+      assert.equal(await scrollLeft(), 150, 'a chapter gone to from the outline');
+      // The match is at the page's left, out of view with the pane scrolled to its right edge.
+      await scrollTo(1e6);
+      const right = await scrollLeft();
+      assert.ok(right > 150, `the pane scrolls across: ${right}`);
+      await page.evaluate(() => {
+        location.hash = '#page=22&search=6.1.2&name=Vendor-Id&exact=1&match=1';
+      });
+      await settled(page, 'Vendor-Id');
+      await page.waitForFunction(right => document.querySelector('#viewerContainer').scrollLeft !== right, right);
+      const found = await across(page);
+      assert.ok(found.selectedInView, `brought into view across: ${JSON.stringify(found)}`);
+      assert.deepEqual(errors, []);
     } finally {
       await context.close();
     }

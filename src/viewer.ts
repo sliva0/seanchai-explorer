@@ -3,11 +3,13 @@ import { EventBus, FindState, PDFFindController, PDFLinkService, PDFViewer } fro
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { attempt, noticeRegion, notifyFailure } from './notice.ts';
 import { createSectionNavigator, matchOnRow } from './pdf-navigation.ts';
+import { inViewAcross, matchScroll, paneBox } from './pdf-scroll.ts';
 import { clauseAndParents } from './quote-text.ts';
 import { readStored, writeStored } from './storage.ts';
 import { initTheme } from './theme.ts';
 import { restoreZoom, showZoom, zoomStep, zoomSteps } from './zoom.ts';
 import type { Outline } from './pdf-navigation.ts';
+import type { Across } from './pdf-scroll.ts';
 import 'pdfjs-dist/web/pdf_viewer.css';
 import './theme.css';
 import './viewer.css';
@@ -30,14 +32,30 @@ class FindLinkService extends PDFLinkService {
   override get page() {
     return findStart ?? firstVisiblePage();
   }
+  // The find's match is brought into view across once its page draws it, from where the pane was.
   override set page(value: number) {
-    if (!automaticFind) super.page = value;
+    if (automaticFind) return;
+    const { scrollLeft } = container;
+    super.page = value;
+    container.scrollLeft = scrollLeft;
   }
 }
 const findLinkService = new FindLinkService({ eventBus });
 class FindController extends PDFFindController {
+  // pdf.js calls the match's scrollIntoView, centring it across and scrolling the pages holding the frame too: the pane
+  // alone moves, and across only to a match out of view. A navigation's own find has the pane where its place is, and
+  // moves it across alone.
   override scrollMatchIntoView(options: Parameters<PDFFindController['scrollMatchIntoView']>[0]) {
-    if (!automaticFind) super.scrollMatchIntoView(options);
+    const { element } = options;
+    const reveal = () => {
+      const match = element.getBoundingClientRect();
+      const margin = Number.parseFloat(getComputedStyle(element).scrollMarginTop) || 0;
+      container.scrollTo(matchScroll(paneBox(container), match, margin, !automaticFind));
+    };
+    super.scrollMatchIntoView({
+      ...options,
+      element: element && ({ scrollIntoView: reveal } as unknown as HTMLElement),
+    });
   }
   // pdf.js joins a name a table wraps as "3GPP-SGSN-" over "Address" into 3GPP-SGSNAddress, which its own match misses.
   override match(query: string | string[], pageContent: string, pageIndex: number) {
@@ -53,7 +71,31 @@ class FindController extends PDFFindController {
   }
 }
 const findController = new FindController({ eventBus, linkService: findLinkService });
-const viewer = new PDFViewer({ container, eventBus, linkService, findController, removePageBorders: true });
+class Viewer extends PDFViewer {
+  // pdf.js puts a page's left edge, or a destination's, at the pane's: the pane stays where it is across where that is
+  // in view, a destination's point or as much of the page as fits. Its own move keeping its place through a zoom, with
+  // a negative offset, is left alone.
+  override scrollPageIntoView(params: Parameters<PDFViewer['scrollPageIntoView']>[0]) {
+    const view = this.getPageView(params.pageNumber - 1);
+    if (params.allowNegativeOffset || !view) {
+      super.scrollPageIntoView(params);
+      return;
+    }
+    const pane = this.container;
+    const { scrollLeft } = pane;
+    const scale = this.currentScale;
+    const left = pane.getBoundingClientRect().left + pane.clientLeft;
+    const page = view.div.getBoundingClientRect();
+    const [, kind, x, y] = params.destArray ?? [];
+    const target: Across =
+      kind?.name === 'XYZ' && typeof x === 'number'
+        ? { point: page.left - left + view.viewport.convertToViewportPoint(x, typeof y === 'number' ? y : 0)[0] }
+        : { left: page.left - left, right: page.right - left };
+    super.scrollPageIntoView(params);
+    if (this.currentScale === scale && inViewAcross(target, pane.clientWidth)) pane.scrollLeft = scrollLeft;
+  }
+}
+const viewer = new Viewer({ container, eventBus, linkService, findController, removePageBorders: true });
 linkService.setViewer(viewer);
 findLinkService.setViewer(viewer);
 const page = document.querySelector<HTMLInputElement>('#page')!;
