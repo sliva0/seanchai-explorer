@@ -544,7 +544,7 @@ themselves 0.2.0 and 2026.11.12:
   "seanchai": "0.2.0",
   "seanchai-corpus": "2026.11.12",
   "repository": "https://github.com/sliva0/seanchai",
-  "commit": "17564702ffe2da519f49ccc81adcba5c310c172e"
+  "commit": "11304e7d61bcd3806b1928dc454813859a388dbc"
 }
 ```
 
