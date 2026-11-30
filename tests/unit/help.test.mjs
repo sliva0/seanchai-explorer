@@ -141,6 +141,11 @@ test("it lists every control of controls.ts but the PDF viewer's, the README's k
       constraints.children[3].textContent,
       /"; Messages: answers" \(or requests\) every answer \(or request\) of every document built on this one/,
     );
+    assert.match(
+      constraints.children[3].textContent,
+      /TS 29\.228's blocks do TS 29\.229's Cx commands: they hold on that print as the protocol document's own/,
+      "a procedures document's blocks on another's commands",
+    );
     assert.match(constraints.children[6].textContent, /request\/Name is a member of the request it answers/);
     assert.match(
       constraints.children[6].textContent,

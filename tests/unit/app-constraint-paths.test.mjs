@@ -236,8 +236,8 @@ test("TS 29.273: an AVP a command's body admits only through * [ AVP ], and the 
   }
 });
 
-// TS 29.329's Result-Code rules, one a command, each on a path into Experimental-Result: UDA's at 330, its in list
-// wrapped onto 331 to 340.
+// TS 29.329's Experimental-Result rules, one a command, each excluding Result-Code beside a path into
+// Experimental-Result: UDA's at 330, its in list wrapped onto 331 to 340.
 const UDA_RESULT_CODE_RULE = 330;
 
 test("TS 29.329: a path's name in one answer's rule lists no other answer's rule reading the same path", async () => {
@@ -253,7 +253,7 @@ test("TS 29.329: a path's name in one answer's rule lists no other answer's rule
     const popup = await popupOf(page, name[0]);
     assert.equal(
       texts(popup, '.popup-context p')[0],
-      'Here: member of Experimental-Result, read by an interpreted rule on Result-Code · in User-Data-Answer · 6.2',
+      'Here: member of Experimental-Result, read by an interpreted rule on Experimental-Result · in User-Data-Answer · 6.2',
     );
     assert.equal(popup.querySelectorAll('.constraint-reader').length, 0, "PUA's, SNA's and PNA's rules are not UDA's");
   } finally {
@@ -265,7 +265,7 @@ test("TS 29.329: a rule's in list is folded in a popup after its first values, a
   const page = await boot({ hash: '#29329-j10/6.1.2' });
   const { document } = page;
   try {
-    // UDA's Result-Code member, which the block on Result-Code in UDA holds for.
+    // UDA's Result-Code member, which the block on Experimental-Result in UDA reads.
     const popup = await popupOf(page, nameOn(document, 'Result-Code', 56));
     const section = popup.querySelector('.popup-constraints');
     present(section);
@@ -273,12 +273,12 @@ test("TS 29.329: a rule's in list is folded in a popup after its first values, a
     present(rule);
     assert.equal(
       rule.textContent,
-      'absent if Vendor-Id in Experimental-Result is 10415 and Experimental-Result-Code in Experimental-Result is one of DIAMETER_ERROR_USER_DATA_NOT_RECOGNIZED, ' +
+      'never present if Result-Code is present and Vendor-Id in Experimental-Result is 10415 and Experimental-Result-Code in Experimental-Result is one of DIAMETER_ERROR_USER_DATA_NOT_RECOGNIZED, ' +
         'DIAMETER_ERROR_OPERATION_NOT_ALLOWED, DIAMETER_ERROR_USER_DATA_CANNOT_BE_READ and 11 more',
     );
     assert.match(
       rule.title,
-      /^As written: absent-if Experimental-Result\/Vendor-Id = 10415 and Experimental-Result\/Experimental-Result-Code in DIAMETER_ERROR_USER_DATA_NOT_RECOGNIZED, DIAMETER_ERROR_OPERATION_NOT_ALLOWED, .* DIAMETER_PRIOR_UPDATE_IN_PROGRESS$/,
+      /^As written: excludes Result-Code and Experimental-Result\/Vendor-Id = 10415 and Experimental-Result\/Experimental-Result-Code in DIAMETER_ERROR_USER_DATA_NOT_RECOGNIZED, DIAMETER_ERROR_OPERATION_NOT_ALLOWED, .* DIAMETER_PRIOR_UPDATE_IN_PROGRESS$/,
       'the rule as printed, its wrapped lines joined',
     );
     rule.querySelector('.constraint-more').click();

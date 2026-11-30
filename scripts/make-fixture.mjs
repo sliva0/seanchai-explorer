@@ -49,9 +49,9 @@ await cp(
   path.join(from, 'syntax/dad.tmLanguage.json'),
   fileURLToPath(new URL('../syntax/dad.tmLanguage.json', import.meta.url)),
 );
-// The rules on every answer or request of the documents the fixture's are built on, and the blocks their kin write
-// within the grouped AVPs they print, which prepare derives from the whole export: the fixture holds none of those
-// documents, so the tests serve this cut of it where they ask for it.
+// The rules on every answer or request of the documents the fixture's are built on, the blocks their kin write within
+// the grouped AVPs they print, and their companions' on their commands, which prepare derives from the whole export:
+// the fixture holds few of those documents, so the tests serve this cut of it where they ask for it.
 const baseRules = existsSync(path.join(from, 'base-rules.json'))
   ? await read('base-rules.json')
   : baseRuleIndex(
@@ -60,9 +60,11 @@ const baseRules = existsSync(path.join(from, 'base-rules.json'))
     );
 const bases = Object.fromEntries(Object.entries(baseRules.bases).filter(([id]) => wanted.has(id)));
 const within = Object.fromEntries(Object.entries(baseRules.within).filter(([id]) => wanted.has(id)));
+const companions = Object.fromEntries(Object.entries(baseRules.companions).filter(([id]) => wanted.has(id)));
 const reached = new Set([
   ...Object.values(bases).flat(),
   ...Object.values(within).flatMap(avps => Object.values(avps).flatMap(kin => kin.map(held => held.document))),
+  ...Object.values(companions).flatMap(held => held.map(each => each.document)),
 ]);
 await writeFile(
   fileURLToPath(new URL('../tests/fixtures/base-rules.json', import.meta.url)),
@@ -70,6 +72,7 @@ await writeFile(
     ...baseRules,
     bases,
     within,
+    companions,
     documents: Object.fromEntries(Object.entries(baseRules.documents).filter(([id]) => reached.has(id))),
   })}\n`,
 );

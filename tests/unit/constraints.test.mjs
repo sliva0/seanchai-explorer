@@ -53,7 +53,17 @@ test('a rule is said in plain words, and a kind the site does not know as the fi
   assert.equal(words({ kind: 'encoding', codec: 'element', document: 'TS29.002' }), 'encoded as TS 29.002');
   assert.equal(
     words({ kind: 'encoding', codec: 'element', document: '3GPP2-A.S0022', clause: 'A' }),
-    'encoded as 3GPP2-A.S0022 section A',
+    'encoded as 3GPP2-A.S0022 Annex A',
+    'a clause of one letter is an annex',
+  );
+  assert.equal(
+    words({ kind: 'encoding', codec: 'element', document: 'TS29.228', clause: 'E', element: 'IMSSubscription' }),
+    'encoded as TS 29.228 Annex E “IMSSubscription”',
+    "TS 29.229's User-Data",
+  );
+  assert.equal(
+    words({ kind: 'encoding', codec: 'element', document: 'TS29.212', clause: 'A.3' }),
+    'encoded as TS 29.212 section A.3',
   );
   assert.equal(
     words({

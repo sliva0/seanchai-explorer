@@ -178,6 +178,12 @@ export const ruleText = {
    */
   requests: (name: string) => `the request's ${name}`,
   memberIn: (name: string, parents: string) => `${name} in ${parents}`,
+  /**
+   * In an `occurs` rule's conditions, the AVP it counts, which they read in every instance, so that a condition holds
+   * where any instance meets it: "at most one if any Specific-Action is INDICATION_OF_LOSS_OF_BEARER and any
+   * Specific-Action is INDICATION_OF_RECOVERY_OF_BEARER", two values never sent together (TS 29.209 clause 6.3.3).
+   */
+  anyInstance: (name: string) => `any ${name}`,
   pathJoin: ' › ',
   /**
    * A condition on an AVP: "DSR-Flags has bit “X” set", "Result-Code is DIAMETER_SUCCESS", and with "not" "the
@@ -217,9 +223,12 @@ export const ruleText = {
   absentIf: 'absent if',
   requires: 'present only if',
   excludes: 'never present if',
-  /** An `encoding element` rule: "encoded as TS 24.008 section 10.5.1.13 “PLMN identity”", the document a link. */
+  /**
+   * An `encoding element` rule: "encoded as TS 24.008 section 10.5.1.13 “PLMN identity”", the document a link; a clause
+   * of one letter is an annex, "encoded as TS 29.228 Annex E “IMSSubscription”".
+   */
   encodedAs: 'encoded as',
-  clause: (clause: string) => `section ${clause}`,
+  clause: (clause: string) => (/^[A-Z]$/.test(clause) ? `Annex ${clause}` : `section ${clause}`),
   element: (element: string) => `“${element}”`,
   anotherElement: 'an element from another specification',
   /** An encoding the site does not know: "encoded as x-codec". */
@@ -421,6 +430,11 @@ export const constraintsSection = {
   readIn: 'From',
   /** [limit] The place of the request a block's rules read, before its colon: the request's block. */
   request: 'Request',
+  /**
+   * [limit] The place of the command a procedures document's block holds on where another document prints it, before
+   * its colon: that command's block, "TS 29.229 · UAA · 6.1.2".
+   */
+  command: 'Command',
   /** The tooltip of the tag after a rule reading the request its answer answers. */
   needsRequest: 'The Wireshark plugin checks this only when the capture holds the request.',
   /**

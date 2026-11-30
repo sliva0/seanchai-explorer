@@ -9,7 +9,9 @@ import type { Block, Document, Line } from './types.ts';
 // its kin print it again, RFC 8581's SourceID within OC-OLR in RFC 7683's OC-OLR (Seanchaí's constraints.md,
 // "Precedence"). A document's lines are drawn before any other document is loaded, so `base-rules.json`, which prepare
 // derives from the export's documents, holds those blocks with their lines, which documents each document is built on,
-// and which kin blocks hold in each grouped AVP it prints, for its ¶ marks and popups to say them.
+// which kin blocks hold in each grouped AVP it prints, and which blocks of its companions hold on its commands, a
+// procedures document's whose Information Elements tables describe them (TS 29.228's on TS 29.229's Cx commands), for
+// its ¶ marks and popups to say them.
 
 /** A document's blocks holding in other documents, with the lines they are printed on, by line index. */
 export interface BaseRuleDocument {
@@ -17,22 +19,27 @@ export interface BaseRuleDocument {
   lines: Record<string, Line>;
 }
 
-/** A kin document's blocks within a grouped AVP that hold in another document's print of it, by their first lines. */
+/**
+ * A kin document's blocks within a grouped AVP that hold in another document's print of it, or a companion's blocks on
+ * another document's commands, by their first lines.
+ */
 export interface KinBlocks {
   document: string;
   blocks: number[];
 }
 
 /**
- * `base-rules.json`: the documents holding blocks on every answer or request or within a grouped AVP another prints,
- * each with those blocks; every document built on one holding blocks on every answer or request, directly or through
- * another, with those it is built on, nearest first; and `within`, by document and grouped AVP it prints, the kin
- * blocks within it holding there, nearest first.
+ * `base-rules.json`: the documents holding blocks on every answer or request, within a grouped AVP another prints or
+ * on another's commands, each with those blocks; every document built on one holding blocks on every answer or
+ * request, directly or through another, with those it is built on, nearest first; `within`, by document and grouped
+ * AVP it prints, the kin blocks within it holding there, nearest first; and `companions`, by document, the blocks of
+ * other documents holding on its commands, as its Message blocks' `constrained_by` lists them.
  */
 export interface BaseRuleIndex {
   schema_version: number;
   bases: Record<string, string[]>;
   within: Record<string, Record<string, KinBlocks[]>>;
+  companions: Record<string, KinBlocks[]>;
   documents: Record<string, BaseRuleDocument>;
 }
 
@@ -40,6 +47,7 @@ export const emptyBaseRules = (schemaVersion: number): BaseRuleIndex => ({
   schema_version: schemaVersion,
   bases: {},
   within: {},
+  companions: {},
   documents: {},
 });
 
@@ -109,13 +117,25 @@ const identity = (block: Block | undefined) =>
  * that defines no command, an extension of its AVPs, one hop and no further. A member a nearer document reads within
  * the AVP, the document's own first, sets the others' blocks on it aside. By document and grouped AVP, each kin
  * document's blocks by their first lines, nearest first: RFC 7683's OC-OLR holds RFC 8581's SourceID, and TS 32.299's
- * Multiple-Services-Credit-Control RFC 4006's Tariff-Change-Usage.
+ * Multiple-Services-Credit-Control RFC 4006's Tariff-Change-Usage. A block within the AVP for one application
+ * (`; Application-ID:`) holds in that application's messages alone, so not in the print of a document printing commands
+ * of none of that application's, where it sets nothing aside either: TS 29.229's SIP-Authenticate within Cx's
+ * SIP-Auth-Data-Item holds in no SWx message of TS 29.273's.
  */
 export function kinWithin(documents: IndexedDocument[]): BaseRuleIndex['within'] {
   const byId = new Map(documents.map(doc => [doc.id, doc]));
   const definesCommands = (doc: IndexedDocument) => doc.blocks.some(block => block.type === 'Message');
   const found: BaseRuleIndex['within'] = {};
   for (const doc of documents) {
+    const applications = new Set(
+      doc.blocks.flatMap(block =>
+        block.type === 'Message' && block.command?.application_id != null ? [block.command.application_id] : [],
+      ),
+    );
+    const holdsHere = (block: Block) => {
+      const application = block.fields['Application-ID'];
+      return !application || !applications.size || applications.has(Number(application));
+    };
     for (const [name, printed] of groupedPrints(doc)) {
       const key = identity(printed);
       if (!key) continue;
@@ -136,7 +156,7 @@ export function kinWithin(documents: IndexedDocument[]): BaseRuleIndex['within']
       const read = new Set((withinBlocks(doc).get(name) ?? []).map(blockAvp));
       const held: KinBlocks[] = [];
       for (const other of kin) {
-        const theirs = withinBlocks(other).get(name) ?? [];
+        const theirs = (withinBlocks(other).get(name) ?? []).filter(holdsHere);
         const holding = theirs.filter(block => !read.has(blockAvp(block)));
         for (const block of theirs) read.add(blockAvp(block));
         if (holding.length) held.push({ document: other.id, blocks: holding.map(block => block.line) });
@@ -181,17 +201,41 @@ export function baseRuleIndex(documents: IndexedDocument[], schemaVersion: numbe
     if (reached.length) bases[doc.id] = reached;
   }
   const within = kinWithin(documents);
+  const companions = companionBlocks(documents);
   const byId = new Map(documents.map(doc => [doc.id, doc]));
-  for (const avps of Object.values(within))
-    for (const held of Object.values(avps))
-      for (const { document, blocks } of held) {
-        const doc = byId.get(document)!;
-        hold(
-          doc,
-          doc.blocks.filter(block => blocks.includes(block.line)),
-        );
+  for (const held of [...Object.values(within).flatMap(avps => Object.values(avps)), ...Object.values(companions)])
+    for (const { document, blocks } of held) {
+      const doc = byId.get(document)!;
+      hold(
+        doc,
+        doc.blocks.filter(block => blocks.includes(block.line)),
+      );
+    }
+  return { schema_version: schemaVersion, bases, within, companions, documents: holding };
+}
+
+/**
+ * The blocks of other documents holding on each document's commands, by the document holding them, in the order its
+ * Message blocks' `constrained_by` first names them: a procedures document's blocks on the protocol document's
+ * commands its Information Elements tables describe, TS 29.228's on TS 29.229's Cx commands, which count as the
+ * command's own (constraints.md, "Precedence"). A block the export names whose document the set lacks is left out.
+ */
+export function companionBlocks(documents: IndexedDocument[]): BaseRuleIndex['companions'] {
+  const byId = new Map(documents.map(doc => [doc.id, doc]));
+  const found: BaseRuleIndex['companions'] = {};
+  for (const doc of documents) {
+    const held = new Map<string, number[]>();
+    for (const block of doc.blocks)
+      for (const ref of block.constrained_by ?? []) {
+        const lines = held.get(ref.document) ?? [];
+        const other = byId.get(ref.document);
+        if (!other || lines.includes(ref.line)) continue;
+        if (!other.blocks.some(each => each.line === ref.line && each.interpreted === true)) continue;
+        held.set(ref.document, [...lines, ref.line]);
       }
-  return { schema_version: schemaVersion, bases, within, documents: holding };
+    if (held.size) found[doc.id] = [...held].map(([document, blocks]) => ({ document, blocks }));
+  }
+  return found;
 }
 
 /** A document of the index as it holds it: its id, its blocks holding in other documents, and their lines alone. */
@@ -232,3 +276,7 @@ export const basesHolding = (index: BaseRuleIndex | undefined, id: string): stri
 /** The kin blocks within each grouped AVP a document prints that hold there, by the AVP's name, nearest first. */
 export const kinHolding = (index: BaseRuleIndex | undefined, id: string): Record<string, KinBlocks[]> =>
   index?.within?.[id] ?? {};
+
+/** The blocks of a document's companions holding on its commands, by the document holding them. */
+export const companionsHolding = (index: BaseRuleIndex | undefined, id: string): KinBlocks[] =>
+  index?.companions?.[id] ?? [];

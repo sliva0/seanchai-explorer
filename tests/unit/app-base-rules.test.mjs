@@ -275,3 +275,65 @@ test("TS 29.273's MIP6-Agent-Info's member holds RFC 5447's block within it, nam
     await page.close();
   }
 });
+
+// TS 29.329's UDR (6.1.1) and its Server-Name member; TS 29.328's block on UDR's Data-Reference (7.1).
+const UDR_SERVER_NAME = 27;
+
+test("TS 29.329's commands hold TS 29.328's blocks on them, named as TS 29.328's, and those blocks say the print they hold on", async () => {
+  const page = await boot({ hash: '#29329-j10/6.1.1', baseRules: true });
+  try {
+    const { document } = page;
+    const mark = lineAt(document, UDR_SERVER_NAME).querySelector('.constraint-mark');
+    present(mark);
+    assert.equal(
+      mark.title.split('\n').slice(0, 2).join('\n'),
+      'From TS 29.328 section 6.1.1:\n• absent if Data-Reference is none of InitialFilterCriteria, DSAI',
+    );
+    const popup = await popupOf(page, nameOn(document, 'Server-Name', UDR_SERVER_NAME));
+    const scopes = texts(popup, '.constraint-scope');
+    assert.ok(scopes.includes('in UDR · TS 29.328 · 6.1.1 · table 6.1.1.1'), scopes.join('\n'));
+    const from = [...popup.querySelectorAll('.place-constraint')].map(
+      place =>
+        `${place.querySelector('.place-where').textContent} ${place.querySelector('.view-action').getAttribute('href').split('?')[0]}`,
+    );
+    assert.ok(from.includes('TS 29.328 · 6.1.1 #29328-j20/6.1.1'), from.join('\n'));
+    assert.equal(popup.querySelector('.place-command'), null, 'the command is the one the popup is in');
+    await closePopup(page);
+  } finally {
+    await page.close();
+  }
+  const procedures = await boot({ hash: '#29328-j20/7.1', baseRules: true });
+  try {
+    const { document } = procedures;
+    const lines = [...document.querySelectorAll('.dad-line')];
+    const subject = lines.find(
+      (line, index) =>
+        line.textContent.startsWith('; AVP: Data-Reference') &&
+        lines[index + 1]?.textContent.startsWith('; Command: User-Data-Request'),
+    );
+    present(subject);
+    const name = subject.querySelector('[data-avp="Data-Reference"]');
+    present(name, "the export's plain link marked as the AVP's name");
+    const popup = await popupOf(procedures, name);
+    assert.equal(
+      texts(popup, '.popup-context p')[0],
+      'Here: subject of interpreted constraints · in User-Data-Request · 7.1',
+    );
+    assert.deepEqual(
+      texts(popup, '.popup-claim .claim-text, .popup-claim .claim-where'),
+      ['Holds on', 'TS 29.329 · UDR · 6.1.1'],
+      'the print it holds on',
+    );
+    assert.match(
+      popup.querySelector('.popup-claim a.claim-where').getAttribute('href'),
+      /^#29329-j10\/6\.1\.1\?.*line=10/,
+      "to its block's line",
+    );
+    popup.querySelector('.constraints-fold').open = true;
+    const commands = texts(popup, '.place-command .place-where');
+    assert.ok(commands.length > 0 && commands.every(text => text === 'TS 29.329 · UDR · 6.1.1'), commands.join('\n'));
+    await closePopup(procedures);
+  } finally {
+    await procedures.close();
+  }
+});

@@ -38,7 +38,7 @@ import { elementPlace, memberPlaces } from '../element-places.ts';
 import { blockRowKey, elementText, memberElements, sameElementRow, tablesFor, tablesOf } from '../elements.ts';
 import type { Block } from '../types.ts';
 import { valueTableTitle } from '../values.ts';
-import { applicationName, ConstraintFacts, groupedOriginOf } from './constraints.tsx';
+import { applicationName, companionCommand, ConstraintFacts, groupedOriginOf } from './constraints.tsx';
 import type { PopupProps, PopupRequest } from './root.tsx';
 import {
   Counted,
@@ -213,6 +213,17 @@ function UseContext({
               ? words.constraintReached(holder, on!, scope)
               : words.constraintCondition(on!, scope);
     lines.push(<p>{words.here(what, block.section)}</p>);
+    // A procedures document's block on another document's command: the print it holds on, and the way to it.
+    const printed = companionCommand(site, { scope: scoped }, request.doc);
+    if (printed && printed.document !== document)
+      lines.push(
+        <Claim
+          site={site}
+          pane={pane}
+          request={request}
+          claim={{ text: words.holdsOn, place: printed.place, where: printed.label }}
+        />,
+      );
   } else if (use.kind === 'element') {
     const { block } = use;
     const of = block.name ? words.elementOf(block.name) : words.element;

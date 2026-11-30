@@ -165,6 +165,7 @@ test('the page shows its versions, the script for the chosen shell and the downl
         'Noteseanchai.noteseanchai.notes > 0Incomplete corpus data, or an unknown AVP or command without the M bit.',
         'Noteseanchai.interpretedseanchai.interpretedViolated interpreted constraints; the source ends in "interpreted". Rules on the request an answer answers are checked only when the capture holds the request.',
         'Chatseanchai.other_interpretedseanchai.other_readingInterpreted constraints broken in another print of the command that reads the message as well, shown after the findings under "Also read as …"; not counted.',
+        'Where several prints of a command read a message, it is held to the one it breaks least: fewest errors, then warnings. Interpreted constraints decide only between one document\'s prints; between documents a tie goes by the order the corpus gives the application, as TS 29.229 before 3GPP2 X.S0013-006 for Cx. Another print\'s broken interpreted constraints show under "Also read as …".',
         'Interpreted notes are counted in seanchai.notes, and the rules an answer leaves unchecked without its request in seanchai.request_missing. Requires Wireshark 4.2 or later, and also works with tshark: tshark -r capture.pcap -X lua_script:seanchai_diameter.lua -Y "seanchai.errors > 0".',
         "The plugin was built to link to https://sliva0.github.io/seanchai-explorer/, not this site, so the commands and the download below set this site's address in it.",
         'Install from a terminal (Linux and macOS)',

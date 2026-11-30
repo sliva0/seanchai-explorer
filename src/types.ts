@@ -405,7 +405,10 @@ export interface Document {
  *   a Message and `avp` for a Grouped AVP, whose `fields` hold `Reprints`
  *   where it reprints another document's rule; a Message's `described_by`
  *   lists the Information Elements blocks that describe it, in any
- *   document (TS 29.228's describe TS 29.229's commands);
+ *   document (TS 29.228's describe TS 29.229's commands), and its
+ *   `constrained_by` the Interpreted Constraints blocks of other
+ *   documents holding on it (`command_target`), in document order then
+ *   line order;
  * - `avp` and `values` for an Enumerated AVP;
  * - `columns` and `rows` for an AVP Table or Reused AVPs block;
  * - `columns`, `allocations` and `reservations` for a Registry;
@@ -431,6 +434,13 @@ export interface Document {
  *   clause's prose, and no document prints it as structure.
  *   `quoted_from_pdf` is true for a hand transcription's block, its quotes
  *   held to the text of the PDF the document was copied from.
+ *   `command_target` is where the command is printed for a block whose
+ *   `Command` names another document's, one the file's Information
+ *   Elements blocks describe (TS 29.228's on TS 29.229's Cx commands):
+ *   the block holds on that print as if its document had written it,
+ *   `request_target` then being that document's request; null for a
+ *   block on its own file's command or on none. That print's Message
+ *   block lists it in `constrained_by`.
  *
  * `commands` marks where its lines name a command.
  */
@@ -442,7 +452,9 @@ export interface Block {
   avp_target?: Target | null;
   columns?: string[];
   command?: Command | null;
+  command_target?: Target | null;
   commands?: CommandSpan[];
+  constrained_by?: ConstraintRef[];
   described?: Target[];
   described_by?: ElementTableRef[];
   element_rows?: ElementRow[];
@@ -528,6 +540,17 @@ export interface CommandSpan {
   name: string;
   request: boolean;
   start: number;
+}
+/**
+ * An Interpreted Constraints block of another document holding on a
+ * command: its document, clause, the AVP it constrains, and its `; Type:`
+ * line in that document's `lines`, as its `Block.line`.
+ */
+export interface ConstraintRef {
+  document: string;
+  line: number;
+  name: string;
+  section: string;
 }
 /**
  * An Information Elements block: its document, clause and table label,

@@ -41,7 +41,13 @@ export const wiresharkPage = {
         'Interpreted constraints broken in another print of the command that reads the message as well, shown after the findings under "Also read as …"; not counted.',
     },
   },
-  /** Under the table, around `seanchai.notes`, which follows this. */
+  /**
+   * Under the table: which print of a command a message is held to where several read it, as the plugin ranks them,
+   * and the order between documents the corpus gives an application (its dictionary's `precedence`).
+   */
+  heldTo:
+    'Where several prints of a command read a message, it is held to the one it breaks least: fewest errors, then warnings. Interpreted constraints decide only between one document\'s prints; between documents a tie goes by the order the corpus gives the application, as TS 29.229 before 3GPP2 X.S0013-006 for Cx. Another print\'s broken interpreted constraints show under "Also read as …".',
+  /** Then, around `seanchai.notes`, which follows this. */
   notesCount: 'Interpreted notes are counted in ',
   /** Then, around `seanchai.request_missing`, which follows this. */
   requestMissing: ', and the rules an answer leaves unchecked without its request in ',

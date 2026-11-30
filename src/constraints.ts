@@ -1,6 +1,6 @@
 import { allAvpRows, blockAt, perFile } from './blocks.ts';
 import type { DadFile } from './blocks.ts';
-import { baseFile, basesHolding, kinHolding } from './base-rules.ts';
+import { baseFile, basesHolding, companionsHolding, kinHolding } from './base-rules.ts';
 import type { BaseFile, BaseRuleIndex, KinBlocks } from './base-rules.ts';
 import { codecs, elementText, filterText, markText, ruleKinds, ruleText, scopeText } from './text/rules.ts';
 import { blockRowKey, commandDocument, markSectionLine } from './elements.ts';
@@ -26,7 +26,9 @@ export type MessageKind = 'answers' | 'requests';
  * document prints it more than once (`; Command-Section:`); or in every answer or request, `messages`, of the
  * document and every document built on it (`; Messages:`). `application` after `; Within:` is the application whose
  * messages carry the grouped AVP the rules hold in. `requestSection` is where the request its rules read is printed,
- * where the block says (`; Request-Section:`).
+ * where the block says (`; Request-Section:`). `commandTarget` is where the command is printed for a block of a
+ * procedures document on another document's command, one its Information Elements tables describe (the export's
+ * `command_target`): TS 29.228's on TS 29.229's Cx commands, which hold on that print as its document's own do.
  */
 export interface ConstraintScope {
   within?: string;
@@ -35,6 +37,7 @@ export interface ConstraintScope {
   commandSection?: string;
   requestSection?: string;
   messages?: MessageKind;
+  commandTarget?: Target;
 }
 
 /**
@@ -65,12 +68,13 @@ export interface ReadContext {
 const same = (a: string | null | undefined, b: string | null | undefined) =>
   !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
-/** Where an Interpreted Constraints block's rules hold, as its scope lines say. */
-export function scopeOf(block: Pick<Block, 'fields'>): ConstraintScope {
+/** Where an Interpreted Constraints block's rules hold, as its scope lines say, and its command's print another's. */
+export function scopeOf(block: Pick<Block, 'fields'> & Partial<Pick<Block, 'command_target'>>): ConstraintScope {
   const { Within: within, Command: command, Messages: messages } = block.fields;
   const commandSection = block.fields['Command-Section'];
   const requestSection = block.fields['Request-Section'];
   const application = Number(block.fields['Application-ID']);
+  const commandTarget = block.command_target;
   return {
     ...(within ? { within } : {}),
     ...(command ? { command } : {}),
@@ -78,8 +82,16 @@ export function scopeOf(block: Pick<Block, 'fields'>): ConstraintScope {
     ...(command && commandSection ? { commandSection } : {}),
     ...(command && requestSection ? { requestSection } : {}),
     ...(!command && !within && (messages === 'answers' || messages === 'requests') ? { messages } : {}),
+    ...(command && commandTarget?.document && commandTarget.section ? { commandTarget } : {}),
   };
 }
+
+/**
+ * Whether a block is a companion's on the command of the document it is listed for, as `base-rules.json` holds it: a
+ * procedures document's, TS 29.228's on TS 29.229's Cx commands, which counts as the command's own (constraints.md,
+ * "Precedence").
+ */
+export const isCompanion = (item: Pick<ConstraintBlock, 'home' | 'scope'>) => !!item.home && !!item.scope.command;
 
 /** Which messages a Message block's command is: an answer or a request, where its header says. */
 const messageOf = (block: Block | undefined): MessageKind | undefined =>
@@ -109,7 +121,8 @@ export function holdsIn({ scope, block }: Pick<ConstraintBlock, 'scope' | 'block
   if (scope.command) {
     const { command } = context;
     if (!command || !same(scope.command, command.name)) return false;
-    if (scope.commandSection && command.section && scope.commandSection !== command.section) return false;
+    const section = scope.commandSection ?? scope.commandTarget?.section;
+    if (section && command.section && section !== command.section) return false;
     return scope.application === undefined || command.application == null || scope.application === command.application;
   }
   return true;
@@ -151,10 +164,16 @@ function reaches(
 
 /**
  * The blocks of a file on other AVPs whose rules read `name` where it is read: a condition on it, a value read from
- * it, an `equals` naming it, through a path or from the request an answer answers.
+ * it, an `equals` naming it, through a path or from the request an answer answers; and of those of other documents
+ * `bases` gives, its companions' on its commands, which count as its own.
  */
-export function readersFor(file: DadFile, name: string, context: ReadContext): ConstraintBlock[] {
-  return constraintBlocks(file).filter(item =>
+export function readersFor(
+  file: DadFile,
+  name: string,
+  context: ReadContext,
+  bases: ConstraintBlock[] = [],
+): ConstraintBlock[] {
+  return [...constraintBlocks(file), ...bases.filter(isCompanion)].filter(item =>
     (item.block.readings ?? []).some(reading =>
       reading.rules.some(rule => ruleReferences(rule).some(ref => reaches(file, item, ref, name, context))),
     ),
@@ -167,7 +186,7 @@ export function readersFor(file: DadFile, name: string, context: ReadContext): C
  */
 export function referenceContext(file: DadFile, block: Block, { root, path }: ConstraintRef): ReadContext {
   if (path.length > 1) return { within: path[path.length - 2] };
-  const { within, command, application, commandSection, messages } = scopeOf(block);
+  const { within, command, application, commandSection, commandTarget, messages } = scopeOf(block);
   if (root === 'request' && messages) return { message: 'requests' };
   if (root === 'request') {
     const request = requestMessage(file, block);
@@ -179,7 +198,7 @@ export function referenceContext(file: DadFile, block: Block, { root, path }: Co
       : {};
   }
   if (within) return { within };
-  if (command) return commandContext(file, command, application, commandSection);
+  if (command) return commandContext(file, command, application, commandSection ?? commandTarget?.section ?? undefined);
   if (messages) return { message: messages };
   return { within: block.name ?? block.fields.AVP };
 }
@@ -197,17 +216,19 @@ function commandContext(
 
 /**
  * Whether a block on every answer or request is set aside where a name is read: the file reads the AVP in a block of
- * its own on the command (constraints.md, "Precedence").
+ * its own on the command, or a companion's among `bases` does, which counts as its own (constraints.md, "Precedence").
  */
-const setAside = (file: DadFile, item: ConstraintBlock, context: ReadContext) =>
+const setAside = (file: DadFile, item: ConstraintBlock, context: ReadContext, bases: ConstraintBlock[]) =>
   !!item.scope.messages &&
-  constraintBlocks(file).some(own => !!own.scope.command && own.avp === item.avp && holdsIn(own, context));
+  [...constraintBlocks(file), ...bases.filter(isCompanion)].some(
+    own => !!own.scope.command && own.avp === item.avp && holdsIn(own, context),
+  );
 
 /**
  * The blocks of a file scoped to a command that its body's lines cannot show: on an AVP its rule does not print, which
- * only its `* [ AVP ]` admits, or saying an AVP is never sent there (`absent`); then those on every answer or request
- * holding there, the file's own and its bases' (`bases`), but where a block of the file on the command reads the AVP.
- * `members` are the names its rule prints.
+ * only its `* [ AVP ]` admits, or saying an AVP is never sent there (`absent`), the file's own and its companions'
+ * among `bases`; then those on every answer or request holding there, the file's own and its bases' (`bases`), but
+ * where a block of the file or a companion on the command reads the AVP. `members` are the names its rule prints.
  */
 export function commandConstraints(
   file: DadFile,
@@ -218,16 +239,19 @@ export function commandConstraints(
   const hidden = (item: ConstraintBlock) =>
     !members.has(item.avp) ||
     (item.block.readings ?? []).some(reading => reading.rules.some(rule => rule.kind === 'absent'));
-  const own = constraintBlocks(file).filter(item => !!item.scope.command && holdsIn(item, context) && hidden(item));
+  const own = [...constraintBlocks(file), ...bases.filter(isCompanion)].filter(
+    item => !!item.scope.command && holdsIn(item, context) && hidden(item),
+  );
   const messages = [...constraintBlocks(file), ...bases].filter(
-    item => !!item.scope.messages && holdsIn(item, context) && hidden(item) && !setAside(file, item, context),
+    item => !!item.scope.messages && holdsIn(item, context) && hidden(item) && !setAside(file, item, context, bases),
   );
   return [...own, ...messages];
 }
 
 /**
- * The blocks on an AVP that hold where it is read: those of a file for the place first, then those of its bases on
- * every answer or request (`bases`), then the file's for everywhere. A block of the file on the command sets aside
+ * The blocks on an AVP that hold where it is read: those of a file for the place first, then its companions' on the
+ * command, which count as its own, then the others of `bases`, its bases' on every answer or request and its kin's
+ * within a grouped AVP, then the file's for everywhere. A block of the file or a companion on the command sets aside
  * those on every answer or request.
  */
 export function constraintsFor(
@@ -237,10 +261,16 @@ export function constraintsFor(
   bases: ConstraintBlock[] = [],
 ): ConstraintBlock[] {
   const found = [...constraintBlocks(file), ...bases].filter(
-    item => item.avp === avp && holdsIn(item, context) && !setAside(file, item, context),
+    item => item.avp === avp && holdsIn(item, context) && !setAside(file, item, context, bases),
   );
   const own = found.filter(item => !item.home);
-  return [...own.filter(item => !unscoped(item)), ...found.filter(item => item.home), ...own.filter(unscoped)];
+  const companions = found.filter(isCompanion);
+  return [
+    ...own.filter(item => !unscoped(item)),
+    ...companions,
+    ...found.filter(item => item.home && !companions.includes(item)),
+    ...own.filter(unscoped),
+  ];
 }
 
 const baseItems = new WeakMap<BaseRuleIndex, Map<string, ConstraintBlock[]>>();
@@ -253,10 +283,11 @@ const kinItems = (
 
 /**
  * The blocks of other documents holding in a document's lines, each with its `home`, the document holding it as
- * `base-rules.json` gives it, read as any file is: those on every answer or request of the documents it is built on,
- * nearest first, and those its kin documents write within each grouped AVP it prints, which hold in its print, on the
- * members it reads none of its own within it, RFC 8581's SourceID within RFC 7683's OC-OLR (constraints.md,
- * "Precedence"). None without the index.
+ * `base-rules.json` gives it, read as any file is: those of its companions on its commands, the procedures documents
+ * whose Information Elements tables describe them, TS 29.228's on TS 29.229's Cx commands (`isCompanion`); those on
+ * every answer or request of the documents it is built on, nearest first; and those its kin documents write within
+ * each grouped AVP it prints, which hold in its print, on the members it reads none of its own within it, RFC 8581's
+ * SourceID within RFC 7683's OC-OLR (constraints.md, "Precedence"). None without the index.
  */
 export function baseConstraints(index: BaseRuleIndex | undefined, document: string): ConstraintBlock[] {
   if (!index) return [];
@@ -269,6 +300,7 @@ export function baseConstraints(index: BaseRuleIndex | undefined, document: stri
       return home ? constraintBlocks(home).flatMap(item => (holds(item) ? [{ ...item, home }] : [])) : [];
     };
     found = [
+      ...kinItems(companionsHolding(index, document), held),
       ...basesHolding(index, document).flatMap(id => held(id, item => !!item.scope.messages)),
       ...Object.values(kinHolding(index, document)).flatMap(kin => kinItems(kin, held)),
     ];
@@ -354,9 +386,10 @@ export function blockContext(file: DadFile, block: Block | undefined): ReadConte
   if (block.type === 'Answer Message') return { message: 'answers', anyAnswer: true };
   if (block.type === 'Grouped AVP' && block.rule) return { within: block.rule.name };
   if (isInterpreted(block)) {
-    const { within, command, application, commandSection, messages } = scopeOf(block);
+    const { within, command, application, commandSection, commandTarget, messages } = scopeOf(block);
     if (within) return { within };
-    if (command) return commandContext(file, command, application, commandSection);
+    if (command)
+      return commandContext(file, command, application, commandSection ?? commandTarget?.section ?? undefined);
     if (messages) return { message: messages };
   }
   return {};
@@ -418,9 +451,12 @@ function conditionsIf(rule: Pick<ConstraintRule, 'conditions'>): Condition[][] |
   return alternativesOf(rule) ?? null;
 }
 
-/** "if" and a rule's conditions in words, a list of values a piece of its own; none where it always holds. */
-const ifPieces = (alternatives: Condition[][] | undefined): WordPiece[] =>
-  alternatives ? [ruleText.ifConditions, ...alternativesPieces(alternatives)] : [];
+/**
+ * "if" and a rule's conditions in words, a list of values a piece of its own; none where it always holds. `counted`
+ * is the AVP an `occurs` rule counts, whose conditions on it read every instance of it.
+ */
+const ifPieces = (alternatives: Condition[][] | undefined, counted?: string): WordPiece[] =>
+  alternatives ? [ruleText.ifConditions, ...alternativesPieces(alternatives, counted)] : [];
 
 /**
  * A `members` rule's words around the names it lists, which a popup links as AVP names: "at least one of", the names,
@@ -456,10 +492,15 @@ export function membersParts(rule: Pick<ConstraintRule, 'relation' | 'members' |
 
 /**
  * An `occurs` rule in words: how many instances of its AVP each instance of its scope holds, "at most 2", "exactly
- * one", "1 to 3", "at least one", then "if" and its conditions where it holds only there. None for bounds or
- * conditions the site does not know.
+ * one", "1 to 3", "at least one", then "if" and its conditions where it holds only there, a condition on the AVP it
+ * counts, `counted`, one any instance meets: "at most one if any Specific-Action is INDICATION_OF_LOSS_OF_BEARER and
+ * any Specific-Action is INDICATION_OF_RECOVERY_OF_BEARER" (constraints.md, "The block"). None for bounds or conditions
+ * the site does not know.
  */
-function occursPieces(rule: Pick<ConstraintRule, 'low' | 'high' | 'conditions'>): WordPiece[] | undefined {
+function occursPieces(
+  rule: Pick<ConstraintRule, 'low' | 'high' | 'conditions'>,
+  counted?: string,
+): WordPiece[] | undefined {
   const { low, high } = rule;
   const alternatives = conditionsIf(rule);
   if (alternatives === null || !Number.isInteger(low) || (high != null && !Number.isInteger(high))) return undefined;
@@ -473,7 +514,7 @@ function occursPieces(rule: Pick<ConstraintRule, 'low' | 'high' | 'conditions'>)
         : from === 0
           ? ruleText.occursAtMost(high)
           : ruleText.occursBetween(from, high);
-  return [count, ...ifPieces(alternatives)];
+  return [count, ...ifPieces(alternatives, counted)];
 }
 
 /**
@@ -629,20 +670,36 @@ const listedWords = (value: ListedValue) =>
  * absent", "Result-Code equals the request's Result-Code", "Result-Code is one of A, B, 5000 to 5999", the list a
  * piece of its own.
  */
-export function conditionPieces(condition: Condition): WordPiece[] {
+export function conditionPieces(condition: Condition, counted?: string): WordPiece[] {
   const { values, negated } = condition;
-  if (!values?.length) return [conditionWords(condition)];
-  const avp = referenceWords(condition);
+  if (!values?.length) return [conditionWords(condition, counted)];
+  const avp = subjectWords(condition, counted);
   const said = values.map(listedWords);
   if (said.length === 1) return [negated ? ruleText.isNot(avp, said[0]) : ruleText.is(avp, said[0])];
   return around(slot => (negated ? ruleText.isNoneOf(avp, slot) : ruleText.isOneOf(avp, slot)), { values: said });
 }
 
+/**
+ * The AVP a condition is on, in words: as `referenceWords` says it, but where it is `counted`, the AVP an `occurs` rule
+ * counts, in its own scope, tested for a value or bit, which any of its instances may meet, "any Specific-Action".
+ */
+function subjectWords(condition: Condition, counted?: string): string {
+  const { root, path, value, values, bit, negated } = condition;
+  const anyInstance =
+    !!counted &&
+    !root &&
+    path.length === 1 &&
+    path[0] === counted &&
+    !negated &&
+    (value != null || !!values?.length || bit != null);
+  return anyInstance ? ruleText.anyInstance(counted!) : referenceWords(condition);
+}
+
 /** A condition in words, a list of values as a title says it: "Result-Code is one of A, … (14 values)". */
-export function conditionWords(condition: Condition): string {
+export function conditionWords(condition: Condition, counted?: string): string {
   const { bit, value, values, negated } = condition;
-  if (values?.length) return piecesText(conditionPieces(condition));
-  const avp = referenceWords(condition);
+  if (values?.length) return piecesText(conditionPieces(condition, counted));
+  const avp = subjectWords(condition, counted);
   // A Feature-List's bit named by its features table: a feature.
   if (typeof bit === 'string' && condition.path[condition.path.length - 1] === 'Feature-List')
     return negated ? ruleText.lacksFeature(avp, bitWords(bit)) : ruleText.hasFeature(avp, bitWords(bit));
@@ -660,13 +717,13 @@ export function conditionWords(condition: Condition): string {
 
 /**
  * Alternatives in words, the conditions of each joined by "and" and the alternatives by "or", after a comma where one
- * of them joins several, as "and" binds tighter.
+ * of them joins several, as "and" binds tighter; `counted` an `occurs` rule's AVP, as `subjectWords` says it.
  */
-export function alternativesPieces(alternatives: Condition[][]): WordPiece[] {
+export function alternativesPieces(alternatives: Condition[][], counted?: string): WordPiece[] {
   const or = alternatives.some(alternative => alternative.length > 1) ? ruleText.orAfterAnd : ruleText.or;
   return alternatives.flatMap((alternative, index) => [
     ...(index ? [or] : []),
-    ...alternative.flatMap((condition, at) => [...(at ? [ruleText.and] : []), ...conditionPieces(condition)]),
+    ...alternative.flatMap((condition, at) => [...(at ? [ruleText.and] : []), ...conditionPieces(condition, counted)]),
   ]);
 }
 
@@ -762,6 +819,8 @@ export interface RuleWhere {
   within?: string;
   command?: string;
   messages?: MessageKind;
+  /** The AVP the rule is on, which an `occurs` rule counts. */
+  on?: string;
 }
 
 /**
@@ -810,7 +869,7 @@ function sayRule(rule: ConstraintRule, printed: string, where: RuleWhere): strin
         : printed.trim();
     }
     case 'occurs':
-      return occursPieces(rule) ?? printed.trim();
+      return occursPieces(rule, where.on) ?? printed.trim();
     case 'present': {
       if (!where.within && !where.command && where.messages) return ruleText.requiredInMessages(where.messages);
       const scope = where.within ?? where.command;
@@ -887,12 +946,13 @@ export function scopeQualifier(
  * answer or request.
  */
 export const ruleWhere = (
-  { scope }: Pick<ConstraintBlock, 'scope'>,
+  { scope, avp }: Pick<ConstraintBlock, 'scope'> & Partial<Pick<ConstraintBlock, 'avp'>>,
   short: (command: string) => string = String,
 ): RuleWhere => ({
   ...(scope.within ? { within: scope.within } : {}),
   ...(scope.command ? { command: short(scope.command) } : {}),
   ...(scope.messages ? { messages: scope.messages } : {}),
+  ...(avp ? { on: avp } : {}),
 });
 
 /** A line's text as the file prints it, its newline left out. */
@@ -992,6 +1052,8 @@ export function markTitle(
   for (const item of blocks) {
     const heading = markHeading(file, line, item, names);
     const home = item.home ?? source;
+    // A companion's block holds on this file's command, which this file names.
+    const printer = isCompanion(item) ? source : home;
     const said = groups.get(heading) ?? [];
     const together = absent.get(heading) ?? [];
     if (together.length >= ABSENT_GROUP && together.includes(item)) {
@@ -999,7 +1061,7 @@ export function markTitle(
         const words = ruleWords(
           { kind: 'absent', line: item.block.line },
           '',
-          ruleWhere(item, command => commandShort(home, command)),
+          ruleWhere(item, command => commandShort(printer, command)),
         );
         said.push(markText.grouped(words, [...new Set(together.map(other => other.avp))].join(ruleText.listJoin)));
       }
@@ -1016,7 +1078,7 @@ export function markTitle(
                 ruleWords(
                   rule,
                   ruleLineText(home, rule),
-                  ruleWhere(item, command => commandShort(home, command)),
+                  ruleWhere(item, command => commandShort(printer, command)),
                 ),
               )
               .join(markText.joined),
@@ -1456,8 +1518,23 @@ function markCommandLine(file: DadFile, item: ConstraintBlock) {
 }
 
 /**
- * Marks what an Interpreted Constraints block's lines name beyond the export's links: `; Command:` a link to the
- * command's print where the export gives none, `; Command-Section:` a link to the command's clause and
+ * Makes a block's `; AVP:` name the AVP's name where the export left it a plain link, as in a procedures document that
+ * prints no AVP of its own (TS 29.228, TS 29.328), so that it opens what an AVP's name does.
+ */
+function markSubjectLine(file: DadFile, { block, avp }: ConstraintBlock) {
+  for (let index = block.line; index <= block.last; index++) {
+    const tokens = file.lines[index]?.tokens;
+    if (tokens?.[0]?.text !== '; AVP: ') continue;
+    const name = tokens[1] as ValueToken | undefined;
+    if (name && !name.avp && name.target && name.text === avp && !name.kind && !name.command) name.avp = avp;
+    return;
+  }
+}
+
+/**
+ * Marks what an Interpreted Constraints block's lines name beyond the export's links: `; AVP:` the AVP's name where
+ * the export left it a plain link, `; Command:` a link to the command's print where the export gives none,
+ * `; Command-Section:` a link to the command's clause and
  * `; Request-Section:` to the request's, and on a rule's line every name of each path it reads, `request/` left out,
  * each its own name linking to the member it is, with the path to it, so that a popup reads it where the path reaches
  * it; and every value or bit it names that the file has a row of, linking to that
@@ -1466,6 +1543,7 @@ function markCommandLine(file: DadFile, item: ConstraintBlock) {
 export const markConstraints = perFile(file => {
   for (const item of constraintBlocks(file)) {
     const { block } = item;
+    markSubjectLine(file, item);
     markCommandLine(file, item);
     markSectionLine(file, block, 'Command-Section', commandDocument(file, block));
     markSectionLine(file, block, 'Request-Section', block.request_target?.document ?? undefined);

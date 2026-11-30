@@ -59,10 +59,25 @@ test("prepare keeps the export's command index, and derives the element index fr
   const tables = await read(path.join(root, 'public/data'), 'tables.json');
   assert.equal(tables.schema_version, 3);
   assert.deepEqual(tables.tables['29328-j20']['6.1.1.2'], { line: 38, section: '6.1.1' }, "each document's tables");
+  const { companions, documents, ...rest } = await read(path.join(root, 'public/data'), 'base-rules.json');
   assert.deepEqual(
-    await read(path.join(root, 'public/data'), 'base-rules.json'),
-    { schema_version: 3, bases: {}, within: {}, documents: {} },
+    rest,
+    { schema_version: 3, bases: {}, within: {} },
     'the rules on every answer of the bases: the fixture holds none of the documents its own are built on',
+  );
+  const fixture = await read(exported, 'documents/29329-j10.json');
+  const named = [...new Set(fixture.blocks.flatMap(block => (block.constrained_by ?? []).map(held => held.line)))];
+  assert.equal(named.length, 49);
+  assert.deepEqual(
+    companions,
+    { '29329-j10': [{ document: '29328-j20', blocks: named }] },
+    "TS 29.328's blocks on TS 29.329's commands, as its Message blocks' constrained_by first names them",
+  );
+  assert.deepEqual(Object.keys(documents), ['29328-j20'], 'held with their lines');
+  assert.deepEqual(
+    documents['29328-j20'].blocks.map(block => block.line),
+    named.toSorted((a, b) => a - b),
+    'in file order',
   );
 });
 

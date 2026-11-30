@@ -163,14 +163,22 @@ its `Reused AVPs` row's link names the AVP's origin and each in its `bases`, in 
 then each document built on it, or naming it the origin, that has no Message block, printing
 the AVP of the same code and vendor, one hop, a member a nearer document reads within it, the
 document's own first, setting the others' blocks on it aside, as Seanchaí's model does
-(constraints.md, "Precedence"), 81 blocks in 24 documents, RFC 8581's SourceID in RFC 7683's
-OC-OLR and RFC 4006's in TS 32.299's Multiple-Services-Credit-Control among them. It is about
-150 kB, 15 kB compressed. The export gives a document's blocks alone, not those of its kin a
-print holds, so the site derives them as it does the blocks on every answer. A document's
+(constraints.md, "Precedence"), RFC 8581's SourceID in RFC 7683's OC-OLR and RFC 4006's in TS
+32.299's Multiple-Services-Credit-Control among them, a kin block for one application
+(`; Application-ID:`) only where the document prints a command of that application, as it holds
+in that application's messages alone; and `companions` (`companionBlocks`), for each document
+whose Message blocks list `constrained_by`, the blocks of other documents those name, by their
+first lines, a procedures document's on the protocol document's commands its Information
+Elements tables describe, TS 29.228's on TS 29.229's Cx commands and TS 29.328's on TS 29.329's
+Sh commands, with those blocks and lines beside the others. It is about 590 kB, 63 kB
+compressed, most of it the companions' blocks and lines. The export gives a document's blocks
+alone, not those of its kin a print holds, and lists a companion's blocks on a command by their
+lines only, so the site derives them as it does the blocks on every answer. A document's
 lines are drawn before any other is loaded, so its ¶ marks need what its bases and kin say from
 an index; it comes with the first document. `baseFile` makes each such document a file of those
 lines alone, every other line empty, which the readers read as any (`markConstraints`), and
-`baseConstraints` its blocks, each with that file as its `home`: those on every answer or
+`baseConstraints` its blocks, each with that file as its `home`: its companions' on its
+commands (`isCompanion`), which count as the command's own, then those on every answer or
 request of the bases, then the kin blocks within the grouped AVPs the document prints, which
 hold where its lines read a member within that AVP; `kinConstraints` gives a grouped AVP's of
 another document, which a member read within it there reads with that document's own. `tests/fixtures/base-rules.json`
@@ -184,15 +192,19 @@ its `; AVP:` names as `name` with `avp_target`, its scope in `fields` (`Within` 
 or `Messages`, `answers` or `requests`) and `Versions`,
 which an RFC's block has not and nothing reads, `quoted_from_pdf`, true for a hand
 transcription's block, which nothing reads either, its `;; interpreted` note saying so,
-`request_target`, where the request its rules read is printed, and `readings`, each `quotes`
-and `rules` by line. `src/constraints.ts` reads them: which hold where a name is read
+`request_target`, where the request its rules read is printed, `command_target`, where the
+command is printed for a procedures document's block on another document's command, which
+`scopeOf` keeps as the scope's `commandTarget`, its section the print's where the block names
+no `; Command-Section:`, and `readings`, each `quotes` and `rules` by line; a Message block's
+`constrained_by` names those blocks of other documents holding on it, by document, clause, AVP
+and line, which prepare reads for `base-rules.json`. `src/constraints.ts` reads them: which hold where a name is read
 (unscoped ones always, a `Within` one as a member of that grouped AVP, whatever its
 `Application-ID`, which a member line does not say and its scope line does, a `Command` one in
 that command's Message block or Information Elements table, at its `Command-Section` where
 it names one, the place read saying which print it is by its section, a `Messages` one in each
 answer or request, the place read saying which (`message` in `ReadContext`), an
-`<answer-message>` holding only those reading no request, and set aside where the file reads
-the AVP in a block of its own on the command, `setAside`), the blocks of the bases
+`<answer-message>` holding only those reading no request, and set aside where the file, or a
+companion, reads the AVP in a block of its own on the command, `setAside`), the blocks of the bases
 `baseConstraints` gives passed to `constraintsFor`, `commandConstraints`, `groupedConstraints` and
 `constraintLines` beside the file's own, a grouped AVP's `* [ AVP ]` line marked with the blocks
 within it on AVPs its rule does not print, as a command's is, its popup opened on the head
@@ -211,8 +223,9 @@ rule's `conditions` are alternatives, each a list of conditions that must all ho
 as an `equals` rule's `reference` is, `values` an `in` list of numbers, names and ranges
 `{low, high}`, empty for a test of another kind; `alternativesOf` reads them, an older export's flat
 list too, and a shape it does not know makes the rule said as its line prints it, never
-thrown on. `markConstraints`, one of `data.ts`'s readers, makes every name of a path its
-own token on the rule's line, with `constraintRef`, the path to it, and the link of the
+thrown on. `markConstraints`, one of `data.ts`'s readers, makes a block's `; AVP:` name the
+export left a plain link, as in a procedures document, the AVP's (`markSubjectLine`), every name of
+a path its own token on the rule's line, with `constraintRef`, the path to it, and the link of the
 member it is (in the grouped AVP before it, the request, the block's command or grouped
 AVP), `request` and `/` left as text the grammar scopes; marks every value or bit a rule
 names (`namedValues`, a condition's, a `default`'s, a `bits` rule's) whose row the file holds
@@ -232,7 +245,10 @@ or more. `constraintsHere` in `popup/constraints.tsx` adds the blocks of other d
 document's own unscoped blocks on the AVP or else those of the document its link names, and
 within a grouped AVP another document defines (`withinOrigin`) the document's own there or
 else that document's, each once its popup has loaded it, as Seanchaí's constraints.md's
-"Precedence" says; a block on a command never reaches another document. `absentElsewhere`
+"Precedence" says; a block on a command never reaches another document's print of it, but a
+companion's, which `baseConstraints` gives and `readersFor` and `commandConstraints` count as the
+command's own, and whose print `companionCommand` names from `commands.json`, the popup's
+`Command` place and the `Holds on` line under "Here:" in the procedures document. `absentElsewhere`
 gives an AVP's popup the blocks saying it is never sent in commands other than where it is
 read, one line of links. `ruleKinds` there lists every
 kind the schema has, each as the text prints one and what it says, for `ruleWords` and the
@@ -242,7 +258,8 @@ said of its block's `Within`, as `absent` and `present` of its scope, a `members
 `members` link in a popup to their AVPs by the tokens naming them on its line, and a `members`
 or `occurs` rule's `conditions`, empty where it always holds, are said after "if"
 (`membersParts`, `occursPieces`), an `occurs` rule's `low` and `high`, null for no bound, as a
-count. An `encoding
+count, and its condition on the AVP it counts as one any instance meets, "any Specific-Action is
+…" (`subjectWords`, the AVP a rule is on given by `ruleWhere` as `on`). An `encoding
 element` rule's `document` is a reference, as `TS24.008`, which a popup links to the
 corpus's newest edition of (`newestOf` in `src/data.ts`) and leaves as text where it holds
 none. Its `element_entry`, where the export gives one, is the element registry's: what the

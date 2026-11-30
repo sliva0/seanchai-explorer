@@ -46,6 +46,56 @@ test('an occurs rule says how many instances its scope holds, and where its cond
     ['at most one', ' if ', 'X is one of ', { values: ['A', 'B'] }],
     'a list of values a piece of its own',
   );
+  // TS 29.209 clause 6.3.3: a condition on the AVP counted reads every instance of it, so any instance meets it; two
+  // values never sent together.
+  const notCombined = {
+    kind: 'occurs',
+    low: 0,
+    high: 1,
+    conditions: [
+      [
+        { path: ['Specific-Action'], value: 'INDICATION_OF_LOSS_OF_BEARER' },
+        { path: ['Specific-Action'], values: ['INDICATION_OF_RECOVERY_OF_BEARER', 'INDICATION_OF_RELEASE_OF_BEARER'] },
+      ],
+      [
+        { path: ['Specific-Action'], value: 'INDICATION_OF_RECOVERY_OF_BEARER' },
+        { path: ['Rule-Type'], value: 2 },
+      ],
+    ],
+  };
+  assert.equal(
+    words(notCombined, 'occurs …', { command: 'RAR', on: 'Specific-Action' }),
+    'at most one if any Specific-Action is INDICATION_OF_LOSS_OF_BEARER and any Specific-Action is one of ' +
+      'INDICATION_OF_RECOVERY_OF_BEARER, INDICATION_OF_RELEASE_OF_BEARER, or any Specific-Action is ' +
+      'INDICATION_OF_RECOVERY_OF_BEARER and Rule-Type is 2',
+    'another AVP said as ever',
+  );
+  assert.equal(
+    words(notCombined, 'occurs …', { command: 'RAR' }),
+    'at most one if Specific-Action is INDICATION_OF_LOSS_OF_BEARER and Specific-Action is one of ' +
+      'INDICATION_OF_RECOVERY_OF_BEARER, INDICATION_OF_RELEASE_OF_BEARER, or Specific-Action is ' +
+      'INDICATION_OF_RECOVERY_OF_BEARER and Rule-Type is 2',
+    'not knowing the AVP counted, as before',
+  );
+  assert.equal(
+    words(
+      {
+        kind: 'occurs',
+        low: 0,
+        high: 1,
+        conditions: [[{ path: ['Specific-Action'], value: 1, negated: true }, { path: ['Specific-Action'] }]],
+      },
+      'occurs …',
+      { on: 'Specific-Action' },
+    ),
+    'at most one if Specific-Action is not 1 and Specific-Action is present',
+    'a negated test or one of presence is said as ever',
+  );
+  assert.equal(
+    words({ kind: 'present' }, 'present', { command: 'AAR', on: 'Media-Component-Description' }),
+    'required in AAR',
+    'the AVP a rule is on says nothing to another kind',
+  );
   for (const odd of [
     { low: null, high: 2 },
     { low: 3, high: 1 },

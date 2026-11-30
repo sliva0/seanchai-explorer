@@ -1,8 +1,17 @@
 // Rules on every answer or request (`; Messages:`): the index prepare derives of them, where they hold, in the document
-// reading them and in those built on it, what sets them aside, and how they are said.
+// reading them and in those built on it, what sets them aside, and how they are said; the kin blocks within a grouped
+// AVP another document prints; and a procedures document's blocks on the protocol document's commands.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { baseFile, baseRuleIndex, holdsInMessages, kinHolding, kinWithin } from '../../src/base-rules.ts';
+import {
+  baseFile,
+  baseRuleIndex,
+  companionBlocks,
+  companionsHolding,
+  holdsInMessages,
+  kinHolding,
+  kinWithin,
+} from '../../src/base-rules.ts';
 import {
   baseConstraints,
   blockContext,
@@ -12,8 +21,10 @@ import {
   constraintsFor,
   groupedConstraints,
   holdsIn,
+  isCompanion,
   kinConstraints,
   markTitle,
+  readersFor,
   referenceContext,
   ruleWhere,
   ruleWords,
@@ -131,7 +142,7 @@ test("a block on every answer holds in an answer of its document and of those bu
   assert.ok(holdsIn(item, { message: 'answers', anyAnswer: true }));
   assert.equal(scopeWords(item), 'in every answer');
   assert.equal(scopeQualifier(item), 'in every answer');
-  assert.deepEqual(ruleWhere(item), { messages: 'answers' });
+  assert.deepEqual(ruleWhere(item), { messages: 'answers', on: 'Destination-Realm' });
   assert.equal(ruleWords({ kind: 'absent', line: 0 }, 'absent', ruleWhere(item)), 'never sent in an answer');
   assert.equal(ruleWords({ kind: 'absent', line: 0 }, 'absent', { messages: 'requests' }), 'never sent in a request');
   assert.equal(scopeWords({ scope: { messages: 'requests' } }), 'in every request');
@@ -484,5 +495,255 @@ test("TS 29.273's MIP6-Agent-Info holds RFC 5447's MIP-Home-Agent-Address block,
       .get(data)
       .map(item => item.block.section)
       .join(', '),
+  );
+});
+
+/**
+ * A procedures document's block at `at` on `avp` in `command`, which another document prints at `section`
+ * (`command_target`), as TS 29.228's on TS 29.229's Cx commands.
+ */
+const companion = (avp, at, command, section, rule) => ({
+  ...interpreted(avp, at, { Command: command }, rule),
+  command_target: { document: '29229-j10', section },
+});
+
+test("a procedures document's blocks on another's command hold there as its own, setting a base's block on every answer aside", () => {
+  const holding = [
+    line('; Type: Interpreted Constraints'),
+    line('"All Diameter answer messages … MUST include either one Result-Code AVP or one Experimental-Result AVP."'),
+    line('    present-if not Experimental-Result'),
+  ];
+  const base = documentOf(
+    'rfc6733',
+    [],
+    [
+      interpreted('Result-Code', 1, { Messages: 'answers' }, { kind: 'present-if', conditions: [[{ path: ['X'] }]] }),
+      interpreted('Proxy-Info', 4, { Messages: 'answers' }, { kind: 'absent' }),
+    ],
+    [...holding, ...holding],
+  );
+  const uaa = {
+    type: 'Message',
+    name: 'User-Authorization-Answer',
+    abbreviation: 'UAA',
+    line: 30,
+    last: 34,
+    section: '6.1.2',
+    fields: {},
+    command: { request: false, application_id: 16777216 },
+    rule: {
+      line: 31,
+      name: 'User-Authorization-Answer',
+      members: ['Result-Code', 'Server-Name', 'AVP'].map((name, index) => ({
+        name,
+        line: 32 + index,
+        min: 0,
+        max: name === 'AVP' ? null : 1,
+        presence: 'optional',
+      })),
+    },
+    // Lines 10 and 13 are the companion's on UAA; line 19 another document's, which the set lacks.
+    constrained_by: [
+      { document: '29228-j20', section: '6.1.1.1', name: 'Result-Code', line: 10 },
+      { document: '29228-j20', section: '6.1.1.1', name: 'Origin-State-Id', line: 13 },
+      { document: '29228-j20', section: '6.1.1.1', name: 'Result-Code', line: 10 },
+      { document: '29999-j00', section: '1', name: 'Server-Name', line: 19 },
+    ],
+  };
+  const protocol = documentOf('29229-j10', ['rfc6733'], [uaa], lines);
+  const procedures = documentOf(
+    '29228-j20',
+    [],
+    [
+      companion('Result-Code', 10, 'User-Authorization-Answer', '6.1.2', {
+        kind: 'present-if',
+        conditions: [[{ path: ['Server-Name'] }]],
+      }),
+      companion('Origin-State-Id', 13, 'User-Authorization-Answer', '6.1.2', { kind: 'absent' }),
+      // A block whose tables reach no one print: no command_target, and no Message block names it.
+      interpreted('Server-Name', 16, { Command: 'User-Authorization-Answer' }),
+    ],
+    lines,
+  );
+  const documents = [base, protocol, procedures];
+  assert.deepEqual(companionBlocks(documents), { '29229-j10': [{ document: '29228-j20', blocks: [10, 13] }] });
+  const index = baseRuleIndex(documents, 3);
+  assert.deepEqual(index.companions, companionBlocks(documents));
+  assert.deepEqual(companionsHolding(index, '29229-j10'), index.companions['29229-j10']);
+  assert.deepEqual(companionsHolding(undefined, '29229-j10'), []);
+  assert.deepEqual(
+    index.documents['29228-j20'].blocks.map(block => block.line),
+    [10, 13],
+    'with their lines, as a base document is held',
+  );
+  assert.deepEqual(Object.keys(index.documents['29228-j20'].lines), ['10', '11', '12', '13', '14', '15']);
+
+  const bases = baseConstraints(index, '29229-j10');
+  assert.deepEqual(
+    bases.map(item => [item.home.id, item.avp, isCompanion(item)]),
+    [
+      ['29228-j20', 'Result-Code', true],
+      ['29228-j20', 'Origin-State-Id', true],
+      ['rfc6733', 'Result-Code', false],
+      ['rfc6733', 'Proxy-Info', false],
+    ],
+    'the companions first, then the bases',
+  );
+  assert.deepEqual(bases[0].scope, {
+    command: 'User-Authorization-Answer',
+    commandTarget: { document: '29229-j10', section: '6.1.2' },
+  });
+  const answer = blockContext(protocol, uaa);
+  assert.deepEqual(
+    constraintsFor(protocol, 'Result-Code', answer, bases).map(item => [item.home.id, item.block.line]),
+    [['29228-j20', 10]],
+    "the companion's block counts as the command's own: RFC 6733's on every answer is set aside",
+  );
+  assert.deepEqual(
+    constraintsFor(
+      protocol,
+      'Result-Code',
+      answer,
+      bases.filter(item => !isCompanion(item)),
+    ).map(item => item.home.id),
+    ['rfc6733'],
+    'without it, RFC 6733 holds',
+  );
+  assert.deepEqual(
+    constraintsFor(protocol, 'Result-Code', { ...answer, command: { ...answer.command, section: '6.1.9' } }, bases).map(
+      item => item.home.id,
+    ),
+    ['rfc6733'],
+    'on another print of the command, its section not the one the block holds on, it does not hold',
+  );
+  assert.deepEqual(
+    commandConstraints(protocol, answer, new Set(['Result-Code', 'Server-Name', 'AVP']), bases).map(item => [
+      item.home.id,
+      item.avp,
+    ]),
+    [
+      ['29228-j20', 'Origin-State-Id'],
+      ['rfc6733', 'Proxy-Info'],
+    ],
+    'on the * [ AVP ] line, its own first',
+  );
+  assert.deepEqual(
+    readersFor(protocol, 'Server-Name', answer, bases).map(item => [item.home?.id, item.avp]),
+    [['29228-j20', 'Result-Code']],
+    "a member its rules read lists them as the command's own",
+  );
+  const marked = constraintLines(protocol, protocol, bases);
+  const names = { label: id => ({ '29228-j20': 'TS 29.228', rfc6733: 'RFC 6733' })[id] ?? id, application: String };
+  assert.deepEqual(markTitle(protocol, protocol, 32, marked.get(32), names), [
+    'From TS 29.228 section 6.6:',
+    '• present if Server-Name is present',
+    'Click to view each rule, its source quote, and a link to its block.',
+  ]);
+  assert.deepEqual(markTitle(protocol, protocol, 34, marked.get(34), names), [
+    'From TS 29.228 section 6.6:',
+    '• Origin-State-Id: never sent in UAA',
+    'From RFC 6733 section 6.6, in every answer:',
+    '• Proxy-Info: never sent in an answer',
+    'Click to view each rule, its source quote, and a link to its block.',
+  ]);
+  assert.deepEqual(baseConstraints(index, '29228-j20'), [], 'the companion holds none of its own in others');
+});
+
+test("TS 29.328's blocks on TS 29.329's commands hold there, as base-rules.json holds them", async () => {
+  const doc = { ...(await readFixture('documents/29329-j10.json')), id: '29329-j10' };
+  const index = await readFixture('../base-rules.json');
+  assert.deepEqual(
+    companionsHolding(index, doc.id).map(held => held.document),
+    ['29328-j20'],
+  );
+  const bases = baseConstraints(index, doc.id);
+  const udr = doc.blocks.find(block => block.type === 'Message' && block.abbreviation === 'UDR');
+  const server = udr.rule.members.find(member => member.name === 'Server-Name').line;
+  const lines = constraintLines(doc, doc, bases);
+  assert.deepEqual(
+    lines.get(server).map(item => [item.home?.id, item.block.section, item.scope.commandTarget]),
+    [
+      ['29328-j20', '6.1.1', { document: '29329-j10', section: '6.1.1' }],
+      ['29328-j20', '6.1.1.1', { document: '29329-j10', section: '6.1.1' }],
+      ['29328-j20', '7.6', { document: '29329-j10', section: '6.1.1' }],
+    ],
+  );
+  const names = { label: id => (id === '29328-j20' ? 'TS 29.328' : id), application: String };
+  assert.deepEqual(markTitle(doc, doc, server, lines.get(server), names), [
+    'From TS 29.328 section 6.1.1:',
+    '• absent if Data-Reference is none of InitialFilterCriteria, DSAI',
+    'From TS 29.328 section 6.1.1.1:',
+    '• present if Data-Reference is InitialFilterCriteria',
+    'From TS 29.328 section 7.6:',
+    '• present if Data-Reference is DSAI',
+    'Click to view each rule, its source quote, and a link to its block.',
+  ]);
+  const uda = doc.blocks.find(block => block.type === 'Message' && block.abbreviation === 'UDA');
+  assert.ok(
+    !constraintLines(doc, doc, bases)
+      .get(uda.rule.members.find(member => member.name === 'Server-Name')?.line ?? -1)
+      ?.some(
+        item =>
+          item.block.section === '6.1.1.1' && item.avp === 'Server-Name' && item.scope.command === 'User-Data-Request',
+      ),
+    "UDR's blocks hold in UDR alone",
+  );
+});
+
+test('a block within a grouped AVP for one application is not held in the print of a document printing none of its commands', () => {
+  const messageOf = application => ({
+    type: 'Message',
+    name: 'X-Request',
+    line: 30,
+    last: 31,
+    fields: {},
+    section: '5',
+    rule: null,
+    command: { request: true, application_id: application },
+  });
+  const origin = documentOf(
+    '29229-j10',
+    [],
+    [
+      grouped('OC-OLR', 0, 623, []),
+      interpreted('A', 10, { Within: 'OC-OLR', 'Application-ID': '16777216' }),
+      within('B', 13),
+      messageOf(16777216),
+    ],
+    lines,
+  );
+  const reuse = (id, application) => {
+    const doc = documentOf(id, [], [grouped('OC-OLR', 0, 623, []), messageOf(application)], lines);
+    doc.blocks.push({
+      type: 'Reused AVPs',
+      line: 20,
+      last: 21,
+      section: '7.1.0',
+      fields: {},
+      columns: ['Name', 'From'],
+      rows: [{ name: 'OC-OLR', line: 21, cells: ['OC-OLR', 'TS29.229'] }],
+    });
+    doc.lines[21] = {
+      tokens: [
+        { text: 'OC-OLR', avp: 'OC-OLR', target: { document: id, section: '7.3' } },
+        { text: ' ' },
+        { text: 'TS29.229', target: { document: '29229-j10', name: 'OC-OLR', section: '7.3' } },
+        { text: '\n' },
+      ],
+    };
+    return doc;
+  };
+  const swx = reuse('29273-j20', 16777265);
+  const cx = reuse('ts183033-010200', 16777216);
+  const found = kinWithin([origin, swx, cx]);
+  assert.deepEqual(
+    found['29273-j20'],
+    { 'OC-OLR': [{ document: '29229-j10', blocks: [13] }] },
+    "not Cx's in SWx's print",
+  );
+  assert.deepEqual(
+    found['ts183033-010200'],
+    { 'OC-OLR': [{ document: '29229-j10', blocks: [10, 13] }] },
+    "Cx's in Cx's",
   );
 });

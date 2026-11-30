@@ -47,7 +47,11 @@ error `seanchai.violation`, a warning `seanchai.warning`, a note `seanchai.note`
 interpreted constraint broken a note too, under `seanchai.interpreted`, and one broken in
 another print of the command that reads the message as well, which the plugin shows after the
 findings under "Also read as …" and does not count, a Chat under `seanchai.other_interpreted`,
-the messages with one `seanchai.other_reading`; a finding is on its AVP's octets, an AVP its
+the messages with one `seanchai.other_reading`, and in a sentence under the table which print a
+message several read is held to: the one it breaks least, by errors and then warnings, interpreted
+constraints deciding only between one document's prints and a tie between documents going by the
+order the corpus gives the application, TS 29.229 before 3GPP2 X.S0013-006 for Cx, which the
+export the site reads does not carry, so that no page lists it; a finding is on its AVP's octets, an AVP its
 parent holds more than once numbered in its place, `APN-Configuration[3]`, and a warning is
 also the E bit against the Result-Code or a DiameterIdentity's character no host name holds.
 
@@ -243,7 +247,9 @@ one of Redirect-Address-IPAddress, Redirect-Address-URL present" or "exactly one
 present" for `members`, with "if" and its conditions where it holds only there, "no members
 present except Final-Unit-Action if Final-Unit-Action in QoS-Final-Unit-Indication is
 TERMINATE", "at most 2" or "exactly one if Content-Version is present" for `occurs`, how many
-instances its scope holds, "unique across APN-Configuration instances" for `unique` within one,
+instances its scope holds, a condition on the AVP it counts met by any instance of it, "at most one
+if any Specific-Action is INDICATION_OF_LOSS_OF_BEARER and any Specific-Action is one of …" (TS
+29.209's RAR, two values never sent together), "unique across APN-Configuration instances" for `unique` within one,
 "is 1 if Monitoring-Type is 1" for `values`, "holds the same value as the request's User-Name"
 for `equals`, "never sent in STR" for `absent`, "required in AA-Request" for `present`, an
 AVP its scope always holds though its ABNF prints it optional, an APN Network Identifier as
@@ -326,7 +332,8 @@ named twice with its print's clause, `DER (5.2.2.1.1)`, and the heading counts t
 Acct-Interim-Interval`; a block saying it is never sent in every answer is `every answer`
 there. A block of a document with one edition, an RFC's,
 names no `; Versions:`, and nothing reads it. An `encoding element` rule names another document's
-element; where the corpus holds that document, its name links to it, to the clause where it
+element, a clause of one letter as an annex, "encoded as TS 29.228 Annex E “IMSSubscription”"
+(TS 29.229's User-Data); where the corpus holds that document, its name links to it, to the clause where it
 is the block's own document, as TS 29.212's own Framed-IPv6-Prefix layout of clause 5b.4.0,
 and a `members`
 rule's names link to their AVPs as the text's do. Under an element rule, what its layout
@@ -357,12 +364,26 @@ AVP that another document printing it again writes, which `base-rules.json` hold
 document's own print of a grouped AVP holds the blocks within it of the document its `Reused
 AVPs` row names the AVP's origin, of each it is built on, and of each built on it that
 defines no command of its own, one step and no further, a member a nearer one reads setting
-the others' aside (Seanchaí's constraints.md, "Precedence"). TS 32.299's
+the others' aside, and a block for one application only where the document prints commands of
+it, so that TS 29.229's blocks within Cx's SIP-Auth-Data-Item hold in no SWx print of TS 29.273's
+(Seanchaí's constraints.md, "Precedence"). TS 32.299's
 Multiple-Services-Credit-Control's G-S-U-Pool-Reference has a ¶ "From RFC 4006 section
 8.16:", RFC 7683's OC-OLR's `* [ AVP ]` "From RFC 8581 section 6.2.4: SourceID: present if
 …", and their popups say `within Multiple-Services-Credit-Control · RFC 4006 · 8.16` and
 `SourceID · RFC 8581 · 6.2.4`; a member read within a grouped AVP another document defines
-lists that document's kin blocks with its own. The help says what each kind of rule says,
+lists that document's kin blocks with its own. So are those of a procedures document's blocks on
+the commands its Information Elements tables describe, which another document prints, which
+`base-rules.json` holds too, by the commands' `constrained_by`: TS 29.228's on TS 29.229's Cx
+commands and TS 29.328's on TS 29.329's Sh commands. They count as the command's own, beside the
+protocol document's blocks, set aside a base's block on every answer or request on the AVP there
+as those do, and list as reading a member their rules read (Seanchaí's constraints.md,
+"Precedence"): TS 29.329's UDR Server-Name has a ¶ "From TS 29.328 section 6.1.1: absent if
+Data-Reference is none of InitialFilterCriteria, DSAI", its popup's scope line `in UDR · TS
+29.328 · 6.1.1 · table 6.1.1.1`, `From` going to the block there and `Request` to the protocol
+document's request. In the procedures document, such a block's `; AVP:` name, which the export
+leaves a plain link, is the AVP's name, its popup saying under "Here:" the print it holds on,
+`Holds on TS 29.329 · UDR · 6.1.1`, a link to that command's block with `Show in source`, and a
+popup listing the block there names that print as `Command`, beside `From` and `Request`. The help says what each kind of rule says,
 as the text prints one, what each encoding's codec is, and above them, in three short
 paragraphs, what they are and how far to trust them, how the site shows them and the
 Wireshark plugin checks them, and where a block holds, which the section's "What is this?"
@@ -523,7 +544,7 @@ themselves 0.2.0 and 2026.11.12:
   "seanchai": "0.2.0",
   "seanchai-corpus": "2026.11.12",
   "repository": "https://github.com/sliva0/seanchai",
-  "commit": "d7dad529174c09298094d84c64e10dca6dd5eb6f"
+  "commit": "17564702ffe2da519f49ccc81adcba5c310c172e"
 }
 ```
 

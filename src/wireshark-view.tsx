@@ -327,6 +327,7 @@ export function WiresharkView({ site }: { site: Site }) {
             ))}
           </tbody>
         </table>
+        <p>{words.heldTo}</p>
         <p>
           {words.notesCount}
           <code>seanchai.notes</code>

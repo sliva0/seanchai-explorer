@@ -40,6 +40,7 @@ import {
 import type { ConstraintBlock, ReadContext, RuleWhere, WordPiece } from '../constraints.ts';
 import { docName, newestOf } from '../data.ts';
 import type { Site } from '../data.ts';
+import { blockPlace as commandBlockPlace } from '../command-places.ts';
 import { routeFor } from '../navigation.ts';
 import type { Block, ConstraintRule, Document, ElementEntry, ElementSource } from '../types.ts';
 import type { PopupRequest } from './root.tsx';
@@ -144,16 +145,45 @@ const sameScope = ({ scope: a }: ConstraintBlock, { scope: b }: ConstraintBlock)
   a.commandSection === b.commandSection;
 
 /**
- * The blocks of the document on other AVPs whose rules read the name where it is read, through a path or the request.
- * Opened on a rule's path through a grouped AVP, those in the rule's own command or grouped AVP: the grouped AVP alone
- * does not say which command's.
+ * The blocks of the document, and of its companions on its commands, on other AVPs whose rules read the name where it
+ * is read, through a path or the request. Opened on a rule's path through a grouped AVP, those in the rule's own
+ * command or grouped AVP: the grouped AVP alone does not say which command's.
  */
-export function readersHere(request: PopupRequest, use: Use | undefined): ConstraintBlock[] {
+export function readersHere(site: Site, request: PopupRequest, use: Use | undefined): ConstraintBlock[] {
   const { doc, token } = request;
-  const found = readersFor(doc, token.avp!, useContext(request.file, use));
+  const found = readersFor(doc, token.avp!, useContext(request.file, use), baseConstraints(site.baseRules(), doc.id));
   if (use?.kind !== 'constraint' || !use.ref || use.ref.path.length < 2) return found;
   const opened = constraintBlocks(doc).find(item => item.block.line === use.block.line);
   return opened ? found.filter(item => sameScope(item, opened)) : found;
+}
+
+/**
+ * The print of another document's command a procedures document's block holds on (`commandTarget`), as the corpus's
+ * index of commands has it: its place, by its `; Type:` line, and its name, "TS 29.229 · UAA · 6.1.2". None
+ * for any other block, or where the index lacks that print.
+ */
+export function companionCommand(
+  site: Site,
+  { scope }: Pick<ConstraintBlock, 'scope'>,
+  from: Pick<Document, 'id'>,
+): { document: string; place: Place; label: string } | undefined {
+  const target = scope.commandTarget;
+  const name = scope.command?.toLowerCase();
+  if (!target?.section || !name) return undefined;
+  const command = site
+    .commands()
+    ?.commands.find(
+      each => each.document === target.document && each.section === target.section && each.name.toLowerCase() === name,
+    );
+  if (!command) return undefined;
+  const summary = site.summary(target.document);
+  return {
+    document: target.document,
+    place: commandBlockPlace(command, from),
+    label: [summary ? site.label(summary) : target.document, command.abbreviation ?? command.name, target.section].join(
+      ' · ',
+    ),
+  };
 }
 
 /** A command's short name: its abbreviation, as the corpus's index or else the file names it. */
@@ -752,6 +782,9 @@ function ConstraintGroup({
   ]
     .filter(Boolean)
     .join(' · ');
+  // A procedures document's block on another document's command: that command's print, where it is not the popup's.
+  const printed = companionCommand(site, item, request.doc);
+  const commandPlace = printed && printed.document !== request.doc.id ? printed : undefined;
   return (
     <div class={`constraint-group${on ? ' constraint-reader' : ''}`}>
       {!here && <ScopeLine site={site} doc={doc} item={item} on={on} bare={bare} label={label} />}
@@ -832,6 +865,8 @@ function ConstraintGroup({
             place,
             [label, block.section].filter(Boolean).join(' · '),
           )}
+          {commandPlace &&
+            placeRow(constraintsSection.command, 'place-command', commandPlace.place, commandPlace.label)}
           {requestPlace && placeRow(constraintsSection.request, 'place-request', requestPlace, requestLabel)}
         </div>
       )}
@@ -902,9 +937,9 @@ export function ConstraintFacts({
   const opened = (doc: Document, item: ConstraintBlock) =>
     use?.kind === 'constraint' && doc.id === request.doc.id && item.block.line === use.block.line;
   const listed = new Set(found.map(({ item }) => item));
-  const readers: Listed[] = readersHere(request, use)
+  const readers: Listed[] = readersHere(site, request, use)
     .filter(item => !listed.has(item) && !opened(request.doc, item))
-    .map(item => ({ doc: request.doc, item, on: true }));
+    .map(item => ({ doc: homeOf(request.doc, item), item, on: true }));
   const members = admittedHere(site, request, use);
   const all = [...found, ...readers, ...members];
   const absent = absentElsewhere(request, found);
@@ -958,8 +993,9 @@ export function CommandConstraintFacts({
   const found = commandConstraints(doc, context, members, baseConstraints(site.baseRules(), doc.id));
   if (!found.length) return null;
   const placeRow = placeRows(site, pane, { ...request, raw: false });
-  // Many AVPs never sent in the command, as RFC 6733's table 10.1 says of dozens in CER, are said in one line.
-  const absent = found.filter(item => !!item.scope.command && onlyAbsent(item));
+  // Many AVPs never sent in the command, as RFC 6733's table 10.1 says of dozens in CER, are said in one line: the
+  // document's own, whose places are its own blocks.
+  const absent = found.filter(item => !!item.scope.command && !item.home && onlyAbsent(item));
   const grouped = absent.length >= ABSENT_GROUP;
   const rest = grouped ? found.filter(item => !absent.includes(item)) : found;
   return (

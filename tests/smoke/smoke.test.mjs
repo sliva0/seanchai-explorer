@@ -2393,3 +2393,38 @@ test(
     await done();
   },
 );
+
+test(
+  "public: TS 29.329's UDR holds TS 29.328's blocks on it, its ¶ saying so, and TS 29.328's block names the print it holds on",
+  { skip },
+  async () => {
+    const protocol = await open('#29329-j10/6.1.1');
+    const { page } = protocol;
+    const mark = page.locator('.dad-line[data-line="27"] button.constraint-mark');
+    assert.match(
+      await mark.getAttribute('title'),
+      /^From TS 29\.328 section 6\.1\.1:\n• absent if Data-Reference is none of InitialFilterCriteria, DSAI\n/,
+    );
+    await mark.click();
+    const section = page.locator('.inspector .popup-constraints');
+    await section.waitFor();
+    assert.ok(
+      (await section.locator('.constraint-scope').allTextContents()).includes(
+        'in UDR · TS 29.328 · 6.1.1 · table 6.1.1.1',
+      ),
+    );
+    await protocol.done();
+
+    const procedures = await open('#29328-j20/7.1');
+    const subject = procedures.page
+      .locator('.dad-line.interpreted[data-section="7.1"]', { hasText: /^; AVP: Data-Reference\s*$/ })
+      .filter({ has: procedures.page.locator('[data-avp="Data-Reference"]') })
+      .first();
+    await subject.locator('[data-avp="Data-Reference"]').click();
+    const claim = procedures.page.locator('.inspector .popup-claim', { hasText: 'Holds on' });
+    await claim.waitFor();
+    assert.equal(await claim.locator('.claim-where').textContent(), 'TS 29.329 · UDR · 6.1.1');
+    assert.match(await claim.locator('a.claim-where').getAttribute('href'), /^#29329-j10\/6\.1\.1\?/);
+    await procedures.done();
+  },
+);

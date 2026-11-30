@@ -510,7 +510,7 @@ test('a document opens with the blocks hidden where the browser keeps that choic
 });
 
 test('a document with no blocks has no control, and a raw view marks lines by the corrected blocks', async () => {
-  const page = await boot({ hash: '#29328-j20' });
+  const page = await boot({ hash: '#29109-j00' });
   try {
     absent(toggleOf(page.document));
   } finally {
