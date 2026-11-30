@@ -11,6 +11,7 @@ import {
   flagTable,
   groupedRules,
   otherCells,
+  pathRow,
   presenceText,
   ruleAt,
   sayOnce,
@@ -19,9 +20,9 @@ import {
 import type { AvpRow, FlagRule, Rule, Said, Use } from '../avp-context.ts';
 import { avpIdentities, avpTables } from '../avp-facts.ts';
 import type { AvpIdentity } from '../avp-facts.ts';
-import { namePlaces, resolverOf } from '../avp-places.ts';
-import type { Place } from '../avp-places.ts';
-import { avpRows as rowsOf, blockAt } from '../blocks.ts';
+import { namePlaces, placeRoute, resolverOf, rowOrigin } from '../avp-places.ts';
+import type { PathRow, Place } from '../avp-places.ts';
+import { allAvpRows, avpRows as rowsOf, blockAt } from '../blocks.ts';
 import type { DadFile } from '../blocks.ts';
 import type { Site } from '../data.ts';
 import {
@@ -38,7 +39,7 @@ import { elementPlace, memberPlaces } from '../element-places.ts';
 import { blockRowKey, elementText, memberElements, sameElementRow, tablesFor, tablesOf } from '../elements.ts';
 import type { Block } from '../types.ts';
 import { valueTableTitle } from '../values.ts';
-import { applicationName, companionCommand, ConstraintFacts, groupedOriginOf } from './constraints.tsx';
+import { applicationName, companionCommand, ConstraintFacts, groupedOriginOf, useContext } from './constraints.tsx';
 import type { PopupProps, PopupRequest } from './root.tsx';
 import {
   Counted,
@@ -453,8 +454,8 @@ function keyEntries(rows: AvpRow[]): [string, string, string?][] {
 /** At most this many applications are named for a table; one for more says nothing of which. */
 const NAMED_APPLICATIONS = 3;
 
-/** A row of an AVP table the popup shows, with where it is, and what it shares with the others shown (`sayOnce`). */
-type DefinitionRow = Said<{
+/** A row of an AVP table, with the applications its table's commands are of and where it is. */
+interface TableRow {
   row: AvpRow;
   document: string;
   /** The applications its table's commands are of, as their document or the registry names them. */
@@ -463,53 +464,123 @@ type DefinitionRow = Said<{
   applies: boolean;
   /** Where the row is: its line in the text, and its clause and page in the source. */
   place: Place;
-}>;
+}
+
+/** A row of an AVP table the popup shows, with where it is, and what it shares with the others shown (`sayOnce`). */
+type DefinitionRow = Said<TableRow>;
+
+/** A row of `file` as the popup lists it, `shown` the cells it shows of it, all of them but on the way to the definition. */
+function tableRow(site: Site, file: DadFile, document: string, row: AvpRow, applies: boolean, shown = row): TableRow {
+  const commands = commandsBeside(file, row.section);
+  const ids = [...new Set(commands.flatMap(block => block.command!.application_id ?? []))];
+  const applications =
+    ids.length > NAMED_APPLICATIONS
+      ? []
+      : ids.map(
+          id =>
+            commands.find(block => block.command!.application_id === id && block.command!.application)?.command!
+              .application ??
+            site.commands()?.applications[id] ??
+            words.applicationId(id),
+        );
+  const place: Place = {
+    document,
+    position: { section: row.section, page: blockAt(file, row.line)?.page ?? null, name: row.name, row: true },
+    target: { document, section: row.section, name: row.name },
+    line: row.line,
+  };
+  return { row: shown, document, applications, applies, place };
+}
 
 /**
- * The rows the files at hand give a name, and the Grouped rule they give it. The row opened on comes first, then those
- * of a table that applies to the command opened in: one whose commands it is among, or in another document one for its
- * application; then this document's before another's. What several rows say alike is said once: a row saying all
- * another above it says is left out and named under it, "Also in", and the flags of a row that are those of the first
- * row giving flags are left out and the row named under that one, "Same flags in"; flags that differ from those say
- * how. Each row has the applications its table's commands are of, as their document or the registry names them.
+ * The Message blocks of the file printing the command the name is read in: a member's own, an Information Elements
+ * row's or an interpreted block's command where this file prints it. None where it is read in no command.
  */
-function definitionFacts(site: Site, request: PopupRequest, use: Use | undefined, defining?: string) {
-  const files = filesOf(site, request, defining);
-  const here = use?.kind === 'member' ? blockAt(request.file, use.rule.line) : undefined;
-  const all = files.flatMap(({ file, name, document }) =>
-    avpRows(file, name).map(row => {
-      const commands = commandsBeside(file, row.section);
-      const ids = [...new Set(commands.flatMap(block => block.command!.application_id ?? []))];
-      const applications =
-        ids.length > NAMED_APPLICATIONS
-          ? []
-          : ids.map(
-              id =>
-                commands.find(block => block.command!.application_id === id && block.command!.application)?.command!
-                  .application ??
-                site.commands()?.applications[id] ??
-                words.applicationId(id),
-            );
-      const applies =
-        !!here?.command &&
-        (file === request.file
-          ? commands.includes(here)
-          : here.command.application_id !== null && ids.includes(here.command.application_id));
-      const place: Place = {
-        document,
-        position: { section: row.section, page: blockAt(file, row.line)?.page ?? null, name: row.name, row: true },
-        target: { document, section: row.section, name: row.name },
-        line: row.line,
-      };
-      return { row, document, applications, applies, place };
-    }),
+function contextMessages(file: DadFile, use: Use | undefined): Block[] {
+  const { command } = useContext(file, use);
+  if (!command) return [];
+  const name = command.name.toLowerCase();
+  return file.blocks.filter(
+    block =>
+      block.type === 'Message' &&
+      !!block.command &&
+      block.name?.toLowerCase() === name &&
+      (!command.section || block.section === command.section) &&
+      (command.application == null ||
+        block.command.application_id == null ||
+        block.command.application_id === command.application),
   );
-  all.sort((a, b) => Number(b.document === request.doc.id) - Number(a.document === request.doc.id));
-  all.sort((a, b) => Number(b.applies) - Number(a.applies));
-  if (use?.kind === 'row') all.sort((a, b) => Number(b.row === use.row) - Number(a.row === use.row));
-  const rows: DefinitionRow[] = sayOnce(all).slice(0, 3);
+}
+
+const rowKey = ({ document, line }: { document: string; line: number }) => `${document}:${line}`;
+
+/**
+ * The rows on the way from where the name is read to its definition, and the Grouped rule the files at hand give it.
+ * First this document's rows applying there: the row opened on, or those of a table whose commands the command read
+ * in is among, or beside which no command stands, as an RFC's for the whole document, with all their cells; then each
+ * row the way to the definition passes through in a document reused from, its origin alone, and the row giving the AVP
+ * its code, what defines it alone, its marks of one interface's use left out (`pathRow`). Where no table of this document is known to apply, the way starts at the row its places go
+ * by. What several rows say alike is said once (`sayOnce`). `also` are every other row the documents at hand give the
+ * name, which apply elsewhere, and `undecided` says why no row of this document is known to apply: the command read in
+ * where it is read in one, else nothing.
+ */
+function definitionFacts(
+  site: Site,
+  request: PopupRequest,
+  use: Use | undefined,
+  declared: ReturnType<typeof namePlaces>,
+) {
+  const { file, doc } = request;
+  const name = request.token.avp!;
+  const resolve = resolverOf(site, doc);
+  const own = avpRows(file, name);
+  const messages = contextMessages(file, use);
+  // A table no command stands beside, as an RFC's, is for the whole document, and applies wherever the name is read.
+  const applies = (row: AvpRow) => {
+    const beside = commandsBeside(file, row.section);
+    return !beside.length || beside.some(block => messages.includes(block));
+  };
+  const applying = use?.kind === 'row' ? [use.row] : own.filter(applies);
+  const decided = applying.length > 0;
+  const from = declared.listed ?? declared.definition;
+  const start = decided ? applying : own.filter(row => from?.document === doc.id && row.line === from.line);
+  const origins = start.map(row => ({ row, origin: rowOrigin(file, doc.id, row, resolve) }));
+  const way: PathRow[] = start.length
+    ? origins.flatMap(({ row, origin }) => [{ document: doc.id, line: row.line }, ...(origin.path ?? [])])
+    : (declared.path ?? []);
+  // A document the way passes through that is not loaded yet, to load for the rest of it.
+  const pending = origins.find(({ origin }) => origin.pending)?.origin.pending;
+  const keys = new Set<string>();
+  const path = way.filter(item => {
+    const key = rowKey(item);
+    if (keys.has(key)) return false;
+    keys.add(key);
+    return true;
+  });
+  const fileOf = (id: string) => (id === doc.id ? file : site.held(id));
+  const items = path.flatMap(({ document, line }) => {
+    const held = fileOf(document);
+    const row = held && allAvpRows(held).find(other => other.line === line);
+    if (!held || !row) return [];
+    const context = decided && document === doc.id && applying.includes(row);
+    return [tableRow(site, held, document, row, context, context ? row : pathRow(row))];
+  });
+  const rows: DefinitionRow[] = sayOnce(items);
+  const files = filesOf(site, request, declared.definition?.document);
+  const names = new Set([name, ...files.map(item => item.name), ...items.map(item => item.row.name)]);
+  const documents = [...new Set([doc.id, ...path.map(item => item.document), ...files.map(item => item.document)])];
+  const also = documents.flatMap(id => {
+    const held = fileOf(id);
+    return held
+      ? allAvpRows(held)
+          .filter(row => names.has(row.name) && !keys.has(rowKey({ document: id, line: row.line })))
+          .map(row => tableRow(site, held, id, row, false))
+      : [];
+  });
   const rule = use?.kind === 'head' ? use.rule : files.flatMap(({ file, name }) => groupedRules(file, name))[0];
-  return { rows, rule };
+  const command = useContext(file, use).command;
+  const undecided = decided || !also.length ? undefined : { command: command && commandShort(file, command.name) };
+  return { rows, rule, also, undecided, path: keys, pending };
 }
 
 /**
@@ -698,7 +769,8 @@ export function AvpPopup(props: PopupProps) {
   // The document defining the grouped AVP the name is read within, whose blocks within it may hold here too.
   const groupedAway = groupedOriginOf(request, use);
   useLayoutEffect(() => demand(groupedAway), [groupedAway]);
-  const { rows: definitionRows, rule } = definitionFacts(site, request, use, defining);
+  const { rows: definitionRows, rule, also, undecided, path, pending } = definitionFacts(site, request, use, declared);
+  useLayoutEffect(() => demand(pending), [pending]);
   const key = definitionRows.length ? keyEntries(definitionRows.map(({ row }) => row)) : [];
   const keyed = definitionRows.find(item => flagTable(item.row).length && !item.flagsShown) ?? definitionRows[0];
   const keyButton =
@@ -715,7 +787,14 @@ export function AvpPopup(props: PopupProps) {
         ?
       </button>
     ) : undefined;
-  const { definition, details, listed, missing } = declared;
+  const { details, missing } = declared;
+  // A row of this document the places go by that is not on the way from here to the definition is another
+  // interface's, named under Also named in and not as a place; a Definition it would be is the way's own.
+  const offPath = (place: Place | undefined) => place?.line !== undefined && !path.has(placeKey(place));
+  const definition = offPath(declared.definition)
+    ? definitionRows.findLast(item => item.row.code !== null)?.place
+    : declared.definition;
+  const listed = offPath(declared.listed) ? undefined : declared.listed;
   const elements = elementFacts(site, request, use, placeRow);
   const rowContext: RowContext = { site, pane, request };
   // A name an interpreted rule reads: the member it is where the rule's path reaches it, in this file.
@@ -805,6 +884,11 @@ export function AvpPopup(props: PopupProps) {
       )}
       {use && <UseContext site={site} pane={pane} request={request} use={use} elements={elements} />}
       <ConstraintFacts site={site} pane={pane} request={request} use={use} inline={props.inline} />
+      {undecided && (
+        <p class="fact-note popup-scope-note">
+          {undecided.command ? words.noTableFor(undecided.command) : words.noCommandHere}
+        </p>
+      )}
       {definitionRows.map((item, index) =>
         use?.kind === 'row' && item.row === use.row ? (
           <RowLine key={index} context={rowContext} item={item} keyButton={item === keyed ? keyButton : undefined} />
@@ -870,6 +954,44 @@ export function AvpPopup(props: PopupProps) {
         </summary>
         <Entries entries={entries} active={active} select={select} />
       </details>
+      <NamedElsewhere context={rowContext} rows={also} />
     </Panel>
+  );
+}
+
+/**
+ * The rows of the documents at hand naming the AVP that are not on the way from where it is read to its definition,
+ * other interfaces' and other documents' tables: closed, apart from what holds here, each a link to its row, as Uses
+ * are to theirs.
+ */
+function NamedElsewhere({ context, rows }: { context: RowContext; rows: TableRow[] }) {
+  if (!rows.length) return null;
+  const { site, request } = context;
+  return (
+    <details class="usage-details popup-named" title={words.alsoNamedTitle}>
+      <summary>
+        <Counted title={words.alsoNamed} count={rows.length} />
+      </summary>
+      <div class="usage-list">
+        {rows.map(item => {
+          const summary = site.summary(item.document);
+          const away = item.document !== request.doc.id && summary ? site.label(summary) : '';
+          const text = [tableOf(item.row), item.applications.join(', '), away].filter(Boolean).join(' · ');
+          return summary ? (
+            <a
+              key={placeKey(item.place)}
+              class="usage-link named-link"
+              href={placeRoute(item.place, request.doc, request.raw)}
+            >
+              {text}
+            </a>
+          ) : (
+            <span key={placeKey(item.place)} class="usage-link named-link">
+              {text}
+            </span>
+          );
+        })}
+      </div>
+    </details>
   );
 }

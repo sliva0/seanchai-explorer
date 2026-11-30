@@ -135,6 +135,14 @@ export const avpPopup = {
   hereRow: (type: string) => `Here: a row of ${type} `,
   /** After a table's name, for the row of a table that applies where the name is read. */
   appliesHere: ' · applies here',
+  /**
+   * Above the rows, where no table of this document is known to apply where the name is read, which rows it shows and
+   * why: read in a command no table is stated for, as `noTableFor("RAR")`, or in none, as in prose or a grouped AVP.
+   */
+  noTableFor: (command: string) =>
+    `No table of this document is stated for ${command}: shown are the definition and the way there; the other rows are under Also named in.`,
+  noCommandHere:
+    'Not read in a command here, so no one table applies: shown are the definition and the way there; the other rows are under Also named in.',
   /** After a table's name, for a row that is a place the AVP is declared at, which no place row repeats: " · Definition". */
   rowRole: (role: string) => ` · ${role}`,
   /**
@@ -187,6 +195,12 @@ export const avpPopup = {
   /** [limit] The toggles over a Grouped AVP's members, and over its uses, each with a count. */
   contents: 'Contents',
   uses: 'Uses',
+  /**
+   * [limit] The toggle over the rows of the documents at hand naming the AVP that do not apply where it is read, other
+   * interfaces' and other documents' tables, with a count; its tooltip.
+   */
+  alsoNamed: 'Also named in',
+  alsoNamedTitle: 'Other tables naming this AVP, which do not apply where it is read here',
   /** The value tables' group, for a screen reader. */
   valueTables: 'Value tables',
   /** [limit] Between Previous and Next: which of the document's uses the popup is at, "Use 3/14". */
@@ -217,6 +231,14 @@ export const commandPopup = {
   elements: 'Elements',
   registry: 'Registry',
   otherDefinitions: 'Other definitions',
+  /** [limit] Registry rows of its code in other documents than this one and the one printing it. */
+  registries: 'Other registries',
+  /**
+   * [limit] The closed toggle over what other documents say of the command, its other prints and registry rows, apart
+   * from this print's facts, with a count; its tooltip.
+   */
+  elsewhere: 'Also named in',
+  elsewhereTitle: 'Other documents printing this command or registering its code, which say nothing of this print',
   /** [limit] A place: a table of the result codes the procedure's answer may carry, a Command Result Codes block. */
   resultCodes: 'Result codes',
   sameName: 'Same name, other command',

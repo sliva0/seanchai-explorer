@@ -86,7 +86,12 @@ public export, TS 29.328 among them for its Information Elements tables of TS 29
 commands, and TS 29.272, TS 29.273 and TS 29.329 for their Interpreted Constraints blocks,
 TS 29.273's with `; Command-Section:`, `; Request-Section:` and `absent` rules. TS 29.272
 and TS 29.273 are the longest, seconds to draw in the unit tests, so a test file booting
-one shares one page among its checks.
+one shares one page among its checks. `tests/fixtures/stand-in-pcc` holds TS 29.061 V19.1.0
+and TS 29.212 V19.1.0, which the fixture lacks, cut to what QoS-Information's popups read: the
+commands printing it, the AVP and Reused AVPs tables' headers and its rows, its Grouped rule and
+the Interpreted Constraints blocks on it, every other line empty. `cut.mjs` there writes them
+again from an export prepare wrote, and `serve.mjs` gives `boot` the index listing them and
+their files.
 
 The site reads a document's structure from the export and never from its text: each
 file's `blocks` give its rules and their members, its AVP tables and registries row by
@@ -257,7 +262,8 @@ companion's, which `baseConstraints` gives and `readersFor` and `commandConstrai
 command's own, and whose print `companionCommand` names from `commands.json`, the popup's
 `Command` place and the `Holds on` line under "Here:" in the procedures document. `absentElsewhere`
 gives an AVP's popup the blocks saying it is never sent in commands other than where it is
-read, one line of links. `ruleKinds` there lists every
+read, one line of links, which `ConstraintFacts` shows only where it is read in no command,
+message or grouped AVP (`useContext` empty): read in one, they are other commands' facts. `ruleKinds` there lists every
 kind the schema has, each as the text prints one and what it says, for `ruleWords` and the
 help, and a test holds it to the schema's list; a kind the export adds later, or a `bits`
 or `members` relation, is said as its line prints it, never refused. A `unique` rule is
@@ -392,7 +398,14 @@ shows plugs in at a few places, each a list or a switch to add to:
   which `showMark` in `document-view.tsx` opens the name's popup or inspector at;
 - what a name's line in it is: a kind of `Use` in `avp-context.ts`'s `useAt`, which
   `UseContext` in `popup/avp.tsx` says under "Here:", with the facts and places it
-  offers drawn beside `elementFacts`; the inspector draws the same components;
+  offers drawn beside `elementFacts`; the inspector draws the same components. A popup says
+  what holds where it was opened, never what the corpus says of the name elsewhere:
+  `definitionFacts` shows this document's rows whose table applies there (`contextMessages`,
+  `commandsBeside`, a table no command stands beside applying everywhere), then the rows the
+  way to the definition passes through, `rowOrigin`, and `followOrigin`'s `path`, each away
+  from the place's own table with what defines it alone (`pathRow`); the other rows of the
+  documents at hand are `NamedElsewhere`'s, closed, and a command's other prints and other
+  documents' registry rows its popup's `command-elsewhere`;
 - a clause's title where the export's says only the type: `sectionTitle` in
   `document-view.tsx`;
 - an index across documents, where a page needs what another document says: derived in

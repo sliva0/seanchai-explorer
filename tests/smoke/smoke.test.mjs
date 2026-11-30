@@ -12,6 +12,9 @@ import { chromium } from 'playwright-core';
 import { standIn, standInSummary } from '../fixtures/stand-in-29336.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
+/** TS 29.061 V19.1.0 and TS 29.212 V19.1.0, stand-ins the fixture lacks: tests/fixtures/stand-in-pcc. */
+const PCC = ['29061-j10', '29212-j10'];
+const pcc = async id => JSON.parse(await readFile(path.join(root, `tests/fixtures/stand-in-pcc/${id}.json`), 'utf8'));
 const dist = path.join(root, '.smoke-dist');
 const executablePath = process.env.CHROMIUM ?? '/usr/bin/chromium';
 const skip = !existsSync(executablePath) && `no browser at ${executablePath}`;
@@ -2329,6 +2332,55 @@ test(
     await page.goBack();
     await page.waitForFunction(() => location.hash.startsWith('#29272-j60'));
     await page.locator('.dad-line[data-line="6394"]').waitFor();
+    await done();
+  },
+);
+
+test(
+  "TS 29.061's SGmb RAR: QoS-Information's popup shows its row and TS 29.212's definition, the other tables apart and closed",
+  { skip },
+  async () => {
+    // Neither is in the fixture: stand-ins cut from a real export serve them.
+    const { page, done } = await open('#29061-j10/20.4.1', {}, async page => {
+      await page.route('**/data/index.json', async route => {
+        const response = await route.fetch();
+        const index = await response.json();
+        const summaries = await Promise.all(
+          PCC.map(async id => {
+            const { lines: _lines, blocks: _blocks, sections: _sections, bases: _bases, ...summary } = await pcc(id);
+            return { ...summary, path: `documents/${id}.json` };
+          }),
+        );
+        await route.fulfill({ response, json: { ...index, documents: [...index.documents, ...summaries] } });
+      });
+      for (const id of PCC)
+        await page.route(`**/data/documents/${id}.json`, async route => route.fulfill({ json: await pcc(id) }));
+    });
+    const name = page.locator('.dad-line[data-line="1112"] [data-avp="QoS-Information"]');
+    await name.scrollIntoViewIfNeeded();
+    await name.click({ button: 'right' });
+    const popup = page.locator('.avp-popup');
+    // Drawn again once TS 29.212 has loaded, with its row.
+    await popup.locator('.popup-row-title', { hasText: 'AVP Table 5.3.0.1' }).waitFor();
+    const titles = await popup
+      .locator('.popup-row-title')
+      .evaluateAll(nodes => nodes.map(node => node.querySelector('a').textContent + node.childNodes[1].textContent));
+    assert.deepEqual(titles, ['Reused AVPs 20.5.1 · SGmb', 'AVP Table 5.3.0.1 · Gx · TS 29.212']);
+    assert.match(await popup.locator('.popup-row-title').first().textContent(), /· Reused · applies here/);
+    assert.equal(await popup.locator('.popup-row').nth(1).locator('.popup-facts').count(), 0, 'no Gx marks');
+    assert.equal(await popup.locator('.popup-also').count(), 0);
+    const named = popup.locator('.popup-named');
+    assert.equal(await named.locator('summary').textContent(), 'Also named in 3');
+    assert.equal(await named.locator('.named-link').first().isVisible(), false, 'closed');
+    await named.locator('summary').click();
+    assert.deepEqual(await named.locator('.named-link').allTextContents(), [
+      'Reused AVPs 5a.4.0.1 · Gxx · TS 29.212',
+      'Reused AVPs 5b.4.0.1 · Sd · TS 29.212',
+      'Reused AVPs E.6.4.1.1 · S15 · TS 29.212',
+    ]);
+    await named.locator('.named-link').nth(1).click();
+    await page.waitForFunction(() => location.hash.startsWith('#29212-j10/5b.4.0'));
+    await page.locator('.target-line[data-line="1975"]').waitFor();
     await done();
   },
 );

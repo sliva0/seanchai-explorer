@@ -1839,11 +1839,21 @@ mark {
   gap: var(--space-1);
   min-height: 0;
 }
-.popup-uses:not([open]) {
+.popup-uses:not([open]),
+.popup-named:not([open]) {
   flex: none;
 }
-.popup-uses summary {
+.popup-uses summary,
+.popup-named summary {
   cursor: pointer;
+}
+/* The rows naming the AVP elsewhere: links, set apart from what holds where it is read. */
+.popup-named {
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--ui-divider);
+}
+.named-link {
+  text-decoration: none;
 }
 .usage-list {
   min-height: 0;

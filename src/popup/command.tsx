@@ -13,7 +13,7 @@ import {
   tablePlace,
   tablesOf,
 } from '../command-places.ts';
-import type { Command } from '../command-places.ts';
+import type { CodeRow, Command } from '../command-places.ts';
 import { commandKey, isRequest } from '../commands.ts';
 import type { CommandRef } from '../commands.ts';
 import { tablePlace as elementsPlace } from '../element-places.ts';
@@ -196,35 +196,40 @@ export function CommandPopup(props: PopupProps & { command: CommandRef }) {
       ),
     );
   }
-  rows.push(
-    ...registryRows(ref, file, doc, index).map(row => {
-      const place = rowPlace(row, doc);
-      return placeRow(
-        words.registry,
-        'place-registry',
-        place,
-        [row.document === doc.id ? '' : label(place), row.section].filter(Boolean).join(' · '),
-        { document: row.document, table: row.table },
-      );
-    }),
-  );
+  // The registry rows of its code in this document and the one printing it, and those saying it is defined there; the
+  // other documents' rows, registering the code for another document's print, go under Also named in.
+  const registryRow = (row: CodeRow) => {
+    const place = rowPlace(row, doc);
+    return placeRow(
+      words.registry,
+      'place-registry',
+      place,
+      [row.document === doc.id ? '' : label(place), row.section].filter(Boolean).join(' · '),
+      { document: row.document, table: row.table },
+    );
+  };
+  const registry = registryRows(ref, file, doc, index);
+  const own = (row: CodeRow) =>
+    !command || row.document === doc.id || row.document === command.document || row.defined.includes(command.document);
+  rows.push(...registry.filter(own).map(registryRow));
+  // Where else the command is printed, and its code registered: other documents' facts, not this print's.
+  const elsewhere: ComponentChild[] = [];
+  let awayCount = 0;
   const otherRow = (other: Command, className: string, mark = '') => {
     const place = blockPlace(other, doc);
     return placeRow(`${mark}${label(place)}`, className, place, difference(other, command));
   };
   if (command) {
     const { same, differing } = definitionsOf(command, all);
-    rows.push(
-      ...group(
-        words.otherDefinitions,
-        'popup-others',
-        same.map(other => otherRow(other, 'place-other')),
-      ),
-      ...group(
-        words.sameName,
-        'popup-differing',
-        differing.map(other => otherRow(other, 'place-other place-differs', '≠ ')),
-      ),
+    const shown = (items: (ComponentChild | undefined)[]) => items.filter(item => item !== undefined);
+    const sameRows = shown(same.map(other => otherRow(other, 'place-other')));
+    const differingRows = shown(differing.map(other => otherRow(other, 'place-other place-differs', '≠ ')));
+    const registryAway = shown(registry.filter(row => !own(row)).map(registryRow));
+    awayCount = sameRows.length + differingRows.length + registryAway.length;
+    elsewhere.push(
+      ...group(words.otherDefinitions, 'popup-others', sameRows),
+      ...group(words.sameName, 'popup-differing', differingRows),
+      ...group(words.registries, 'popup-registries', registryAway),
     );
   } else {
     const printed = all.filter(other => other.code === ref.code && isRequest(other) === ref.request);
@@ -265,6 +270,14 @@ export function CommandPopup(props: PopupProps & { command: CommandRef }) {
         />
       )}
       {kept.length > 0 && <div class="popup-places command-places">{kept}</div>}
+      {elsewhere.length > 0 && (
+        <details class="usage-details popup-named command-elsewhere" title={words.elsewhereTitle}>
+          <summary>
+            <Counted title={words.elsewhere} count={awayCount} />
+          </summary>
+          <div class="popup-places command-places">{elsewhere}</div>
+        </details>
+      )}
     </Panel>
   );
 }

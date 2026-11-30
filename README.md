@@ -61,7 +61,7 @@ also the E bit against the Result-Code or a DiameterIdentity's character no host
 |---|---|
 | Click | its Details or its definition, as "Click goes to" in the document toolbar says (Details unless changed), in the source pane alone, which opens if it was switched off; where the pane cannot show the source, what the name is, in the pane; with "Click shows uses" on, where it is used |
 | Alt-click | the same place in the text and the pane; on the Grouped rule a document prints for an AVP it reuses from another, the definition in that document |
-| Right-click | where it is used, and every place it is declared but the one opened on, each offering `Jump to`, which moves the text and the pane, and `Show in source`, which moves the pane alone and opens it if hidden: `Definition`, `Reused`, `Rule` and `Details` (see below); for a command, what it is, where else it is printed and its Information Elements tables, each place offering the same two; for a member a table describes, its element, category and row, and for the row its member; for an AVP, the interpreted constraints that hold where it is read, which a click on the ¶ beside its line opens too, and the rules on other AVPs that read it there; for a command, those of its constraints its lines cannot show, as an AVP never sent in it |
+| Right-click | where it is used, and every place it is declared but the one opened on, each offering `Jump to`, which moves the text and the pane, and `Show in source`, which moves the pane alone and opens it if hidden: `Definition`, `Reused`, `Rule` and `Details` (see below), and the rows on the way from where it is read to its definition, every other table naming it closed under `Also named in`; for a command, what it is and its Information Elements tables, each place offering the same two, where else it is printed closed under `Also named in`; for a member a table describes, its element, category and row, and for the row its member; for an AVP, the interpreted constraints that hold where it is read, which a click on the ¶ beside its line opens too, and the rules on other AVPs that read it there, and where it is read in no command the commands it is never sent in; for a command, those of its constraints its lines cannot show, as an AVP never sent in it |
 | Ctrl-, Shift- or Cmd-click | the browser's |
 | `; Section:`, `; Page:` or `; Table:` in a block header | that place in the source document, a `; Table:` its table's caption |
 | `; Command-Section:` in an Information Elements or Interpreted Constraints header | the section printing the command the block is about |
@@ -106,14 +106,27 @@ the table's second column, its match selected; a line gone to in another documen
 to the row or member it is once that document has loaded; a row's flags and From, its table a link to the
 row and `Show in source`; a command's application id where its header prints none, the
 clause it is from a link. An Information Elements table's rows print no condition: their
-Description cell stays in the document, which `Show in source` opens at the table. What
-several tables say alike is said once: the row that applies where the name is read comes
-first, then this document's, and a row saying all of what a row above it says is not shown,
-named under that one, `Also in AVP Table 6.3.0.1 · TS 29.229`; a row giving the same flags
-beside cells of its own shows those cells alone, its table named under the first, `Same
-flags in AVP Table 7.1.0.1`; flags that differ from those of the first row giving flags are
-shown, with how, `Flags differ from AVP Table 6.3.1, which applies here: M not stated in
-this table, must not be set in that one`.
+Description cell stays in the document, which `Show in source` opens at the table.
+
+A popup shows what holds where it was opened, the rows on the way from there to the
+definition. First this document's rows applying there: the row opened on, or those of a
+table whose commands the command read in is among, as TS 29.061's Reused AVPs 20.5.1 for
+SGmb's RAR, or beside which no command stands, as an RFC's for the whole document, each with
+all its cells, `applies here`. Then each row the way passes through in a document reused from,
+its From alone, and the row giving the AVP its code, with what defines it alone, its flags:
+its marks of one interface's use, as TS 29.212's Acc-Type and Applicability for Gx, are shown
+only where it is that interface's own table read there. Every other row of the documents at
+hand naming the AVP, another interface's table of this document or of the one defining it,
+as TS 29.212's Gxx, Sd and S15 tables in TS 29.061's popup, is under `Also named in`, closed
+under Uses, each a link to its row. Where no table of this document is known to apply, read
+in no command, as on a Grouped rule's head, in prose or within a grouped AVP, or in a command
+no table stands for, the way starts at the row its places go by, and a line above the rows
+says so. What the rows on the way say alike is said once: a row saying all of what a row
+above it says is not shown, named under that one, `Also in AVP Table 6.3.0.1 · TS 29.229`; a
+row giving the same flags beside cells of its own shows those cells alone, its table named
+under the first, `Same flags in AVP Table 7.1.0.1`; flags that differ from those of the first
+row giving flags are shown, with how, `Flags differ from AVP Table 6.3.1, which applies here:
+M not stated in this table, must not be set in that one`.
 
 A popup says nothing the place it was opened on prints: on a Grouped AVP's rule, no
 Contents, which the rule's lines print, and no Rule; on a table's row, its flags in one
@@ -153,9 +166,10 @@ A command is a name too: its name and abbreviation in its `; Type: Message` bloc
 Command Codes registry row's two halves, and a per-command column of an AVP table, as TS
 32.299's ACR to CCA. Its definition is its block, a registry half's the block of its code
 in the document the row cites; it has no Details. Its popup says what its header does
-and where its application id comes from, and offers the other half, its registry row,
-every other document printing it, and apart from them those printing its name for
-another command.
+and where its application id comes from, and offers the other half and its registry rows,
+this document's, its print's document's and those saying it is defined there; every other
+document printing it, apart from them those printing its name for another command, and
+other documents' registry rows of its code are under `Also named in`, closed.
 
 An `Information Elements` block is a specification's table of a command's information
 elements, the AVP each maps to and its category: M mandatory, C conditional, O optional,
@@ -331,13 +345,15 @@ table 10.1 does of dozens in each of its own commands, they are one line of the 
 "never sent in CER: Acct-Interim-Interval, Accounting-Realtime-Required, …", and one of the
 popup, its AVPs links to their definitions, the first eight shown and `and 19 more` the
 rest, with `From` the first block of each clause they are in; the folded heading counts
-them, `Interpreted 27  27 never sent`. An AVP's own popup says in one line the commands
-blocks of its document say it is never sent in, other than where it is read, `never sent in:
+them, `Interpreted 27  27 never sent`. An AVP's own popup, opened where it is read in no
+command, message or grouped AVP, on its row, its rule's head or in prose, says in one line the
+commands blocks of its document say it is never sent in, `never sent in:
 CER, CEA, DPR, DPA, DWR, DWA, RAA, ASR and 3 more`, each a link to its block, a command
 named twice with its print's clause, `DER (5.2.2.1.1)`, and the heading counts them,
 `11 never sent`; its Uses name the command of each such block, `10.1 · in CER · ; AVP:
 Acct-Interim-Interval`; a block saying it is never sent in every answer is `every answer`
-there. A block of a document with one edition, an RFC's,
+there. Read in a command, those are other commands' facts, and the popup leaves them to its
+Uses. A block of a document with one edition, an RFC's,
 names no `; Versions:`, and nothing reads it. An `encoding element` rule names another document's
 element, a clause of one letter as an annex, "encoded as TS 29.228 Annex E “IMSSubscription”"
 (TS 29.229's User-Data); where the corpus holds that document, its name links to it, to the clause where it

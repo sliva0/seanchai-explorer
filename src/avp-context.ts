@@ -226,6 +226,19 @@ export const otherCells = (row: AvpRow): [string, string][] =>
     .filter(([column]) => !hiddenColumns.has(column) && !(column === 'M-bit' && mBit(row)))
     .map(([column, value]) => [column, cellText(value)]);
 
+/** The columns naming the document a row's AVP is defined in: what a row reusing it says of the way there. */
+const originColumns = new Set(['Name', 'From', 'Defined-In']);
+
+/**
+ * A row as a popup shows it on the way from where a name is read to its definition, away from that place's own
+ * table: a row giving the AVP its code with what defines it alone, its identity and flags, its marks for one
+ * interface's use left out; a row reusing it with where from alone. The rows of the place's own table keep all.
+ */
+export function pathRow(row: AvpRow): AvpRow {
+  const keep = row.code !== null ? hiddenColumns : originColumns;
+  return { ...row, cells: row.cells.filter(([column]) => keep.has(column)) };
+}
+
 /** Whether a row says anything the popup shows beyond the identity line. */
 export const rowSaysMore = (row: AvpRow) => flagRules(row).length > 0 || otherCells(row).length > 0;
 

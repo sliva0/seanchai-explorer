@@ -4,7 +4,7 @@
 // holds no TS 29.336, so a test that needs it serves a stand-in of its AVP table and clause.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { followOrigin } from '../../src/avp-places.ts';
+import { followOrigin, rowOrigin } from '../../src/avp-places.ts';
 import { standIn, standInSummary } from '../fixtures/stand-in-29336.mjs';
 import { absent, boot, click, factText, popupOf, present, readFixture, rightClick, settle } from './helpers.mjs';
 
@@ -72,22 +72,53 @@ test('a reused row follows its From to the definition, through a document reusin
     known: id => id in files,
     edition: reference => (reference === 'TS3' ? 'c' : undefined),
   });
-  assert.deepEqual(followOrigin({ document: 'b', section: '9' }, 'X', resolve()), {
-    place: { document: 'c', target: { document: 'c', section: '9', name: 'X' } },
-  });
+  assert.deepEqual(
+    followOrigin({ document: 'b', section: '9' }, 'X', resolve()),
+    {
+      place: { document: 'c', target: { document: 'c', section: '9', name: 'X' } },
+      path: [
+        { document: 'b', line: 0 },
+        { document: 'c', line: 0 },
+      ],
+    },
+    'the rows passed on the way, the reusing one and then the defining one',
+  );
   assert.deepEqual(
     followOrigin({ document: 'b', section: '9' }, 'X', resolve({ a: files.a })),
-    { place: { document: 'b', target: { document: 'b', section: '9', name: 'X' } }, pending: 'b' },
+    { place: { document: 'b', target: { document: 'b', section: '9', name: 'X' } }, pending: 'b', path: [] },
     'as far as the documents loaded go, and the one to load next',
   );
   const loop = { a: files.a, b: row('b', { document: 'a', text: 'TS1' }) };
   assert.equal(followOrigin({ document: 'a', section: '9' }, 'X', resolve(loop)).place.document, 'a', 'no loop');
-  assert.deepEqual(followOrigin({ document: 'z', section: '9' }, 'X', resolve(), 'TS9'), { missing: 'TS9' });
+  assert.deepEqual(followOrigin({ document: 'z', section: '9' }, 'X', resolve(), 'TS9'), { missing: 'TS9', path: [] });
   assert.equal(
     followOrigin({ document: 'z', section: '9' }, 'X', resolve(), 'TS3').place.document,
     'c',
     'another edition of the reference where the build lacks the one linked',
   );
+  // From a row of the file at hand: the rows after it on the way, none for the row giving the code.
+  const rowOf = (file, line = 0) => {
+    const { type, section, fields, columns } = file.blocks[0];
+    const row = file.blocks[0].rows.find(item => item.line === line);
+    const cells = columns.map((column, at) => [column, row.cells[at]]);
+    return { type, name: 'X', section, table: fields.Table ?? null, cells, line, code: row.code ?? null };
+  };
+  assert.deepEqual(rowOrigin(files.a, 'a', rowOf(files.a), resolve()).path, [
+    { document: 'b', line: 0 },
+    { document: 'c', line: 0 },
+  ]);
+  assert.deepEqual(rowOrigin(files.c, 'c', rowOf(files.c), resolve()), { path: [] }, 'the definition itself');
+  // A table reusing it from its own document, as TS 29.212's Sd table its Gx definition: that document's row.
+  const own = row('d');
+  own.lines.push({
+    tokens: [
+      { avp: 'X', source: { section: '1', row: true }, target: { document: 'd', section: '2' }, text: 'X' },
+      { text: ' ' },
+      { text: 'TS4', target: { document: 'd', section: '2', name: 'X' } },
+    ],
+  });
+  const reuse = { type: 'Reused AVPs', name: 'X', section: '3', table: null, cells: [], line: 1, code: null };
+  assert.deepEqual(rowOrigin(own, 'd', reuse, resolve()), { path: [{ document: 'd', line: 0 }] });
 });
 
 test("a reused AVP's popup lists where it is declared, each one click away, and says a definition the build lacks", async () => {

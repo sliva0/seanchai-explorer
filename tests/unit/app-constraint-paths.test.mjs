@@ -192,29 +192,10 @@ test("TS 29.273: an AVP a command's body admits only through * [ AVP ], and the 
     });
 
     await t.test(
-      "an AVP's popup says in one line the commands it is never sent in, each named once or with its clause, and its uses in them",
+      "read in a command, an AVP's popup leaves out the other commands it is never sent in, which its uses still name",
       async () => {
         const popup = await popupOf(page, nameOn(document, 'Auth-Session-State', STA_AUTH_SESSION_STATE));
-        const links = [...popup.querySelectorAll('.popup-constraints .constraint-command')];
-        assert.equal(links.length, 8, 'the first eight, then the rest on a click');
-        const more = popup.querySelector('.popup-constraints .constraint-more');
-        present(more);
-        assert.match(more.textContent, /^and \d+ more$/);
-        assert.equal(
-          links[0].textContent,
-          'DER (4.2.2.1.1)',
-          "DER is never sent in four applications: its print's clause",
-        );
-        assert.equal(links[0].getAttribute('href'), '#29273-j20/4.2.4?line=1831');
-        assert.equal(links[0].title, 'Never sent in DER: the block in 4.2.4');
-        assert.match(
-          popup.querySelector('.popup-constraints .constraint-words').textContent,
-          /^never sent in: DER \(4\.2\.2\.1\.1\), DEA \(4\.2\.2\.1\.2\), .* and \d+ more$/,
-        );
-        assert.match(popup.querySelector('.constraints-title').textContent, /\d+ never sent$/);
-        click(page, more);
-        await settle();
-        assert.ok(popup.querySelectorAll('.popup-constraints .constraint-command').length > 20);
+        absent(popup.querySelector('.popup-constraints .constraint-command'), "other commands' facts");
         assert.ok(
           texts(popup, '.popup-uses .usage-link').some(text =>
             text.startsWith('5.2.4 · in DER · ; AVP: Auth-Session-State'),
@@ -231,6 +212,51 @@ test("TS 29.273: an AVP a command's body admits only through * [ AVP ], and the 
       assert.match(link(S6B_BLOCK + 4, '9.2.2.2.2').getAttribute('href'), /^#29273-j20\/9\.2\.2\.2\.2/);
       assert.match(link(S6B_BLOCK + 5, '9.2.2.2.1').getAttribute('href'), /^#29273-j20\/9\.2\.2\.2\.1/);
     });
+  } finally {
+    await page.close();
+  }
+});
+
+/** TS 29.273 with a line of prose naming Auth-Session-State, read in no command, at the end of its text. */
+const proseMention = (path, data) => {
+  if (path !== 'data/documents/29273-j20.json') return data;
+  const name = {
+    text: 'Auth-Session-State',
+    avp: 'Auth-Session-State',
+    target: { document: 'rfc6733', section: '8.11' },
+  };
+  const line = { section: '11.1.2.1.1', tokens: [{ text: 'The ' }, name, { text: ' AVP.\n' }] };
+  return { ...data, lines: [...data.lines, line] };
+};
+
+test("read in no command, an AVP's popup says in one line the commands it is never sent in, each named once or with its clause", async () => {
+  const page = await boot({ hash: '#29273-j20/5.2.2.1.2', transform: proseMention });
+  const { document } = page;
+  try {
+    const last = [...document.querySelectorAll('.dad-line')].at(-1);
+    const popup = await popupOf(page, last.querySelector('[data-avp="Auth-Session-State"]'));
+    const links = [...popup.querySelectorAll('.popup-constraints .constraint-command')];
+    assert.equal(links.length, 8, 'the first eight, then the rest on a click');
+    const more = popup.querySelector('.popup-constraints .constraint-more');
+    present(more);
+    assert.match(more.textContent, /^and \d+ more$/);
+    assert.equal(links[0].textContent, 'DER (4.2.2.1.1)', "DER is never sent in four applications: its print's clause");
+    assert.equal(links[0].getAttribute('href'), '#29273-j20/4.2.4?line=1831');
+    assert.equal(links[0].title, 'Never sent in DER: the block in 4.2.4');
+    assert.match(
+      popup.querySelector('.popup-constraints .constraint-words').textContent,
+      /^never sent in: DER \(4\.2\.2\.1\.1\), DEA \(4\.2\.2\.1\.2\), .* and \d+ more$/,
+    );
+    assert.match(popup.querySelector('.constraints-title').textContent, /\d+ never sent$/);
+    click(page, more);
+    await settle();
+    assert.ok(popup.querySelectorAll('.popup-constraints .constraint-command').length > 20);
+    assert.ok(
+      texts(popup, '.popup-uses .usage-link').some(text =>
+        text.startsWith('5.2.4 · in DER · ; AVP: Auth-Session-State'),
+      ),
+      texts(popup, '.popup-uses .usage-link').join('\n'),
+    );
   } finally {
     await page.close();
   }

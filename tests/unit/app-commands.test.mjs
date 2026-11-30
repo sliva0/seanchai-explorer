@@ -1,7 +1,18 @@
 // Command names and their popups.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boot, click, commandNames, frameSrc, identities, paneAt, popupOf, settle } from './helpers.mjs';
+import {
+  absent,
+  boot,
+  click,
+  commandNames,
+  frameSrc,
+  identities,
+  paneAt,
+  popupOf,
+  present,
+  settle,
+} from './helpers.mjs';
 
 const placeRows = (popup, selector) =>
   [...popup.querySelectorAll(selector)].map(row => [...row.children].map(node => node.textContent));
@@ -166,6 +177,11 @@ test("self-hosted: a command's popup lists its registry row and every other docu
     const { document, window } = page;
     const popup = await popupOf(page, commandNames(document, '265 answer')[0]);
     assert.deepEqual(groupTitles(popup), ['Other definitions 2', 'Same name, other command 1']);
+    const elsewhere = popup.querySelector('.command-elsewhere');
+    present(elsewhere, "other documents' prints, apart from this print's facts");
+    assert.equal(elsewhere.open, false, 'closed');
+    assert.equal(elsewhere.querySelector('summary').textContent, 'Also named in 3');
+    absent(elsewhere.querySelector('.place-registry'), 'the registry row saying it is defined here is its own');
     assert.deepEqual(placeRows(popup, '.place-registry'), [
       ['Registry:', 'TS 29.217 · 5.1 · table 5.1/1', 'Jump to', 'Show in source'],
     ]);

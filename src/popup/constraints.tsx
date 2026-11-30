@@ -63,7 +63,7 @@ const homeOf = (doc: Document, item: ConstraintBlock) => (item.home as Document 
  * Where a use reads its name: in the command or grouped AVP of its block, or wherever; a name an interpreted rule reads
  * where its path reaches it, a member of the grouped AVP before it or of the request.
  */
-function useContext(file: DadFile, use: Use | undefined): ReadContext {
+export function useContext(file: DadFile, use: Use | undefined): ReadContext {
   if (!use || use.kind === 'head' || use.kind === 'row') return {};
   if (use.kind === 'member') return blockContext(file, blockAt(file, use.rule.line));
   if (use.kind === 'element') return elementRowContext(use.block, use.row, blockContext(file, use.block));
@@ -944,7 +944,11 @@ export function ConstraintFacts({
     .map(item => ({ doc: homeOf(request.doc, item), item, on: true }));
   const members = admittedHere(site, request, use);
   const all = [...found, ...readers, ...members];
-  const absent = absentElsewhere(request, found);
+  // The commands it is never sent in are other commands' facts where it is read in one, or within a grouped AVP or in
+  // a message: said only where it is read in none, on its row, its rule's head, a block on it for everywhere, in prose.
+  const context = useContext(request.file, use);
+  const anywhere = !context.command && !context.within && !context.message;
+  const absent = anywhere ? absentElsewhere(request, found) : [];
   if (!all.length && !absent.length) return null;
   const placeRow = placeRows(site, pane, { ...request, raw: false });
   return (

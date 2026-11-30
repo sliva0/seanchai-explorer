@@ -117,6 +117,14 @@ export interface Origin {
   place?: Place;
   pending?: string;
   missing?: string;
+  /** The rows passed on the way, the row followed through in each document reached, the defining one last. */
+  path?: PathRow[];
+}
+
+/** A row of an AVP table on the way from a name to its definition: its document and line. */
+export interface PathRow {
+  document: string;
+  line: number;
 }
 
 /** A row's cell naming another document than its own, with the place it links to, if any: none where it names no document the corpus has. */
@@ -142,26 +150,50 @@ export function followOrigin(
   resolve: Resolver,
   printed?: string,
   seen: Set<string> = new Set(),
+  path: PathRow[] = [],
 ): Origin {
   let document = target.document;
   if (!resolve.known(document)) {
     const other = printed ? resolve.edition(printed) : undefined;
-    if (!other) return { missing: printed ?? document };
+    if (!other) return { missing: printed ?? document, path };
     document = other;
   }
   const clause: Place = { document, target: { document, section: target.section, name } };
-  if (seen.has(document)) return { place: clause };
+  if (seen.has(document)) return { place: clause, path };
   seen.add(document);
   const file = resolve.held(document);
-  if (!file) return { place: clause, pending: document };
+  if (!file) return { place: clause, pending: document, path };
   // The clause the link names is the definition, as a link's is, unless that document only reuses the AVP in turn.
   const row = definingRow(file, name);
-  if (!row || (row.type === 'AVP Table' && row.code !== null)) return { place: clause };
+  if (row) path.push({ document, line: row.line });
+  if (!row || (row.type === 'AVP Table' && row.code !== null)) return { place: clause, path };
   const nameToken = file.lines[row.line]?.tokens.find(token => token.avp === name) as ValueToken | undefined;
   const next = nameToken && originCell(file.lines[row.line], nameToken, document);
-  if (!next?.target) return { place: clause };
-  const further = followOrigin(next.target, next.target.name ?? name, resolve, next.text, seen);
-  return further.place || further.missing ? further : { place: clause };
+  if (!next?.target) return { place: clause, path };
+  const further = followOrigin(next.target, next.target.name ?? name, resolve, next.text, seen, path);
+  return further.place || further.missing ? further : { place: clause, path };
+}
+
+/**
+ * The rows after `row`, a row of `file`, of document `document`, on the way to its AVP's definition: none for a row
+ * giving the AVP its code; for one naming another document, by its origin cell or else its name's link, the row it is
+ * followed through there and on (`followOrigin`), as far as the documents loaded go; for one naming its own document,
+ * as TS 29.212's Sd table names its Gx definition, that document's row giving the code.
+ */
+export function rowOrigin(file: DadFile, document: string, row: AvpRow, resolve: Resolver): Origin {
+  if (row.type === 'AVP Table' && row.code !== null) return { path: [] };
+  const line = file.lines[row.line];
+  const nameToken = line?.tokens.find(token => token.avp === row.name) as ValueToken | undefined;
+  if (!line || !nameToken) return { path: [] };
+  const next = originCell(line, nameToken, document);
+  if (next?.target) return followOrigin(next.target, next.target.name ?? row.name, resolve, next.text);
+  const link = nameToken.target;
+  if (link && link.document !== document && resolve.known(link.document))
+    return followOrigin(link, link.name ?? row.name, resolve);
+  const own = definingRow(file, row.name);
+  return own && own.line !== row.line && own.type === 'AVP Table' && own.code !== null
+    ? { path: [{ document, line: own.line }] }
+    : { path: [] };
 }
 
 interface Row {
@@ -213,7 +245,7 @@ export function namePlaces(
   doc: Pick<Document, 'id'>,
   resolve?: Resolver,
   file?: DadFile,
-): { definition?: Place; details?: Place; listed?: Place; pending?: string; missing?: string } {
+): { definition?: Place; details?: Place; listed?: Place; pending?: string; missing?: string; path?: PathRow[] } {
   const { rows, anchors } = fileIndex(lines);
   const listed = rows.get(token.avp ?? '')?.filter(row => sameTarget(row.token, token)) ?? [];
   const row = listed.find(other => other.token.details) ?? listed[0];
@@ -246,13 +278,14 @@ export function namePlaces(
   if (rowPlace && (fromCell?.target || fromText) && resolve) {
     const origin = fromCell?.target
       ? followOrigin(fromCell.target, fromCell.target.name ?? name ?? '', resolve, fromCell.text)
-      : { missing: fromText };
+      : ({ missing: fromText } as Origin);
     return {
       ...(origin.place ? { definition: origin.place } : {}),
       ...(detailsPlace ? { details: detailsPlace } : {}),
       listed: rowPlace,
       ...(origin.pending ? { pending: origin.pending } : {}),
       ...(origin.missing ? { missing: origin.missing } : {}),
+      ...(origin.path ? { path: origin.path } : {}),
     };
   }
   if (token.target && (token.target.document !== doc.id || !row)) {
@@ -261,12 +294,13 @@ export function namePlaces(
     const origin =
       resolve && token.target.document !== doc.id && resolve.known(token.target.document)
         ? followOrigin(target, name ?? '', resolve)
-        : { place: { document: token.target.document, target } };
+        : ({ place: { document: token.target.document, target } } as Origin);
     return {
       ...(origin.place ? { definition: origin.place } : {}),
       ...(detailsPlace ? { details: detailsPlace } : {}),
       ...(origin.pending ? { pending: origin.pending } : {}),
       ...(origin.missing ? { missing: origin.missing } : {}),
+      ...(origin.path ? { path: origin.path } : {}),
     };
   }
   definition = rowPlace;
