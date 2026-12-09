@@ -9,6 +9,7 @@ import test from 'node:test';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { rfcPages } from '../../src/rfc-text.ts';
 import { SCHEMA_VERSION } from '../../src/types.ts';
+import { wiresharkPage } from '../../src/text/wireshark.ts';
 import { hasCommand } from '../../scripts/seanchai.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -133,11 +134,22 @@ const pluginSkip =
   hasCommand('wireshark-plugin') !== true &&
   'the seanchai the build runs has no wireshark-plugin command';
 
-/** The plugin the last build shipped has the one line the Wireshark page rewrites, and says what made it. */
+/**
+ * The plugin the last build shipped has the one line the Wireshark page rewrites, and says what made it; the fields
+ * and the reasons a rule is not checked that the page lists are the plugin's, in its order.
+ */
 async function checkPlugin() {
   const text = await readFile(path.join(dist, 'plugin/seanchai_diameter.lua'), 'utf8');
   assert.equal(text.match(/^local EXPLORER = "[^"\\]*" -- seanchai:explorer$/gm)?.length, 1);
   assert.match(text, /^-- seanchai:versions seanchai \S+, corpus \S+$/m);
+  assert.match(text, /ProtoField\.uint32\("seanchai\.unchecked",/);
+  assert.match(text, /ProtoField\.string\("seanchai\.unchecked\.reason",/);
+  const order = text.match(/^local REASON_ORDER = \{([^}]*)\}/m);
+  assert.ok(order, 'the plugin names its reasons in REASON_ORDER');
+  assert.deepEqual(
+    [...order[1].matchAll(/"([^"]+)"/g)].map(match => match[1]),
+    Object.keys(wiresharkPage.reasons),
+  );
 }
 
 test('the public build ships the Wireshark plugin', { skip: pluginSkip }, async () => {

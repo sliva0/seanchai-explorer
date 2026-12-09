@@ -2024,7 +2024,7 @@ test(
           assert.deepEqual(layout.blocks[selector], layout.column, `${what}: ${selector}`);
         if (hash === '#wireshark') {
           assert.ok(layout.scrolls, `${what}: the page is taller than the window, scrolled by #content`);
-          assert.deepEqual(layout.tablesWider, [0, 0], `${what}: neither table scrolls sideways`);
+          assert.deepEqual(layout.tablesWider, [0, 0, 0], `${what}: no table scrolls sideways`);
         }
         await done();
       }
@@ -2150,8 +2150,8 @@ test("the Wireshark page's tables: no column narrower than its heading", { skip 
     const { page, done } = await open('#wireshark', { viewport });
     await page.waitForSelector('table.plugin-folders');
     const tables = ['table.plugin-folders'];
-    // Under 760 pixels the findings' rows stack under no headings.
-    if (viewport.width > 760) tables.push('table.plugin-findings');
+    // Under 760 pixels the findings' rows, and the reasons a rule is not checked, stack under no headings.
+    if (viewport.width > 760) tables.push('table.plugin-findings:not(.plugin-unchecked)', 'table.plugin-unchecked');
     for (const table of tables) assertHeadingsApart(await tableHeadings(page, table), `${table} at ${viewport.width}`);
     await done();
   }

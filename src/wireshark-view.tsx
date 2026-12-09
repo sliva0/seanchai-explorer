@@ -332,6 +332,35 @@ export function WiresharkView({ site }: { site: Site }) {
           </table>
         </div>
         <p>
+          {words.unchecked}
+          <code>seanchai.unchecked</code>
+          {words.uncheckedCount}
+          <code>seanchai.unchecked.reason</code>
+          {words.uncheckedReason}
+          <code>untyped: 2</code>
+          {words.uncheckedEnd}
+        </p>
+        <div class="plugin-table">
+          <table class="plugin-findings plugin-unchecked" aria-label={words.uncheckedReasons}>
+            <thead>
+              <tr>
+                <th>{words.reason}</th>
+                <th>{words.meaning}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(words.reasons).map(([reason, meaning]) => (
+                <tr key={reason}>
+                  <th>
+                    <code>{reason}</code>
+                  </th>
+                  <td>{meaning}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
           {words.runs}
           <code>tshark -r capture.pcap -X lua_script:seanchai_diameter.lua -Y "seanchai.errors {'>'} 0"</code>
           {'.'}

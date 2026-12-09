@@ -49,7 +49,12 @@ error `seanchai.violation`, a warning `seanchai.warning`, a note `seanchai.note`
 interpreted constraint broken a note too, under `seanchai.interpreted`, and one broken in
 another print of the command that reads the message as well, which the plugin shows after the
 findings under "Also read as" and does not count, a Chat under `seanchai.other_interpreted`,
-the messages with one `seanchai.other_reading`, each in a line of its own; which print a
+the messages with one `seanchai.other_reading`, each in a line of its own. Under the findings
+it says what the plugin could not check: `seanchai.unchecked` counts the rules and flags
+resting on what it could not read, which make no finding, and `seanchai.unchecked.reason` gives each reason with its count, `untyped: 2`, the
+reasons in a table, from `truncated`, beyond the octets the capture holds, to `flag-scope`, an
+M or P bit the command's document leaves undecided there, the build test holding its rows to
+the plugin's own list. Which print a
 message several read is held to, and the plugin's counters, are left to Seanchaí's own
 documentation.
 

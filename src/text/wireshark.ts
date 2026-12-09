@@ -31,6 +31,31 @@ export const wiresharkPage = {
       reports: 'Interpreted constraints broken in another print of the command, under "Also read as"; not counted.',
     },
   },
+  /**
+   * Under the findings table, around the fields counting the rules not checked, which follow each part in code type: a
+   * message's count, then each reason's line, as "untyped: 2", one of those the table below lists.
+   */
+  unchecked: 'A rule that rests on what the plugin could not read makes no finding: ',
+  uncheckedCount: ' counts those rules and flags, and each ',
+  uncheckedReason: ' line gives a reason and its count, as ',
+  uncheckedEnd: '.',
+  /** The table of those reasons: its name for a screen reader and its headings. */
+  uncheckedReasons: 'Reasons a rule is not checked',
+  reason: 'Reason',
+  meaning: 'Not read',
+  /** Each reason, by its name in the field, which is not words, and what was not read. */
+  reasons: {
+    truncated: 'Beyond the octets the capture holds of the message.',
+    unframed: 'Inside a grouped AVP whose payload does not frame as AVPs.',
+    deep: 'Beyond 32 nested grouped AVPs.',
+    failed: 'Inside a Failed-AVP, which holds the AVP as received.',
+    untyped: 'A value whose type is not known for certain.',
+    unreadable: "A value whose octets are not its type's.",
+    codec: 'A digit count where no one digit encoding applies.',
+    'request-unavailable': 'The request, not in the capture or not kept.',
+    'request-incomplete': 'What the capture lacks of the request.',
+    'flag-scope': "An M or P bit the command's document leaves undecided there.",
+  },
   /** Under the table, before the tshark command, which follows this; a full stop closes it. */
   runs: 'Requires Wireshark 4.2 or later; works with tshark too: ',
   /** The install section's name, for a screen reader. */
