@@ -135,6 +135,34 @@ test('self-hosted: a link to a row opens the pane there and survives a reload of
   }
 });
 
+test('self-hosted: a link to a row the text prints in quotes lands on it, and one to a name its clause lacks on the clause', async () => {
+  // TS 29.272's "NB-IoT(LEO) Not Allowed", a bit of Access-Restriction-Data (7.3.31), its name of brackets and spaces.
+  const page = await boot({
+    hash: `#29272-j60/7.3.31?${new URLSearchParams({ name: 'NB-IoT(LEO) Not Allowed' })}`,
+    mode: 'self-hosted',
+  });
+  try {
+    const { document } = page;
+    const params = () => new URLSearchParams(new URL(frameSrc(document)).hash.slice(1));
+    assert.ok(document.querySelector('.target-line').textContent.startsWith('"NB-IoT(LEO) Not Allowed"'));
+    assert.deepEqual(
+      Object.fromEntries(['search', 'name', 'row'].map(key => [key, params().get(key)])),
+      { search: '7.3.31', name: 'NB-IoT(LEO) Not Allowed', row: '1' },
+      'the pane at its row',
+    );
+    // A name the clause does not hold: the clause, its name for the pane to mark, no row of it elsewhere chosen.
+    await page.go('#29061-6f0/17.8.2?name=NO_SUCH_NAME');
+    absent(document.querySelector('.target-line'), 'no row marked');
+    assert.deepEqual(
+      Object.fromEntries(['search', 'name', 'row', 'page'].map(key => [key, params().get(key)])),
+      { search: '17.8.2', name: 'NO_SUCH_NAME', row: null, page: '92' },
+      'the pane at the cited clause, the name a query',
+    );
+  } finally {
+    await page.close();
+  }
+});
+
 test("self-hosted: a result code's origin goes to its row there, the pane alone on a click and both on alt", async () => {
   const page = await boot({ hash: '#29283-j00', mode: 'self-hosted' });
   try {

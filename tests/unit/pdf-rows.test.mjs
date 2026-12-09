@@ -231,3 +231,32 @@ test("a table's caption is the line its number and a colon start, not a sentence
   assert.equal(tableOnPage(centred, '11', width), top(500), 'a caption with no colon, centred');
   assert.equal(tableOnPage(centred, '1', width), null);
 });
+
+test("a clause link naming a row its clause lacks lands on the clause, not on that name's row in another", async () => {
+  const { createSectionNavigator } = await import('../../src/pdf-navigation.ts');
+  // Page 1 a table of another clause naming 3GPP-IMSI; page 2 clause 9.9's heading, which names no row; page 3 its
+  // text; page 4 the next clause's, or with `rows` clause 9.9's table on page 3.
+  const heading = [
+    { str: '9.9', transform: [1, 0, 0, 1, 56, 780], width: 15, height: 9, hasEOL: false },
+    { str: 'Something else', transform: [1, 0, 0, 1, 90, 780], width: 70, height: 9, hasEOL: false },
+  ];
+  const pdfOf = rows => {
+    const text = [items('29061-i10', 131), heading, rows ? items('29061-i10', 131) : [], []];
+    const dest = page => [{ num: page }, { name: 'XYZ' }, 0, 800, null];
+    return {
+      numPages: 4,
+      getOutline: async () => [
+        { title: '9.9 Something else', dest: dest(2), items: [] },
+        { title: '9.10 Next', dest: dest(4), items: [] },
+      ],
+      getPage: async page => ({ view: [0, 0, 595, 842], getTextContent: async () => ({ items: text[page - 1] }) }),
+      getPageIndex: async ref => ref.num - 1,
+      getDestination: async () => null,
+    };
+  };
+  const lacking = await createSectionNavigator(pdfOf(false)).locate('9.9', 2, () => true, '3GPP-IMSI');
+  assert.equal(lacking.pageNumber, 2, "the cited clause's heading, not page 1's row");
+  assert.equal(lacking.destArray[3], 800);
+  const holding = await createSectionNavigator(pdfOf(true)).locate('9.9', 2, () => true, '3GPP-IMSI');
+  assert.deepEqual([holding.pageNumber, holding.destArray[3]], [3, top(730.7)], 'its row in the clause');
+});

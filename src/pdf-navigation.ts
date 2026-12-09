@@ -506,14 +506,28 @@ export function createSectionNavigator(pdf: PDFDocumentProxy) {
       fallback = result;
     }
     if (fallback) hint = fallback.pageNumber;
-    const order = Array.from({ length: pdf.numPages }, (_, i) => i + 1).toSorted(
-      (a, b) => Math.abs(a - hint) - Math.abs(b - hint) || a - b,
-    );
+    // With a bookmark, the cited clause is its place: a row naming `name` in it, its subclauses with it, else its
+    // heading, never a row of the name in another clause, which a search of the document finds.
+    const order =
+      fallback && bookmark
+        ? Array.from(
+            { length: Math.max(0, ((await nextBookmarkPage(bookmark, true)) ?? pdf.numPages) - hint) + 1 },
+            (_, i) => hint + i,
+          )
+        : Array.from({ length: pdf.numPages }, (_, i) => i + 1).toSorted(
+            (a, b) => Math.abs(a - hint) - Math.abs(b - hint) || a - b,
+          );
+    if (!active()) return null;
+    const below = fallback?.destArray[3];
     for (const pageNumber of order) {
       if (!active()) return null;
       const { items, width } = await textOf(pageNumber);
       if (!active()) return null;
-      const y = headingOnPage(items, section, width, name) ?? (name ? rowOnPage(items, name) : null);
+      const row = name ? rowOnPage(items, name) : null;
+      // On the bookmark's page, the clause is what is below its heading.
+      const inClause =
+        row !== null && (!fallback || pageNumber !== fallback.pageNumber || typeof below !== 'number' || row <= below);
+      const y = headingOnPage(items, section, width, name) ?? (inClause ? row : null);
       if (y !== null) {
         const result = { pageNumber, destArray: [null, { name: 'XYZ' }, null, y, null] };
         destinations.set(key, result);
