@@ -51,6 +51,13 @@ CI installs Chromium through `playwright-core` before the smoke tests; locally, 
 command must pass. Fix a failure; do not suppress it, and do not push while any of them
 is red. Without `specifications/`, the tests that need it skip, as they do in CI.
 
+`npm run build` and `npm run build:self-hosted` run `node scripts/check-scopes.mjs` after `prepare`: for every row of
+every corrected document the site reads an AVP on, it compares the blocks `constraintLines` marks it with against those
+the export's own scope data place there, read apart from the site's code (Seanchaí's constraints.md, "Precedence"),
+and fails the build on a block shown where it does not hold or missing where it does. `node scripts/check-scopes.mjs
+tests/fixtures/export tests/fixtures/base-rules.json` runs it over the fixture, as `tests/unit/check-scopes.test.mjs`
+does.
+
 ## Tests
 
 Run the unit tests through `npm test`. It runs them under `scripts/guard.mjs`, which kills every test process
@@ -197,8 +204,13 @@ its `; AVP:` names as `name` with `avp_target`, its scope in `fields` (`Within` 
 `Command` with `Within`, a path of grouped AVPs in that command, its steps `within_path`,
 `Application-ID` alone, or `Messages`, `answers` or `requests`, and `Holds: format`, wherever
 the AVP is carried, a `* [ AVP ]` too), which `scopeOf` reads as `within`, `withinPath`,
-`application` and `format`, `holdsIn` matching a path in a command by its last step and the
-command, and `scopeWords` and `scopeQualifier` saying them, and `Versions`,
+`application` and `format`, with the one print a block on a command holds on, `print`, its name, clause,
+application and document, from `command_target` or the one Message block its scope names (`printOf`), `several`
+where the document prints the command more than once, and `defining` for the document defining the AVP;
+`holdsIn` matching a path in a command by its whole path and the print (`samePrint`: clause, application and document
+equal where both sides know them, one of the first two at least), `ruleAuthority` which of a block's rules hold where
+only `* [ AVP ]` admits the AVP (constraints.md's `format`, else `carried` or `attached`), and `scopeWords` and
+`scopeQualifier` saying all of it, and `Versions`,
 which an RFC's block has not and nothing reads, `quoted_from_pdf`, true for a hand
 transcription's block, which nothing reads either, its `;; interpreted` note saying so,
 `request_target`, where the request its rules read is printed, `command_target`, where the
@@ -214,11 +226,12 @@ line of a reading's `partial`, which the text classes as a quote's and a rule's,
 (`plainQuote`); a Message block's
 `constrained_by` names those blocks of other documents holding on it, by document, clause, AVP
 and line, which prepare reads for `base-rules.json`. `src/constraints.ts` reads them: which hold where a name is read
-(unscoped ones always, a `Within` one as a member of that grouped AVP, whatever its
-`Application-ID`, which a member line does not say and its scope line does, a `Command` one in
-that command's Message block or Information Elements table, at its `Command-Section` where
-it names one, the place read saying which print it is by its section, a `Messages` one in each
-answer or request, the place read saying which (`message` in `ReadContext`), an
+(unscoped ones always, a `Within` one as a member of that grouped AVP, of its `Application-ID`'s messages
+where the place says which, a `Command` one at the top level of that print's Message block or of the Information
+Elements table describing it, the table's own print, of its `; Application-ID:` (`describedPrint`), a nested row
+holding its path, and a `Command` and `Within` one only at that path of the print, never on the grouped AVP's own
+definition, the place read saying which print and path it is (`command` and `path` in `ReadContext`), a `Messages`
+one at the top level of each answer or request, the place read saying which (`message`), an
 `<answer-message>` holding only those reading no request, and set aside where the file, or a
 companion, reads the AVP in a block of its own on the command, `setAside`), the blocks of the bases
 `baseConstraints` gives passed to `constraintsFor`, `commandConstraints`, `groupedConstraints` and

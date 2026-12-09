@@ -195,10 +195,17 @@ function UseContext({
     const { block, role } = use;
     const on = block.name ?? block.fields.AVP;
     // Where its rules hold: within a grouped AVP, for one application's messages too, in a command, in every answer.
-    const scoped = scopeOf(block);
+    const scoped = constraintBlocks(request.doc).find(item => item.block === block)?.scope ?? scopeOf(block);
     const scope =
       scoped.within || scoped.command || scoped.messages
-        ? words.scope(scopeWords({ scope: scoped }, String, applicationName(site)))
+        ? words.scope(
+            scopeWords(
+              { scope: scoped, block },
+              String,
+              applicationName(site),
+              site.label(site.summary(request.doc.id) ?? request.doc),
+            ),
+          )
         : '';
     const { ref } = use;
     const parents = ref?.path.slice(0, -1).join(words.pathJoin);
@@ -496,8 +503,8 @@ function tableRow(site: Site, file: DadFile, document: string, row: AvpRow, appl
  * The Message blocks of the file printing the command the name is read in: a member's own, an Information Elements
  * row's or an interpreted block's command where this file prints it. None where it is read in no command.
  */
-function contextMessages(file: DadFile, use: Use | undefined): Block[] {
-  const { command } = useContext(file, use);
+function contextMessages(file: DadFile, use: Use | undefined, source: DadFile): Block[] {
+  const { command } = useContext(file, use, source);
   if (!command) return [];
   const name = command.name.toLowerCase();
   return file.blocks.filter(
@@ -534,7 +541,7 @@ function definitionFacts(
   const name = request.token.avp!;
   const resolve = resolverOf(site, doc);
   const own = avpRows(file, name);
-  const messages = contextMessages(file, use);
+  const messages = contextMessages(file, use, doc);
   // A table no command stands beside, as an RFC's, is for the whole document, and applies wherever the name is read.
   const applies = (row: AvpRow) => {
     const beside = commandsBeside(file, row.section);
@@ -578,7 +585,7 @@ function definitionFacts(
       : [];
   });
   const rule = use?.kind === 'head' ? use.rule : files.flatMap(({ file, name }) => groupedRules(file, name))[0];
-  const command = useContext(file, use).command;
+  const command = useContext(file, use, doc).command;
   const undecided = decided || !also.length ? undefined : { command: command && commandShort(file, command.name) };
   return { rows, rule, also, undecided, path: keys, pending };
 }

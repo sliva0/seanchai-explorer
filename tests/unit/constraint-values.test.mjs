@@ -283,17 +283,20 @@ test("a block's ; Command: the export links to another print of the command goes
 
 test('a value of digits only is quoted in words, as it would read as a number, and one the line quotes; a number is not', () => {
   const said = value => words({ kind: 'present-if', conditions: [[{ path: ['Report-Amount'], value }]] });
-  assert.equal(said('16'), 'present if Report-Amount is “16”');
-  assert.equal(said(16), 'present if Report-Amount is 16');
-  assert.equal(said('3GPP_PS_DATA_OFF_CHANGE'), 'present if Report-Amount is 3GPP_PS_DATA_OFF_CHANGE');
+  assert.equal(said('16'), 'present if any Report-Amount is “16”');
+  assert.equal(said(16), 'present if any Report-Amount is 16');
+  assert.equal(said('3GPP_PS_DATA_OFF_CHANGE'), 'present if any Report-Amount is 3GPP_PS_DATA_OFF_CHANGE');
   // A name the line prints in quotes, of brackets or spaces, as TS 29.212's RAT-Type "EUTRAN-NB-IoT(LEO)".
-  assert.equal(said('H(E)NB_LOCAL_IP_ADDRESS_CHANGE'), 'present if Report-Amount is “H(E)NB_LOCAL_IP_ADDRESS_CHANGE”');
-  assert.equal(said('TEMPORARILY INACTIVE'), 'present if Report-Amount is “TEMPORARILY INACTIVE”');
+  assert.equal(
+    said('H(E)NB_LOCAL_IP_ADDRESS_CHANGE'),
+    'present if any Report-Amount is “H(E)NB_LOCAL_IP_ADDRESS_CHANGE”',
+  );
+  assert.equal(said('TEMPORARILY INACTIVE'), 'present if any Report-Amount is “TEMPORARILY INACTIVE”');
   assert.equal(words({ kind: 'default', value: '16' }), 'defaults to “16” when absent');
   assert.equal(words({ kind: 'default', value: 0 }), 'defaults to 0 when absent');
   assert.equal(
     words({ kind: 'values', values: ['16', 2], conditions: [[{ path: ['A'], value: '7' }]] }),
-    'is one of “16”, 2 if A is “7”',
+    'is one of “16”, 2 if any A is “7”',
   );
 });
 
@@ -392,8 +395,8 @@ test("a Feature-List's feature a rule names is its features table's row, of the 
   const item = constraintBlocks(doc).find(found => found.block.readings?.[0]?.rules[0]?.line === at);
   assert.equal(
     ruleWords(item.block.readings[0].rules[0], lineText(doc.lines[at])),
-    'never present if Vendor-Id is 10415 and Feature-List-ID is 1 and Feature-List has feature “Update-Eff-Enhance” ' +
-      'and Feature-List does not have feature “Update-Eff”',
+    'never present if any Vendor-Id is 10415 and any Feature-List-ID is 1 and any Feature-List has feature ' +
+      '“Update-Eff-Enhance” and no Feature-List has feature “Update-Eff”',
   );
   assert.equal(
     namedValueRow(doc, 'Feature-List', 'Update-Eff', true, 2),
@@ -403,7 +406,109 @@ test("a Feature-List's feature a rule names is its features table's row, of the 
   assert.equal(namedValueRow(doc, 'Feature-List', 'Update-Eff', true)?.table.kind, 'features', 'no list named: any');
   assert.equal(
     words({ kind: 'requires', conditions: [[{ path: ['IDR-Flags'], bit: 'EPS User State Request' }]] }),
-    'present only if IDR-Flags has bit “EPS User State Request” set',
+    'present only if any IDR-Flags has bit “EPS User State Request” set',
     'a bit table named elsewhere stays a bit',
+  );
+});
+
+test("a feature's name through a selector is read in the list that selector's Feature-List-ID names", () => {
+  // requires Supported-Features[Feature-List-ID = 1]/Feature-List bit A
+  //     and Supported-Features[Feature-List-ID = 2 and Feature-List bit C]/Feature-List bit B
+  //     and Feature-List-ID = 3 and Feature-List bit D
+  const selected = (id, more = []) => [{ step: 0, tests: [{ path: ['Feature-List-ID'], value: id }, ...more] }];
+  const rule = {
+    kind: 'requires',
+    conditions: [
+      [
+        { path: ['Supported-Features', 'Feature-List'], bit: 'A', where: selected(1) },
+        {
+          path: ['Supported-Features', 'Feature-List'],
+          bit: 'B',
+          where: selected(2, [{ path: ['Feature-List'], bit: 'C' }]),
+        },
+        { path: ['Feature-List-ID'], value: 3 },
+        { path: ['Feature-List'], bit: 'D' },
+      ],
+    ],
+  };
+  assert.deepEqual(
+    namedValues(rule, 'Own').map(({ name, featureListId }) => [name, featureListId]),
+    [
+      ['A', 1],
+      ['C', 2],
+      ['B', 2],
+      ['D', 3],
+    ],
+    'each its own list, none the last Feature-List-ID the rule names',
+  );
+  const negated = {
+    ...rule,
+    conditions: [[{ path: ['Feature-List-ID'], value: 3, negated: true }, rule.conditions[0][3]]],
+  };
+  assert.deepEqual(
+    namedValues(negated, 'Own').map(({ name, featureListId }) => [name, featureListId]),
+    [['D', undefined]],
+    'a list it is not in names none',
+  );
+});
+
+test("a selector's brackets end at the first ] outside quotes, so the names after a quoted one are linked", () => {
+  const lines = [
+    '; Type: Interpreted Constraints',
+    '; AVP: Own',
+    '    requires Group[Label = text "x]y"]/Value and Group[Name = "a\\"]b"]/Value',
+  ].map(line);
+  const file = {
+    id: 'x',
+    lines,
+    blocks: [
+      {
+        type: 'Interpreted Constraints',
+        interpreted: true,
+        name: 'Own',
+        line: 0,
+        last: 2,
+        section: '1',
+        page: 1,
+        fields: { AVP: 'Own' },
+        readings: [
+          {
+            quotes: [],
+            rules: [
+              {
+                kind: 'requires',
+                line: 2,
+                conditions: [
+                  [
+                    {
+                      path: ['Group', 'Value'],
+                      where: [{ step: 0, tests: [{ path: ['Label'], value: { text: 'x]y', starts: false } }] }],
+                    },
+                    { path: ['Group', 'Value'], where: [{ step: 0, tests: [{ path: ['Name'], value: 'a"]b' }] }] },
+                  ],
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  markConstraints(file);
+  assert.deepEqual(
+    file.lines[2].tokens.filter(token => token.avp).map(token => [token.text, token.constraintRef.path.join('/')]),
+    [
+      ['Group', 'Group'],
+      ['Label', 'Group/Label'],
+      ['Value', 'Group/Value'],
+      ['Group', 'Group'],
+      ['Name', 'Group/Name'],
+      ['Value', 'Group/Value'],
+    ],
+  );
+  assert.equal(
+    lineText(file.lines[2]),
+    '    requires Group[Label = text "x]y"]/Value and Group[Name = "a\\"]b"]/Value\n',
+    'the text as it was',
   );
 });

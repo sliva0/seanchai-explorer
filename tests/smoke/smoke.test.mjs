@@ -2441,7 +2441,8 @@ test(
     assert.equal(await readers.count(), 3);
     assert.equal(
       await readers.first().locator('.constraint-words').textContent(),
-      "present if the request's IDR-Flags has bit “EPS User State Request” set and Result-Code is DIAMETER_SUCCESS",
+      'present if any IDR-Flags in the request has bit “EPS User State Request” set and any Result-Code is ' +
+        'DIAMETER_SUCCESS',
     );
     const tag = readers.first().locator('.constraint-rule .constraint-tag');
     assert.equal(await tag.textContent(), 'needs request');
@@ -2688,7 +2689,7 @@ test(
     const mark = page.locator('.dad-line[data-line="27"] button.constraint-mark');
     assert.match(
       await mark.getAttribute('title'),
-      /^From TS 29\.328 section 6\.1\.1:\n• absent if Data-Reference is none of InitialFilterCriteria, DSAI\n/,
+      /^From TS 29\.328 section 6\.1\.1:\n• absent if no Data-Reference is one of InitialFilterCriteria, DSAI\n/,
     );
     await mark.click();
     const section = page.locator('.inspector .popup-constraints');

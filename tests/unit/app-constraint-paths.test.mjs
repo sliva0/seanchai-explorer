@@ -56,7 +56,7 @@ test('TS 29.272: rules reading the request, and names on a path', async t => {
       const popup = await popupOf(page, nameOn(document, 'IDR-Flags', IDA_RULE));
       assert.equal(
         texts(popup, '.popup-context p')[0],
-        'Here: member of the request, read by an interpreted rule on EPS-User-State · in Insert-Subscriber-Data-Answer · 5.2.2.1.1',
+        'Here: member of the request, read by an interpreted rule on EPS-User-State · in Insert-Subscriber-Data-Answer (3GPP S6a, clause 7.2.10) · 5.2.2.1.1',
       );
       const member = popup.querySelector('.place-member .view-action');
       present(member);
@@ -65,7 +65,10 @@ test('TS 29.272: rules reading the request, and names on a path', async t => {
       const readers = popup.querySelectorAll('.constraint-reader');
       assert.deepEqual(
         texts(popup, '.constraint-reader .constraint-scope').map(scope => scope.split(' · ').slice(0, 2).join(' · ')),
-        ['rule on EPS-Location-Information · in IDA', 'rule on Result-Code · in IDA'],
+        [
+          'rule on EPS-Location-Information · in IDA (3GPP S6a, clause 7.2.10)',
+          'rule on Result-Code · in IDA (3GPP S6a, clause 7.2.10)',
+        ],
         'the other rules reading it; the one opened on says its words in the text',
       );
       assert.equal(readers.length, 2);
@@ -80,14 +83,14 @@ test('TS 29.272: rules reading the request, and names on a path', async t => {
         assert.deepEqual(
           readers.map(group => group.querySelector('.constraint-words').textContent),
           [
-            "present if the request's IDR-Flags has bit “EPS User State Request” set and Result-Code is DIAMETER_SUCCESS",
-            "present if the request's IDR-Flags has bit “EPS Location Information Request” set and Result-Code is DIAMETER_SUCCESS",
-            "never present if Result-Code is DIAMETER_SUCCESS and the request's IDR-Flags has bit “Current Location Request” set and the request's IDR-Flags does not have bit “EPS Location Information Request” set",
+            'present if any IDR-Flags in the request has bit “EPS User State Request” set and any Result-Code is DIAMETER_SUCCESS',
+            'present if any IDR-Flags in the request has bit “EPS Location Information Request” set and any Result-Code is DIAMETER_SUCCESS',
+            'never present if this Result-Code is DIAMETER_SUCCESS and any IDR-Flags in the request has bit “Current Location Request” set and no IDR-Flags in the request has bit “EPS Location Information Request” set',
           ],
         );
         assert.match(
           readers[0].querySelector('.constraint-scope').textContent,
-          /^rule on EPS-User-State · in IDA · 5\.2\.2\.1\.1/,
+          /^rule on EPS-User-State · in IDA \(3GPP S6a, clause 7\.2\.10\) · 5\.2\.2\.1\.1/,
         );
         // Folded, its heading says how many are on it and how many on other AVPs reading it.
         assert.equal(popup.querySelector('.constraints-gist').textContent.trim(), '2 on this AVP · 3 reading it');
@@ -131,6 +134,9 @@ const SWA_DEA_WILDCARD = 73;
 const S6B_BLOCK = 6828;
 // STa's STA (5.2.2.2.1), printing Auth-Session-State, which clause 5.2.4 says is never sent in STa's other commands.
 const STA_AUTH_SESSION_STATE = 213;
+// APN-OI-Replacement's rows in the AA-Answer tables of SWm (7.1.2.2.1) and of STa (5.1.2.3.1).
+const SWM_AAA_APN_OI_ROW = 4605;
+const STA_AAA_APN_OI_ROW = 2914;
 
 test("TS 29.273: an AVP a command's body admits only through * [ AVP ], and the clauses a block names", async t => {
   const page = await boot({ hash: '#29273-j20/5.2.2.1.2' });
@@ -139,10 +145,13 @@ test("TS 29.273: an AVP a command's body admits only through * [ AVP ], and the 
     await t.test("its ¶ is on the command's * [ AVP ] line, saying which AVP, and opens the command", async () => {
       const mark = lineAt(document, STA_DEA_WILDCARD).querySelector('.constraint-mark');
       present(mark);
-      assert.ok(mark.title.includes('• Auth-Session-State: never sent in DEA'), mark.title);
+      assert.ok(
+        mark.title.includes('• Auth-Session-State: never sent in DEA (3GPP STa, clause 5.2.2.1.2)'),
+        mark.title,
+      );
       assert.match(
         lineAt(document, SWA_DEA_WILDCARD).querySelector('.constraint-mark').title,
-        /^From the prose of section 4\.2\.4:\n• Auth-Session-State: never sent in DEA\n/,
+        /^From the prose of section 4\.2\.4:\n• Auth-Session-State: never sent in DEA \(3GPP STa, clause 4\.2\.2\.1\.2\)\n/,
         "SWa's DEA's is its own clause's block",
       );
       click(page, mark);
@@ -154,7 +163,7 @@ test("TS 29.273: an AVP a command's body admits only through * [ AVP ], and the 
       assert.ok(section.classList.contains('landing'));
       assert.equal(section.querySelector('.constraints-fold').open, true, 'unfolded at them');
       assert.deepEqual(texts(section, '.constraint-scope'), ['Auth-Session-State · 5.2.4']);
-      assert.deepEqual(texts(section, '.constraint-words'), ['never sent in DEA']);
+      assert.deepEqual(texts(section, '.constraint-words'), ['never sent in DEA (3GPP STa, clause 5.2.2.1.2)']);
       assert.equal(
         entry.querySelector('.popup-title strong')?.textContent,
         'Diameter-EAP-Answer (DEA)',
@@ -177,7 +186,7 @@ test("TS 29.273: an AVP a command's body admits only through * [ AVP ], and the 
         'no gist: all are its own',
       );
       assert.equal(section.querySelector('.constraints-fold').open, false, 'folded, opened on the name');
-      assert.deepEqual(texts(section, '.constraint-words'), ['never sent in DEA']);
+      assert.deepEqual(texts(section, '.constraint-words'), ['never sent in DEA (3GPP STa, clause 5.2.2.1.2)']);
       assert.equal(
         section.querySelector('.constraint-words').title,
         'As written: absent',
@@ -203,6 +212,32 @@ test("TS 29.273: an AVP a command's body admits only through * [ AVP ], and the 
           texts(popup, '.popup-uses .usage-link').join('\n'),
         );
         await closePopup(page);
+      },
+    );
+
+    await t.test(
+      "an Information Elements row holds its own table's print's blocks, of its application, not another's",
+      async () => {
+        // APN-OI-Replacement in SWm's AA-Answer table (7.1.2.2.1, application 16777264) and in STa's (5.1.2.3.1,
+        // 16777250), each read in a block of its own clause with the same words: each row its own print's.
+        const scopes = async line => {
+          const popup = await popupOf(page, nameOn(document, 'APN-OI-Replacement', line));
+          const said = texts(popup, '.popup-constraints .constraint-scope');
+          await closePopup(page);
+          return said;
+        };
+        // TS 29.272 defines the AVP: its rules on the value hold wherever it is carried.
+        const format =
+          'wherever carried, where only * [ AVP ] admits it too, unless the document reading it has its own rules on ' +
+          'it with no scope · TS 29.272 · 7.3.32';
+        assert.deepEqual(await scopes(SWM_AAA_APN_OI_ROW), [
+          'in AAA (3GPP SWm, clause 7.2.2.1.4) · 7.1.2.2.1 · table 7.1.2.2.1/2',
+          format,
+        ]);
+        assert.deepEqual(await scopes(STA_AAA_APN_OI_ROW), [
+          'in AAA (3GPP STa, clause 5.2.2.3.4) · 5.1.2.3.1 · table 5.1.2.3.1/4',
+          format,
+        ]);
       },
     );
 
@@ -299,7 +334,8 @@ test("TS 29.329: a rule's in list is folded in a popup after its first values, a
     present(rule);
     assert.equal(
       rule.textContent,
-      'never present if Result-Code is present and Vendor-Id in Experimental-Result is 10415 and Experimental-Result-Code in Experimental-Result is one of DIAMETER_ERROR_USER_DATA_NOT_RECOGNIZED, ' +
+      'never present if Result-Code is present and any Vendor-Id in this Experimental-Result is 10415 and any ' +
+        'Experimental-Result-Code in this Experimental-Result is one of DIAMETER_ERROR_USER_DATA_NOT_RECOGNIZED, ' +
         'DIAMETER_ERROR_OPERATION_NOT_ALLOWED, DIAMETER_ERROR_USER_DATA_CANNOT_BE_READ and 11 more',
     );
     assert.match(
@@ -372,7 +408,7 @@ test("a command never sending many AVPs says so in one line of its popup, folded
     present(mark);
     assert.ok(
       mark.title.includes(
-        '• never sent in DEA: Auth-Session-State, Example-1, Example-2, Example-3, Example-4, Example-5, Example-6, ' +
+        '• never sent in DEA (3GPP STa, clause 5.2.2.1.2): Auth-Session-State, Example-1, Example-2, Example-3, Example-4, Example-5, Example-6, ' +
           'Example-7, Example-8, Example-9, Example-10',
       ),
       mark.title,
@@ -388,7 +424,7 @@ test("a command never sending many AVPs says so in one line of its popup, folded
     const said = section.querySelector('.constraint-absent .constraint-words');
     assert.equal(
       said.textContent,
-      'never sent in DEA: Auth-Session-State, Example-1, Example-2, Example-3, Example-4, Example-5, Example-6, ' +
+      'never sent in DEA (3GPP STa, clause 5.2.2.1.2): Auth-Session-State, Example-1, Example-2, Example-3, Example-4, Example-5, Example-6, ' +
         'Example-7 and 3 more',
     );
     assert.match(

@@ -14,8 +14,9 @@ test('a present rule says the AVP is required where its block holds, as absent s
     words({ kind: 'present' }, 'present', { within: 'Media-Component-Description' }),
     'required in Media-Component-Description',
   );
-  assert.equal(words({ kind: 'present' }, 'present', { messages: 'answers' }), 'required in every answer');
-  assert.equal(words({ kind: 'present' }, 'present', { messages: 'requests' }), 'required in every request');
+  // Which answers or requests, the block's scope words say: its document's and those built on it.
+  assert.equal(words({ kind: 'present' }, 'present', { messages: 'answers' }), 'required in these answers');
+  assert.equal(words({ kind: 'present' }, 'present', { messages: 'requests' }), 'required in these requests');
   assert.equal(words({ kind: 'present' }, 'present'), 'required', 'with no scope, which the corpus refuses');
   assert.match(ruleKinds.present.says, /though its ABNF says optional/);
 });
@@ -39,11 +40,11 @@ test('an occurs rule says how many instances its scope holds, and where its cond
       high: 1,
       conditions: [[{ path: ['Content-Version'] }], [{ path: ['Rule-Type'], value: 2 }]],
     }),
-    'at most one if Content-Version is present or Rule-Type is 2',
+    'at most one if Content-Version is present or any Rule-Type is 2',
   );
   assert.deepEqual(
     rulePieces({ kind: 'occurs', line: 0, low: 0, high: 1, conditions: [[{ path: ['X'], values: ['A', 'B'] }]] }, ''),
-    ['at most one', ' if ', 'X is one of ', { values: ['A', 'B'] }],
+    ['at most one', ' if ', 'any X is one of ', { values: ['A', 'B'] }],
     'a list of values a piece of its own',
   );
   // TS 29.209 clause 6.3.3: a condition on the AVP counted reads every instance of it, so any instance meets it; two
@@ -67,15 +68,15 @@ test('an occurs rule says how many instances its scope holds, and where its cond
     words(notCombined, 'occurs …', { command: 'RAR', on: 'Specific-Action' }),
     'at most one if any Specific-Action is INDICATION_OF_LOSS_OF_BEARER and any Specific-Action is one of ' +
       'INDICATION_OF_RECOVERY_OF_BEARER, INDICATION_OF_RELEASE_OF_BEARER, or any Specific-Action is ' +
-      'INDICATION_OF_RECOVERY_OF_BEARER and Rule-Type is 2',
-    'another AVP said as ever',
+      'INDICATION_OF_RECOVERY_OF_BEARER and any Rule-Type is 2',
+    'another AVP, any of its instances',
   );
   assert.equal(
     words(notCombined, 'occurs …', { command: 'RAR' }),
-    'at most one if Specific-Action is INDICATION_OF_LOSS_OF_BEARER and Specific-Action is one of ' +
-      'INDICATION_OF_RECOVERY_OF_BEARER, INDICATION_OF_RELEASE_OF_BEARER, or Specific-Action is ' +
-      'INDICATION_OF_RECOVERY_OF_BEARER and Rule-Type is 2',
-    'not knowing the AVP counted, as before',
+    'at most one if any Specific-Action is INDICATION_OF_LOSS_OF_BEARER and any Specific-Action is one of ' +
+      'INDICATION_OF_RECOVERY_OF_BEARER, INDICATION_OF_RELEASE_OF_BEARER, or any Specific-Action is ' +
+      'INDICATION_OF_RECOVERY_OF_BEARER and any Rule-Type is 2',
+    'not knowing the AVP counted, a test on a path holds of any AVP it names as ever',
   );
   assert.equal(
     words(
@@ -88,8 +89,8 @@ test('an occurs rule says how many instances its scope holds, and where its cond
       'occurs …',
       { on: 'Specific-Action' },
     ),
-    'at most one if Specific-Action is not 1 and Specific-Action is present',
-    'a negated test or one of presence is said as ever',
+    'at most one if no Specific-Action is 1 and Specific-Action is present',
+    'a negated test holds where no instance meets it (constraints.md: not applies to the whole test)',
   );
   assert.equal(
     words({ kind: 'present' }, 'present', { command: 'AAR', on: 'Media-Component-Description' }),
@@ -113,21 +114,28 @@ test('a members rule counts instances, at most or exactly one, and holds only wh
       relation: 'at-most-one',
       members: ['Redirect-Address-IPAddress', 'Redirect-Address-URL'],
     }),
-    'at most one of Redirect-Address-IPAddress, Redirect-Address-URL present',
-    "RFC 8506's Redirect-Server-Extension",
+    'at most one instance of Redirect-Address-IPAddress or Redirect-Address-URL present',
+    "RFC 8506's Redirect-Server-Extension: instances counted, two of one name being two",
   );
   assert.equal(
     words({ kind: 'members', relation: 'exactly-one', members: ['Auth-Application-Id', 'Acct-Application-Id'] }),
-    'exactly one of Auth-Application-Id, Acct-Application-Id present',
+    'exactly one instance of Auth-Application-Id or Acct-Application-Id present',
   );
   assert.equal(
     words({ kind: 'members', relation: 'at-most-one', members: ['Codec-Data'] }),
-    'at most one Codec-Data present',
+    'at most one instance of Codec-Data present',
   );
   assert.equal(
     words({ kind: 'members', relation: 'only', members: ['Final-Unit-Action'], conditions: terminate }),
-    'no members present except Final-Unit-Action if Final-Unit-Action in QoS-Final-Unit-Indication is TERMINATE',
-    "RFC 8506's QoS-Final-Unit-Indication",
+    'no members present except Final-Unit-Action if any Final-Unit-Action in QoS-Final-Unit-Indication is TERMINATE',
+    "RFC 8506's QoS-Final-Unit-Indication, read in no block: any instance",
+  );
+  assert.equal(
+    words({ kind: 'members', relation: 'only', members: ['Final-Unit-Action'], conditions: terminate }, '', {
+      on: 'QoS-Final-Unit-Indication',
+    }),
+    'no members present except Final-Unit-Action if any Final-Unit-Action in this QoS-Final-Unit-Indication is TERMINATE',
+    "a path from the block's own AVP reads the instance checked",
   );
   assert.equal(
     words({ kind: 'members', relation: 'at-least-one', members: ['A', 'B'], conditions: [] }),
@@ -136,7 +144,7 @@ test('a members rule counts instances, at most or exactly one, and holds only wh
   );
   const parts = membersParts({ relation: 'only', members: ['Final-Unit-Action'], conditions: terminate });
   assert.deepEqual(parts.names, ['Final-Unit-Action'], 'the names apart, which a popup links');
-  assert.deepEqual(parts.conditions, [' if ', 'Final-Unit-Action in QoS-Final-Unit-Indication is TERMINATE']);
+  assert.deepEqual(parts.conditions, [' if ', 'any Final-Unit-Action in QoS-Final-Unit-Indication is TERMINATE']);
   assert.deepEqual(membersParts({ relation: 'only', members: ['A'] }).conditions, []);
   assert.equal(
     words({ kind: 'members', relation: 'only', members: ['A'], conditions: [[{ path: 42 }]] }, 'members only A if ?'),

@@ -114,7 +114,7 @@ test('the corrected text of TS 29.272', async t => {
         assert.equal(mark.dataset.reads, 'Context-Identifier');
         assert.deepEqual(mark.title.split('\n'), [
           "From this member's description in table 5.2.2.2.1/1:",
-          '• present only if DSR-Flags has bit “PDN subscription contexts Withdrawal” set or DSR-Flags has bit “PDP contexts Withdrawal” set',
+          '• present only if any DSR-Flags has bit “PDN subscription contexts Withdrawal” set or any DSR-Flags has bit “PDP contexts Withdrawal” set',
           mark.title.split('\n')[2],
           '• not 0',
           'Click for the rules and their quotes.',
@@ -147,7 +147,7 @@ test('the corrected text of TS 29.272', async t => {
           [
             "From this row's description:",
             '• not checked: “It shall be present when the message is sent on the S7d interface.”',
-            'From the prose of section 7.3.102:',
+            'From the prose of section 7.3.102, wherever carried, where only * [ AVP ] admits it too:',
             '• TBCD-encoded E.164 number',
             'Click for the rules and their quotes.',
           ].join('\n'),
@@ -194,7 +194,9 @@ test('the corrected text of TS 29.272', async t => {
         assert.equal(document.getElementById('help').hidden, false, 'it opens the help');
         assert.ok(document.getElementById('help').querySelector('.help-constraints'));
         document.querySelector('.help-toggle').click();
-        assert.deepEqual(texts(section, '.constraint-scope'), ['within APN-Configuration · 7.3.35']);
+        assert.deepEqual(texts(section, '.constraint-scope'), [
+          'within APN-Configuration, where it and every step down to it are listed, not where only * [ AVP ] admits one · 7.3.35',
+        ]);
         // Each rule once, in words, as printed its tooltip.
         assert.deepEqual(texts(section, '.constraint-reading .constraint-printed'), [], 'not said twice');
         assert.deepEqual(texts(section, '.constraint-reading .constraint-words').slice(0, 2), [
@@ -232,7 +234,9 @@ test('the corrected text of TS 29.272', async t => {
           false,
           'folded again: a popup keeps nothing of the last',
         );
-        assert.deepEqual(texts(dsr, '.constraint-scope'), ['in DSR · 5.2.2.2.1 · table 5.2.2.2.1/1']);
+        assert.deepEqual(texts(dsr, '.constraint-scope'), [
+          'in DSR (3GPP S6a, clause 7.2.11) · 5.2.2.2.1 · table 5.2.2.2.1/1',
+        ]);
         assert.deepEqual(
           [...dsr.querySelectorAll('.constraint-reading .constraint-words')].map(words => words.title),
           [
@@ -241,7 +245,8 @@ test('the corrected text of TS 29.272', async t => {
           ],
         );
         assert.deepEqual(texts(dsr, '.constraint-reading .constraint-words, .constraint-reading .constraint-tag'), [
-          'present only if DSR-Flags has bit “PDN subscription contexts Withdrawal” set or DSR-Flags has bit “PDP contexts Withdrawal” set',
+          'present only if any DSR-Flags has bit “PDN subscription contexts Withdrawal” set or any DSR-Flags has bit ' +
+            '“PDP contexts Withdrawal” set',
           'not checked',
           'not 0',
         ]);
@@ -337,7 +342,7 @@ test('the corrected text of TS 29.272', async t => {
       const condition = await popupOf(page, nameOn(document, 'DSR-Flags', DSR_QUOTE + 2));
       assert.equal(
         texts(condition, '.popup-context p')[0],
-        'Here: condition AVP in an interpreted rule on Context-Identifier · in Delete-Subscriber-Data-Request · 5.2.2.2.1',
+        'Here: condition AVP in an interpreted rule on Context-Identifier · in Delete-Subscriber-Data-Request (3GPP S6a, clause 7.2.11) · 5.2.2.2.1',
       );
       await closePopup(page);
     });
@@ -469,7 +474,9 @@ test('the corrected text of TS 29.272', async t => {
       await settle();
       const entry = document.querySelector('.inspector-entry');
       present(entry);
-      assert.deepEqual(texts(entry, '.constraint-scope'), ['within APN-Configuration · 7.3.35']);
+      assert.deepEqual(texts(entry, '.constraint-scope'), [
+        'within APN-Configuration, where it and every step down to it are listed, not where only * [ AVP ] admits one · 7.3.35',
+      ]);
       absent(document.querySelector('.avp-popup'));
     });
 

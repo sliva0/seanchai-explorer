@@ -13,6 +13,7 @@ import {
   commandConstraints,
   constraintBlocks,
   commandShort,
+  conditionsPieces,
   constraintsFor,
   elementEntry,
   elementParts,
@@ -63,12 +64,12 @@ const homeOf = (doc: Document, item: ConstraintBlock) => (item.home as Document 
  * Where a use reads its name: in the command or grouped AVP of its block, or wherever; a name an interpreted rule reads
  * where its path reaches it, a member of the grouped AVP before it or of the request.
  */
-export function useContext(file: DadFile, use: Use | undefined): ReadContext {
+export function useContext(file: DadFile, use: Use | undefined, source: DadFile = file): ReadContext {
   if (!use || use.kind === 'head' || use.kind === 'row') return {};
-  if (use.kind === 'member') return blockContext(file, blockAt(file, use.rule.line));
-  if (use.kind === 'element') return elementRowContext(use.block, use.row, blockContext(file, use.block));
+  if (use.kind === 'member') return blockContext(file, blockAt(file, use.rule.line), source);
+  if (use.kind === 'element') return elementRowContext(use.block, use.row, blockContext(file, use.block, source));
   if (use.ref) return referenceContext(file, use.block, use.ref);
-  return blockContext(file, use.block);
+  return blockContext(file, use.block, source);
 }
 
 /**
@@ -84,7 +85,7 @@ export function constraintsHere(
 ): { doc: Document; item: ConstraintBlock }[] {
   const { doc, token } = request;
   const name = token.avp!;
-  const context = useContext(request.file, use);
+  const context = useContext(request.file, use, request.doc);
   const found = constraintsFor(doc, name, context, baseConstraints(site.baseRules(), doc.id)).map(item => ({
     doc: homeOf(doc, item),
     item,
@@ -134,7 +135,7 @@ function admittedHere(site: Site, request: PopupRequest, use: Use | undefined): 
 
 /** The document defining the grouped AVP a name is read within, where it is another: what its popup loads. */
 export function groupedOriginOf(request: PopupRequest, use: Use | undefined): string | undefined {
-  return withinOrigin(request.doc, useContext(request.file, use))?.document;
+  return withinOrigin(request.doc, useContext(request.file, use, request.doc))?.document;
 }
 
 /** Whether two blocks hold in the same place: the same grouped AVP, or the same print of the same command. */
@@ -152,7 +153,12 @@ const sameScope = ({ scope: a }: ConstraintBlock, { scope: b }: ConstraintBlock)
  */
 export function readersHere(site: Site, request: PopupRequest, use: Use | undefined): ConstraintBlock[] {
   const { doc, token } = request;
-  const found = readersFor(doc, token.avp!, useContext(request.file, use), baseConstraints(site.baseRules(), doc.id));
+  const found = readersFor(
+    doc,
+    token.avp!,
+    useContext(request.file, use, request.doc),
+    baseConstraints(site.baseRules(), doc.id),
+  );
   if (use?.kind !== 'constraint' || !use.ref || use.ref.path.length < 2) return found;
   const opened = constraintBlocks(doc).find(item => item.block.line === use.block.line);
   return opened ? found.filter(item => sameScope(item, opened)) : found;
@@ -214,9 +220,11 @@ function ScopeLine({
   label?: string;
 }) {
   const short = (name: string) => shortName(site, doc, name);
+  const document = docLabel(site, doc);
+  const item = { scope, block };
   const words = bare
-    ? [avp, scope.messages && scopeWords({ scope })]
-    : [on && constraintsSection.ruleOn(avp), scopeWords({ scope }, short, applicationName(site))];
+    ? [avp, scope.messages && scopeWords(item, short, applicationName(site), document)]
+    : [on && constraintsSection.ruleOn(avp), scopeWords(item, short, applicationName(site), document)];
   return (
     <div class="constraint-scope">
       {[...words, label, block.section].filter(Boolean).join(' · ')}
@@ -234,7 +242,7 @@ function ScopeLine({
  * The names a `members` rule lists, each a link to its definition as its token on the rule's line has it, as an AVP's
  * name links in a value's popup, or text where the line links it nowhere.
  */
-function MemberNames({ doc, rule, names }: { doc: Document; rule: ConstraintRule; names: string[] }) {
+function MemberNames({ doc, rule, names, or }: { doc: Document; rule: ConstraintRule; names: string[]; or: boolean }) {
   const tokens = ruleLines(doc, rule).flatMap(line => doc.lines[line]?.tokens ?? []);
   return (
     <>
@@ -242,7 +250,7 @@ function MemberNames({ doc, rule, names }: { doc: Document; rule: ConstraintRule
         const target = tokens.find(token => token.avp === name)?.target;
         return (
           <Fragment key={name}>
-            {index > 0 && ', '}
+            {index > 0 && (or && index === names.length - 1 ? ruleText.lastOr : ruleText.listJoin)}
             {target ? (
               <a class="constraint-avp" href={routeFor({ ...target, name })}>
                 {name}
@@ -312,12 +320,12 @@ function RuleText({
   printed: string;
   where: RuleWhere;
 }) {
-  const members = rule.kind === 'members' ? membersParts(rule) : undefined;
+  const members = rule.kind === 'members' ? membersParts(rule, { own: where.on }) : undefined;
   if (members)
     return (
       <>
         {members.before && `${members.before} `}
-        <MemberNames doc={file} rule={rule} names={members.names} />
+        <MemberNames doc={file} rule={rule} names={members.names} or={members.or} />
         {members.after && ` ${members.after}`}
         <Pieces pieces={members.conditions} />
       </>
@@ -338,6 +346,7 @@ function RuleText({
         {site.label(doc)}
       </a>
       {after && ` ${after}`}
+      <Pieces pieces={conditionsPieces(rule, where)} />
     </>
   );
 }
@@ -557,9 +566,12 @@ function Quote({ text, whole }: { text: string; whole?: boolean }) {
   );
 }
 
+/** A document as the site lists it, by its label where the index has it. */
+const docLabel = (site: Site, doc: Document) => (site.summary(doc.id) ? site.label(site.summary(doc.id)!) : doc.id);
+
 /** A block's document, as a place's label names it: nothing for the document the popup was opened in. */
-const docLabel = (site: Site, doc: Document, request: PopupRequest) =>
-  doc.id === request.doc.id ? '' : site.summary(doc.id) ? site.label(site.summary(doc.id)!) : doc.id;
+const placeLabel = (site: Site, doc: Document, request: PopupRequest) =>
+  doc.id === request.doc.id ? '' : docLabel(site, doc);
 
 /** The way to a block: its line in the text, and in the source its clause, at its first quote where it has one. */
 function blockPlace(doc: Document, block: Block): Place {
@@ -592,11 +604,11 @@ function AbsentGroup({
   doc: Document;
   items: ConstraintBlock[];
 }) {
-  const where = ruleWhere(items[0], name => shortName(site, doc, name));
+  const where = ruleWhere(items[0], name => shortName(site, doc, name), applicationName(site));
   const words = ruleWords({ kind: 'absent', line: items[0].block.line }, '', where);
   const named = [...new Map(items.map(item => [item.avp, item])).values()];
   const clauses = [...new Map(items.map(item => [item.block.section, item])).values()];
-  const label = docLabel(site, doc, request);
+  const label = placeLabel(site, doc, request);
   return (
     <div class="constraint-group constraint-absent">
       <ul class="constraint-readings">
@@ -682,7 +694,14 @@ function AbsentIn({ site, doc, items }: { site: Site; doc: Document; items: Cons
                       key={block.line}
                       class="constraint-command"
                       href={routeFor({ document: doc.id, section: block.section }, { line: block.line })}
-                      title={constraintsSection.absentInTitle(command, block.section)}
+                      title={
+                        scope.messages
+                          ? constraintsSection.absentInMessagesTitle(
+                              scopeWords(item, String, applicationName(site), docLabel(site, doc)),
+                              block.section,
+                            )
+                          : constraintsSection.absentInTitle(command, block.section)
+                      }
                     >
                       {counts.get(command)! > 1 ? constraintsSection.absentInClause(command, clause) : command}
                     </a>
@@ -755,8 +774,8 @@ function ConstraintGroup({
         {constraintsSection.quoteSource}
       </button>
     ) : null;
-  const label = docLabel(site, doc, request);
-  const where = ruleWhere(item, name => shortName(site, doc, name));
+  const label = placeLabel(site, doc, request);
+  const where = ruleWhere(item, name => shortName(site, doc, name), applicationName(site));
   const place = blockPlace(doc, block);
   // The request the block's rules read: its Message block, where the document printing it is at hand.
   const target = block.request_target;
@@ -946,7 +965,7 @@ export function ConstraintFacts({
   const all = [...found, ...readers, ...members];
   // The commands it is never sent in are other commands' facts where it is read in one, or within a grouped AVP or in
   // a message: said only where it is read in none, on its row, its rule's head, a block on it for everywhere, in prose.
-  const context = useContext(request.file, use);
+  const context = useContext(request.file, use, request.doc);
   const anywhere = !context.command && !context.within && !context.message;
   const absent = anywhere ? absentElsewhere(request, found) : [];
   if (!all.length && !absent.length) return null;

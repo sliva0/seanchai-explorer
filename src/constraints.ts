@@ -41,7 +41,10 @@ export type MessageKind = 'answers' | 'requests';
  * `withinPath` is a block's on a path within its command (`; Command:` and `; Within: A/B`), the grouped AVPs from the
  * command's top level down, `within` the last of them, where the rules hold on the AVP as its member in that command.
  * `format` is a block marked `; Holds: format`, whose quote says what the AVP holds wherever it goes, held wherever it
- * is carried, an AVP only `* [ AVP ]` admits too.
+ * is carried, an AVP only `* [ AVP ]` admits too. `print` is the one print of the command a block scoped to one holds
+ * on, as the export places it: its `command_target`, else the Message block of its document its `; Command:`,
+ * `; Application-ID:` and `; Command-Section:` name, `several` where that document prints the command more than once.
+ * `defining` is a block of the document defining its AVP, whose `; AVP:` line links to its own clause.
  */
 export interface ConstraintScope {
   within?: string;
@@ -53,6 +56,20 @@ export interface ConstraintScope {
   messages?: MessageKind;
   commandTarget?: Target;
   format?: true;
+  print?: CommandPrint;
+  defining?: true;
+}
+
+/**
+ * One print of a command: its name, the clause printing it, the application it is of and the document, each where
+ * known; `several` where its document prints the command more than once, so that its name alone does not say which.
+ */
+export interface CommandPrint {
+  name: string;
+  application?: number | null;
+  section?: string | null;
+  document?: string | null;
+  several?: boolean;
 }
 
 /**
@@ -68,13 +85,15 @@ export interface ConstraintBlock {
 }
 
 /**
- * Where a name is read: as a member of a grouped AVP, or in a command, of an application where it says, printed at
- * `section` where that is known; `message` whether that is an answer or a request, and `anyAnswer` an
- * `<answer-message>`, an answer with the E bit set to any request.
+ * Where a name is read: as a member of a grouped AVP, `within`, or in a command's print, at its top level or, `path`,
+ * as a member of the grouped AVPs from its top level down to `within`; `message` whether a top-level member is of an
+ * answer or a request, and `anyAnswer` an `<answer-message>`, an answer with the E bit set to any request. A print is
+ * told by its clause, application and document where they are known.
  */
 export interface ReadContext {
   within?: string;
-  command?: { name: string; application?: number | null; section?: string | null };
+  path?: string[];
+  command?: CommandPrint;
   message?: MessageKind;
   anyAnswer?: boolean;
 }
@@ -82,6 +101,23 @@ export interface ReadContext {
 /** A command or grouped AVP spelt in another case is the same: one TS 29.338 table does so. */
 const same = (a: string | null | undefined, b: string | null | undefined) =>
   !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+/** Two paths of grouped AVPs, step for step: none is the top level. */
+const samePath = (a: readonly string[] | undefined, b: readonly string[] | undefined) =>
+  (a ?? []).length === (b ?? []).length && (a ?? []).every((name, index) => same(name, b![index]));
+
+/**
+ * Whether two prints of a command are one: the same name, and the clause, application and document the same wherever
+ * both say it. Neither saying its clause or application, nothing tells them apart, and they are not known to be one.
+ */
+export function samePrint(a: CommandPrint, b: CommandPrint): boolean {
+  if (!same(a.name, b.name)) return false;
+  const told = (a.section != null && b.section != null) || (a.application != null && b.application != null);
+  if (!told) return false;
+  if (a.section != null && b.section != null && a.section !== b.section) return false;
+  if (a.application != null && b.application != null && a.application !== b.application) return false;
+  return !(a.document && b.document && a.document !== b.document);
+}
 
 /** Where an Interpreted Constraints block's rules hold, as its scope lines say, and its command's print another's. */
 export function scopeOf(
@@ -120,39 +156,89 @@ const messageOf = (block: Block | undefined): MessageKind | undefined =>
   block?.command?.request === true ? 'requests' : block?.command?.request === false ? 'answers' : undefined;
 
 /** A file's Interpreted Constraints blocks, in file order. */
-export const constraintBlocks = perFile(({ blocks }) =>
-  blocks.filter(isInterpreted).flatMap((block): ConstraintBlock[] => {
+export const constraintBlocks = perFile(file =>
+  file.blocks.filter(isInterpreted).flatMap((block): ConstraintBlock[] => {
     const avp = block.name ?? block.fields.AVP;
-    return avp ? [{ block, avp, scope: scopeOf(block) }] : [];
+    if (!avp) return [];
+    const scope = scopeOf(block);
+    const own = (file as DadFile & { id?: string }).id;
+    const print = scope.command ? printOf(file, scope) : undefined;
+    return [
+      {
+        block,
+        avp,
+        scope: {
+          ...scope,
+          ...(print ? { print } : {}),
+          ...(own && block.avp_target?.document === own ? { defining: true as const } : {}),
+        },
+      },
+    ];
   }),
 );
 
 /**
- * Whether a block's rules hold where a name is read: one with no scope wherever, one with a scope only there; one on
- * every answer or request in each such message, an `<answer-message>` holding only those reading no request, as it
- * answers any. A grouped AVP's member line names no application, so a block within it for one holds there too, its
- * scope saying which.
+ * The print a block scoped to a command holds on, as the export places it: the other document's print its
+ * `command_target` names, else its own document's Message block its scope lines name (`scopeMessage`). None where the
+ * document prints no such command.
+ */
+function printOf(file: DadFile, scope: ConstraintScope): CommandPrint | undefined {
+  const name = scope.command!;
+  if (scope.commandTarget?.section)
+    return {
+      name,
+      section: scope.commandTarget.section,
+      document: scope.commandTarget.document,
+      ...(scope.application === undefined ? {} : { application: scope.application }),
+    };
+  const message = scopeMessage(file, { scope });
+  if (!message) return undefined;
+  return {
+    name,
+    section: message.section,
+    application: scope.application ?? message.command?.application_id ?? null,
+    document: (file as DadFile & { id?: string }).id ?? null,
+    several: messagesNamed(file, name).length > 1,
+  };
+}
+
+/** The print a block's scope names, as `printOf` finds it, or as its own lines say where it was made without a file. */
+const scopePrint = (scope: ConstraintScope): CommandPrint | undefined =>
+  scope.command
+    ? (scope.print ?? {
+        name: scope.command,
+        section: scope.commandSection ?? scope.commandTarget?.section ?? null,
+        application: scope.application ?? null,
+        document: scope.commandTarget?.document ?? null,
+      })
+    : undefined;
+
+/**
+ * Whether a block's rules hold where a name is read (constraints.md, "Precedence"): one on every answer or request at
+ * the top level of each such message, an `<answer-message>` holding only those reading no request, as it answers any;
+ * one on a command at the top level of that one print of it, and one on a path within it there, as a member of the
+ * grouped AVPs its path names from the top level down, step for step; one within a grouped AVP as its member
+ * wherever, and one with no scope wherever. One naming an application, within a grouped AVP or with no scope, holds
+ * only in that application's messages: where a print's application is known and another, not. A print not told apart
+ * from another, by clause or application, holds none of the blocks on a command.
  */
 export function holdsIn({ scope, block }: Pick<ConstraintBlock, 'scope' | 'block'>, context: ReadContext): boolean {
+  const nested = !!context.within;
   if (scope.messages)
     return (
+      !nested &&
       context.message === scope.messages &&
       !(context.anyAnswer && (block.readings ?? []).some(reading => reading.rules.some(readsRequest)))
     );
-  // On a path within a command, the AVP as a member of its last grouped AVP, which a member line reads in no command:
-  // there the scope line says which.
-  if (scope.within)
-    return (
-      same(scope.within, context.within) &&
-      (!scope.withinPath || !context.command || same(scope.command, context.command.name))
-    );
-  if (scope.command) {
-    const { command } = context;
-    if (!command || !same(scope.command, command.name)) return false;
-    const section = scope.commandSection ?? scope.commandTarget?.section;
-    if (section && command.section && section !== command.section) return false;
-    return scope.application === undefined || command.application == null || scope.application === command.application;
+  const { command } = context;
+  const print = scopePrint(scope);
+  if (print) {
+    if (!command || !samePrint(print, command)) return false;
+    return scope.withinPath ? nested && samePath(scope.withinPath, context.path) : !nested;
   }
+  if (scope.application !== undefined && command?.application != null && command.application !== scope.application)
+    return false;
+  if (scope.within) return same(scope.within, context.within);
   return true;
 }
 
@@ -161,36 +247,32 @@ export const unscoped = ({ scope }: Pick<ConstraintBlock, 'scope'>) =>
   !scope.within && !scope.command && !scope.messages;
 
 /**
- * Whether a rule's reference `ref` names the AVP `name` read in `context`: a member of the grouped AVP before it in the
- * path, of the request the block's answer answers, of the block's command or grouped AVP, or with no scope of the
- * block's own AVP.
+ * Whether a rule's reference `ref` names the AVP `name` read in `context`: where the path reaches it, as
+ * `referenceContext` says, is that place, the same print and path in a command where it reads one; a member of the
+ * checked message's top level in any command the block holds in; a member of the request the block's answer answers
+ * in that print of the request.
  */
-function reaches(
-  file: DadFile,
-  item: ConstraintBlock,
-  { root, path }: ConstraintRef,
-  name: string,
-  context: ReadContext,
-) {
+function reaches(file: DadFile, item: ConstraintBlock, ref: ConstraintRef, name: string, context: ReadContext) {
+  const { root, path } = ref;
   if (root === '@header' || path[path.length - 1] !== name) return false;
-  if (path.length > 1) return same(context.within, path[path.length - 2]);
-  // A path from the checked message's top level reads it in any command the block holds in.
-  if (root === '@message')
-    return !!context.command && !context.within && (!item.scope.command || holdsIn(item, context));
-  // A rule on every answer reading the request reads it in every request.
-  if (root === 'request' && item.scope.messages) return context.message === 'requests';
-  if (root === 'request') {
-    const request = requestMessage(file, item.block);
-    const { command } = context;
-    return (
-      !!request &&
-      !!command &&
-      same(command.name, request.name) &&
-      (!command.section || command.section === request.section)
-    );
-  }
-  if (unscoped(item)) return same(context.within, item.avp);
-  return holdsIn(item, context);
+  const at = referenceContext(file, item.block, ref, item.scope);
+  // The checked message's top level, from a block naming no command: any command's.
+  if (root === '@message' && !at.command && !at.within) return !!context.command && !context.within;
+  // The request of another document's print, which this file does not hold: nothing here is known to be it.
+  if (root === 'request' && !item.scope.messages && !requestMessage(file, item.block)) return false;
+  return sameRead(at, context);
+}
+
+/**
+ * Whether a name read at `at`, where a rule's path reaches it, is the name read in `context`: within the same grouped
+ * AVP, or at the top level, and where `at` is in a print of a command, in that print and down the same path; where it
+ * is in every answer or request, in such a message.
+ */
+function sameRead(at: ReadContext, context: ReadContext): boolean {
+  if ((at.within || context.within) && !same(at.within, context.within)) return false;
+  if (at.command) return !!context.command && samePrint(at.command, context.command) && samePath(at.path, context.path);
+  if (at.message) return !context.within && context.message === at.message;
+  return true;
 }
 
 /**
@@ -212,42 +294,62 @@ export function readersFor(
 }
 
 /**
- * Where a name on an interpreted rule's line is read, by the path to it: a member of the grouped AVP before it, of the
- * request, or of the block's own scope.
+ * Where a name on an interpreted rule's line is read, by the path to it: in the block's own scope, a member of each
+ * grouped AVP the path names before it, from the block's command's top level, or its path within it, the checked
+ * message's top level, or the request's; with no scope, of the block's own AVP.
  */
-export function referenceContext(file: DadFile, block: Block, { root, path }: ConstraintRef): ReadContext {
-  if (path.length > 1) return { within: path[path.length - 2] };
-  const { within, command, application, commandSection, commandTarget, messages } = scopeOf(block);
+export function referenceContext(
+  file: DadFile,
+  block: Block,
+  { root, path }: ConstraintRef,
+  scope: ConstraintScope = constraintBlocks(file).find(item => item.block === block)?.scope ?? scopeOf(block),
+): ReadContext {
+  const parents = path.slice(0, -1);
+  const below = (context: ReadContext, from: string[] = []): ReadContext => {
+    const steps = [...from, ...parents];
+    if (!steps.length) return context;
+    const { message: _message, anyAnswer: _any, ...print } = context;
+    return { ...print, within: steps[steps.length - 1], ...(print.command ? { path: steps } : {}) };
+  };
+  const print = scopePrint(scope);
   // The checked message's top level: the block's command where it names one, else any.
-  if (root === '@message')
-    return command
-      ? commandContext(file, command, application, commandSection ?? commandTarget?.section ?? undefined)
-      : {};
-  if (root === 'request' && messages) return { message: 'requests' };
+  if (root === '@message') return below(print ? commandContext(file, print) : {});
+  if (root === 'request' && scope.messages) return below({ message: 'requests' });
   if (root === 'request') {
     const request = requestMessage(file, block);
     return request?.name
-      ? {
-          command: { name: request.name, application: request.command?.application_id, section: request.section },
+      ? below({
+          command: {
+            name: request.name,
+            application: request.command?.application_id,
+            section: request.section,
+            document: block.request_target?.document ?? null,
+          },
           message: 'requests',
-        }
-      : {};
+        })
+      : parents.length
+        ? { within: parents[parents.length - 1] }
+        : {};
   }
-  if (within) return { within };
-  if (command) return commandContext(file, command, application, commandSection ?? commandTarget?.section ?? undefined);
-  if (messages) return { message: messages };
-  return { within: block.name ?? block.fields.AVP };
+  if (print) return below(commandContext(file, print), scope.withinPath ?? []);
+  if (scope.within) return below({ within: scope.within }, [scope.within]);
+  if (scope.messages) return below({ message: scope.messages });
+  return below({ within: block.name ?? block.fields.AVP }, [block.name ?? block.fields.AVP]);
 }
 
-/** Where a block scoped to a command reads its names: that command, an answer or a request as the file prints it. */
-function commandContext(
-  file: DadFile,
-  name: string,
-  application: number | undefined,
-  section: string | undefined,
-): ReadContext {
-  const message = messageOf(scopeMessage(file, { scope: { command: name, application, commandSection: section } }));
-  return { command: { name, application, section }, ...(message ? { message } : {}) };
+/** Where a block scoped to a command reads its names: that print, an answer or a request as the file prints it. */
+function commandContext(file: DadFile, print: CommandPrint): ReadContext {
+  const message = messageOf(
+    scopeMessage(file, {
+      scope: {
+        command: print.name,
+        ...(print.application == null ? {} : { application: print.application }),
+        ...(print.section ? { commandSection: print.section } : {}),
+      },
+    }),
+  );
+  const { several: _several, ...command } = print;
+  return { command, ...(message ? { message } : {}) };
 }
 
 /**
@@ -356,9 +458,6 @@ export const kinConstraints = (index: BaseRuleIndex | undefined, document: strin
 const messagesNamed = (file: DadFile, command: string) =>
   file.blocks.filter(block => block.type === 'Message' && same(block.name, command));
 
-/** The application a command's Message block in a file is of, if the file has one naming it. */
-const applicationOf = (file: DadFile, command: string) => messagesNamed(file, command)[0]?.command?.application_id;
-
 /**
  * The Message block a block scoped to a command means: the one at its `; Command-Section:`, else the first of its
  * name and application. None where the file prints no such command.
@@ -398,43 +497,96 @@ export const commandShort = (file: DadFile, command: string) =>
   messagesNamed(file, command).find(block => block.abbreviation)?.abbreviation ?? command;
 
 /**
- * Where a block's members are read: a command's Message block or Information Elements table in the command, a
- * grouped AVP's rule within it. Nothing for any other block: a name there is read wherever.
+ * Where a block's members are read: a command's Message block in that print; an Information Elements table in the
+ * print the export finds it describes (`described`), of the application its `; Application-ID:` names or else that
+ * print's, a raw mirror's table read as the corrected one is (`source`); a grouped AVP's rule within it. Nothing for
+ * any other block: a name there is read wherever.
  */
-export function blockContext(file: DadFile, block: Block | undefined): ReadContext {
+export function blockContext(file: DadFile, block: Block | undefined, source: DadFile = file): ReadContext {
   if (!block) return {};
+  const own = (file as DadFile & { id?: string }).id ?? null;
   if (block.type === 'Message' && block.name) {
     const message = messageOf(block);
     return {
-      command: { name: block.name, application: block.command?.application_id, section: block.section },
+      command: {
+        name: block.name,
+        application: block.command?.application_id,
+        section: block.section,
+        document: own,
+        several: messagesNamed(file, block.name).length > 1,
+      },
       ...(message ? { message } : {}),
     };
   }
   if (block.type === 'Information Elements' && block.name) {
-    const printed =
-      block.fields['Command-Section'] ?? (block.described?.length === 1 ? block.described[0].section : null);
+    const command = describedPrint(source, block);
     const message = messageOf(messagesNamed(file, block.name)[0]);
-    return {
-      command: { name: block.name, application: applicationOf(file, block.name), section: printed },
-      ...(message ? { message } : {}),
-    };
+    return { command, ...(message ? { message } : {}) };
   }
   if (block.type === 'Answer Message') return { message: 'answers', anyAnswer: true };
   if (block.type === 'Grouped AVP' && block.rule) return { within: block.rule.name };
   if (isInterpreted(block)) {
-    const { within, command, application, commandSection, commandTarget, messages } = scopeOf(block);
-    if (within) return { within };
-    if (command)
-      return commandContext(file, command, application, commandSection ?? commandTarget?.section ?? undefined);
-    if (messages) return { message: messages };
+    const scope = constraintBlocks(source).find(item => item.block === block)?.scope ?? scopeOf(block);
+    const print = scopePrint(scope);
+    if (print) {
+      const context = commandContext(source, print);
+      const path = scope.withinPath;
+      return path?.length ? { command: context.command, within: path[path.length - 1], path } : context;
+    }
+    if (scope.within) return { within: scope.within };
+    if (scope.messages) return { message: scope.messages };
   }
   return {};
 }
 
-/** Where an Information Elements row reads its AVP: within the grouped AVP it is set off under, or else the block's command. */
+/**
+ * The print an Information Elements table describes, as the export finds it (`described`, one print), the corrected
+ * file's for a raw mirror's table, of the application its `; Application-ID:` names, or else that print's where it is
+ * the document's own; its clause `; Command-Section:` where the export finds none.
+ */
+function describedPrint(source: DadFile, block: Block): CommandPrint {
+  const name = block.name!;
+  const corrected = block.described
+    ? block
+    : source.blocks.find(
+        other =>
+          other.type === block.type &&
+          other.section === block.section &&
+          other.name === block.name &&
+          other.fields.Table === block.fields.Table,
+      );
+  const described = corrected?.described?.length === 1 ? corrected.described[0] : undefined;
+  const stated = Number(block.fields['Application-ID']);
+  const document = described?.document ?? null;
+  const section = described?.section ?? block.fields['Command-Section'] ?? null;
+  const own = (source as DadFile & { id?: string }).id;
+  const printed =
+    section && document && document === own
+      ? messagesNamed(source, name).filter(
+          message =>
+            message.section === section && (!Number.isInteger(stated) || message.command?.application_id === stated),
+        )
+      : [];
+  const application =
+    block.fields['Application-ID'] && Number.isInteger(stated)
+      ? stated
+      : printed.length === 1
+        ? (printed[0].command?.application_id ?? null)
+        : null;
+  return { name, section, application, document };
+}
+
+/**
+ * Where an Information Elements row reads its AVP: at the top level of the print its table describes, or set off under
+ * a grouped AVP's row, as a member of the grouped AVPs above it there, from the print's top level down.
+ */
 export function elementRowContext(block: Block, row: ElementRow, context: ReadContext): ReadContext {
   const parents = blockRowKey(block, row).parents;
-  return parents.length ? { within: parents[parents.length - 1] } : context;
+  if (!parents.length) return context;
+  return {
+    within: parents[parents.length - 1],
+    ...(context.command ? { command: context.command, path: parents } : {}),
+  };
 }
 
 export { codecs, ruleKinds };
@@ -491,43 +643,46 @@ function conditionsIf(rule: Pick<ConstraintRule, 'conditions'>): Condition[][] |
 }
 
 /**
- * "if" and a rule's conditions in words, a list of values a piece of its own; none where it always holds. `counted`
- * is the AVP an `occurs` rule counts, whose conditions on it read every instance of it.
+ * "if" and a rule's conditions in words, a list of values a piece of its own; none where it always holds. `subject`
+ * says whose AVPs their paths read.
  */
-const ifPieces = (alternatives: Condition[][] | undefined, counted?: string): WordPiece[] =>
-  alternatives ? [ruleText.ifConditions, ...alternativesPieces(alternatives, counted)] : [];
+const ifPieces = (alternatives: Condition[][] | undefined, subject: Subject = {}): WordPiece[] =>
+  alternatives ? [ruleText.ifConditions, ...alternativesPieces(alternatives, subject)] : [];
 
 /**
  * A `members` rule's words around the names it lists, which a popup links as AVP names: "at least one of", the names,
- * "present"; one name "present" alone; `only` "no members present except" them; `at-most-one` "at most one of" them
- * "present", `exactly-one` "exactly one of"; and `conditions`, "if" and where it holds, where it holds only there.
- * Nothing for a relation or conditions the site does not know.
+ * "present"; one name "present" alone; `only` "no members present except" them; `at-most-one` "at most one instance
+ * of" them, `or` between the last two, "present", `exactly-one` "exactly one instance of", every instance of each
+ * name counted, two of one name being two (constraints.md, "The block"); and `conditions`, "if" and where it holds,
+ * where it holds only there. Nothing for a relation or conditions the site does not know.
  */
-export function membersParts(rule: Pick<ConstraintRule, 'relation' | 'members' | 'conditions'>) {
+export function membersParts(rule: Pick<ConstraintRule, 'relation' | 'members' | 'conditions'>, subject: Subject = {}) {
   const names = rule.members ?? [];
   const alternatives = conditionsIf(rule);
   if (alternatives === null) return undefined;
-  const conditions = ifPieces(alternatives);
+  const conditions = ifPieces(alternatives, subject);
   const several = names.length > 1;
   if (rule.relation === 'at-least-one')
-    return { before: several ? ruleText.membersAtLeastOneOf : '', names, after: ruleText.membersPresent, conditions };
-  if (rule.relation === 'only') return { before: ruleText.membersOnly, names, after: '', conditions };
+    return {
+      before: several ? ruleText.membersAtLeastOneOf : '',
+      names,
+      or: false,
+      after: ruleText.membersPresent,
+      conditions,
+    };
+  if (rule.relation === 'only') return { before: ruleText.membersOnly, names, or: false, after: '', conditions };
   if (rule.relation === 'at-most-one')
-    return {
-      before: several ? ruleText.membersAtMostOneOf : ruleText.membersAtMostOne,
-      names,
-      after: ruleText.membersPresent,
-      conditions,
-    };
+    return { before: ruleText.membersAtMostOne, names, or: true, after: ruleText.membersPresent, conditions };
   if (rule.relation === 'exactly-one')
-    return {
-      before: several ? ruleText.membersExactlyOneOf : ruleText.membersExactlyOne,
-      names,
-      after: ruleText.membersPresent,
-      conditions,
-    };
+    return { before: ruleText.membersExactlyOne, names, or: true, after: ruleText.membersPresent, conditions };
   return undefined;
 }
+
+/** Names as a `members` rule lists them: joined by commas, and where `or`, the last two by "or". */
+export const namesWords = (names: string[], or: boolean) =>
+  or && names.length > 1
+    ? `${names.slice(0, -1).join(ruleText.listJoin)}${ruleText.lastOr}${names[names.length - 1]}`
+    : names.join(ruleText.listJoin);
 
 /**
  * An `occurs` rule in words: how many instances of its AVP each instance of its scope holds, "at most 2", "exactly
@@ -543,7 +698,7 @@ function occursPieces(
   const alternatives = conditionsIf(rule);
   const count = countWords(rule.low, rule.high);
   if (alternatives === null || count === undefined) return undefined;
-  return [count, ...ifPieces(alternatives, counted)];
+  return [count, ...ifPieces(alternatives, { counted })];
 }
 
 /**
@@ -759,19 +914,65 @@ export const ruleReferences = (rule: ConstraintRule): ConstraintRef[] =>
 export const readsRequest = (rule: ConstraintRule) => ruleReferences(rule).some(ref => ref.root === 'request');
 
 /**
- * An AVP a rule reads, in words: "Result-Code", "the request's IDR-Flags", "MIP-Home-Agent-Host in MIP6-Agent-Info",
- * "Monitoring-Event-Configuration in the request's Subscription-Data".
+ * Whose AVPs a rule's paths read, for its words: `own` the block's AVP, a path starting at which reads the instance
+ * checked; `counted` the AVP an `occurs` rule counts, whose instances its conditions read every one of.
  */
-export function referenceWords({ root, path, count, where }: ConstraintRef): string {
+export interface Subject {
+  own?: string;
+  counted?: string;
+}
+
+/**
+ * How a path's AVPs are counted in words: `any` of them meeting a test, `no` one meeting it (`not` of the whole
+ * test), `each` of them a relation compares with, or none where the path names one value, as a header field or a
+ * count does, or is a presence test.
+ */
+export type Quantifier = 'any' | 'no' | 'each' | '';
+
+/** Whether a path names one value only: a header field, a count, or the instance checked itself. */
+const single = ({ root, path, count }: ConstraintRef, subject: Subject = {}) =>
+  root === '@header' || !!count || (!root && path.length === 1 && ownStart({ root, path }, subject));
+
+/**
+ * Whether a path starts at the instance a rule is checked on, its first step the block's own AVP, as every path of a
+ * block with no scope does (constraints.md: "such a path reads that instance alone"); not an `occurs` rule's, which
+ * reads every instance of the AVP it counts.
+ */
+const ownStart = ({ root, path }: Pick<ConstraintRef, 'root' | 'path'>, { own, counted }: Subject) =>
+  !root && !!own && !counted && path[0] === own;
+
+/**
+ * An AVP a rule reads, in words, `quantifier` before its name: "any Result-Code", "no ULR-Flags in the request",
+ * "each Origin-Host at the message's top level", "MIP-Home-Agent-Host in MIP6-Agent-Info", "Requested-Service-Unit in
+ * this Multiple-Services-Credit-Control" for a path from the instance checked, "Feature-List in Supported-Features
+ * (those where any Vendor-Id is 10415)" through a selector, "the number of SIP-Auth-Data-Item instances" for a count,
+ * "the message's R (Request) flag" for a header field.
+ */
+export function referenceWords(ref: ConstraintRef, quantifier: Quantifier = '', subject: Subject = {}): string {
+  const { root, path, count, where } = ref;
   if (root === '@header') return ruleText.headerField[path[0]] ?? path[0];
   const steps = path.map((name, index) => {
     const tests = (where ?? []).filter(selector => selector.step === index).flatMap(selector => selector.tests);
     return tests.length ? ruleText.selected(name, tests.map(test => conditionWords(test)).join(ruleText.and)) : name;
   });
-  const rooted = root === 'request' ? ruleText.requests : root === '@message' ? ruleText.messages : String;
-  const name = steps[steps.length - 1];
+  // A path from the instance checked.
+  const own = ownStart(ref, subject);
+  if (own) steps[0] = ruleText.thisInstance(steps[0]);
+  const last = steps[steps.length - 1];
   const parents = steps.slice(0, -1).join(ruleText.pathJoin);
-  const said = parents ? ruleText.memberIn(name, rooted(parents)) : rooted(name);
+  const name = count || !quantifier || (own && steps.length === 1) ? last : ruleText.quantified(quantifier, last);
+  const said =
+    root === 'request'
+      ? parents
+        ? ruleText.memberIn(name, ruleText.requests(parents))
+        : ruleText.inRequest(name)
+      : root === '@message'
+        ? parents
+          ? ruleText.memberIn(name, ruleText.messages(parents))
+          : ruleText.topLevel(name)
+        : parents
+          ? ruleText.memberIn(name, parents)
+          : name;
   return count ? ruleText.countOf(said) : said;
 }
 
@@ -802,29 +1003,38 @@ export const piecesText = (pieces: WordPiece[]) =>
   pieces.map(piece => (typeof piece === 'string' ? piece : listWords(piece.values))).join('');
 
 /**
- * Octets as the text they spell, where they are UTF-8 of printable characters and line ends, a line end as `\n` or
- * `\r`: "uplink\ndescription\n" for TS 29.214's Codec-Data lines. None for any other.
+ * Octets as the text they spell, where every one is a printable ASCII character or a line end, one character an octet,
+ * so the text says them exactly: a line end as `\n` or `\r`, and a backslash doubled so neither reads as one, "uplink\n
+ * description\n" for TS 29.214's Codec-Data lines. None for any other octets, a byte order mark among them, which a
+ * decoder would drop.
  */
 function hexText(hex: string): string | undefined {
   if (!/^(?:[0-9a-f]{2})+$/.test(hex)) return undefined;
-  const octets = new Uint8Array(hex.match(/../g)!.map(pair => Number.parseInt(pair, 16)));
-  let text: string;
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(octets);
-  } catch {
-    return undefined;
-  }
-  const control = (code: number) => (code < 0x20 && code !== 0x0a && code !== 0x0d) || (code >= 0x7f && code <= 0x9f);
-  if ([...text].some(char => control(char.codePointAt(0)!))) return undefined;
-  return text.replace(/\r/g, '\\r').replace(/\n/g, '\\n');
+  const octets = hex.match(/../g)!.map(pair => Number.parseInt(pair, 16));
+  if (octets.some(octet => !(octet >= 0x20 && octet <= 0x7e) && octet !== 0x0a && octet !== 0x0d)) return undefined;
+  return String.fromCharCode(...octets)
+    .replace(/\\/g, '\\\\')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n');
 }
 
-/** An octet literal in words: “EAP-AKA”, 0x0001, "text starting with “flus”". */
+/** A text's UTF-8 octets in lower-case hexadecimal. */
+const utf8Hex = (text: string) =>
+  [...new TextEncoder().encode(text)].map(octet => octet.toString(16).padStart(2, '0')).join('');
+
+/**
+ * An octet literal in words: “EAP-AKA”, its spaces as written; text of other than printable ASCII with its UTF-8
+ * octets beside it, as two literals may look alike and differ (“é” of one character or of two); 0x0001; and a prefix
+ * as the octets it starts with, "octets starting with the UTF-8 encoding of “flus”" (constraints.md: a literal is
+ * compared octet for octet, `starts` met by a payload beginning with its octets, whatever follows them).
+ */
 export function literalWords({ text, hex, starts }: Literal): string {
   const read = hex === undefined ? undefined : hexText(hex);
   const said =
     text !== undefined
-      ? ruleText.text(text)
+      ? /^[\x20-\x7e]*$/.test(text)
+        ? ruleText.text(text)
+        : ruleText.textOctets(ruleText.text(text), ruleText.hex(utf8Hex(text)))
       : read === undefined
         ? ruleText.hex(hex ?? '')
         : ruleText.hexReading(ruleText.hex(hex ?? ''), read);
@@ -843,75 +1053,71 @@ const listedWords = (value: ListedValue): string =>
       : valueWords(value as number | string);
 
 /**
- * A condition in words: "DSR-Flags has bit “Trace Data Withdrawal” set", "Result-Code is DIAMETER_SUCCESS", "the
- * request's ULR-Flags does not have bit “Skip Subscriber Data” set", "MIP-Home-Agent-Host in MIP6-Agent-Info is
- * absent", "Result-Code equals the request's Result-Code", "Result-Code is one of A, B, 5000 to 5999", the list a
- * piece of its own.
+ * A condition in words, as constraints.md reads it: a test on a path holds where any AVP it names meets it, and `not`
+ * says no AVP does, which holds where there is none too: "any Result-Code is one of A, B, 5000 to 5999", "no
+ * Result-Code is DIAMETER_SUCCESS", the list a piece of its own; a header field, a count or the instance checked is one
+ * value, "is", "is not". `subject` says whose AVPs the paths read.
  */
-export function conditionPieces(condition: Condition, counted?: string): WordPiece[] {
+export function conditionPieces(condition: Condition, subject: Subject = {}): WordPiece[] {
   const { values, negated } = condition;
-  if (!values?.length) return [conditionWords(condition, counted)];
-  const avp = subjectWords(condition, counted);
+  if (!values?.length) return [conditionWords(condition, subject)];
+  const one = single(condition, subject);
+  const avp = referenceWords(condition, one ? '' : negated ? 'no' : 'any', subject);
   const said = values.map(listedWords);
-  if (said.length === 1) return [negated ? ruleText.isNot(avp, said[0]) : ruleText.is(avp, said[0])];
-  return around(slot => (negated ? ruleText.isNoneOf(avp, slot) : ruleText.isOneOf(avp, slot)), { values: said });
+  const not = negated && one;
+  if (said.length === 1) return [not ? ruleText.isNot(avp, said[0]) : ruleText.is(avp, said[0])];
+  return around(slot => (not ? ruleText.isNoneOf(avp, slot) : ruleText.isOneOf(avp, slot)), { values: said });
 }
 
 /**
- * The AVP a condition is on, in words: as `referenceWords` says it, but where it is `counted`, the AVP an `occurs` rule
- * counts, in its own scope, tested for a value or bit, which any of its instances may meet, "any Specific-Action".
+ * A condition in words, a list of values as a title says it: "any Result-Code is one of A, … (14 values)"; presence
+ * as "X is present" and with `not` "X is absent", no AVP the path names being there; a comparison with another AVP
+ * holding where any pair of them is equal, with `not` where none is.
  */
-function subjectWords(condition: Condition, counted?: string): string {
-  const { root, path, value, values, bit, negated } = condition;
-  const anyInstance =
-    !!counted &&
-    !root &&
-    path.length === 1 &&
-    path[0] === counted &&
-    !negated &&
-    (value != null || !!values?.length || bit != null);
-  return anyInstance ? ruleText.anyInstance(counted!) : referenceWords(condition);
-}
-
-/** A condition in words, a list of values as a title says it: "Result-Code is one of A, … (14 values)". */
-export function conditionWords(condition: Condition, counted?: string): string {
+export function conditionWords(condition: Condition, subject: Subject = {}): string {
   const { bit, value, values, negated } = condition;
-  if (values?.length) return piecesText(conditionPieces(condition, counted));
-  const avp = subjectWords(condition, counted);
+  if (values?.length) return piecesText(conditionPieces(condition, subject));
   // A header flag, which a condition reads set.
   if (condition.root === '@header' && HEADER_FLAGS.includes(condition.path[0]) && value == null)
-    return negated ? ruleText.flagIsClear(avp) : ruleText.flagIsSet(avp);
-  if (isLiteral(value))
-    return negated ? ruleText.isNot(avp, literalWords(value)) : ruleText.is(avp, literalWords(value));
+    return negated ? ruleText.flagIsClear(referenceWords(condition)) : ruleText.flagIsSet(referenceWords(condition));
+  const presence = value == null && bit == null;
+  if (presence) {
+    const avp = referenceWords(condition, '', subject);
+    return negated ? ruleText.isAbsent(avp) : ruleText.isPresent(avp);
+  }
+  const one = single(condition, subject);
+  const avp = referenceWords(condition, one ? '' : negated ? 'no' : 'any', subject);
+  // One value: "is not"; any of several: "no X is", the test itself said as it holds.
+  const not = negated && one;
+  if (isLiteral(value)) return not ? ruleText.isNot(avp, literalWords(value)) : ruleText.is(avp, literalWords(value));
   // A Feature-List's bit named by its features table: a feature.
   if (typeof bit === 'string' && condition.path[condition.path.length - 1] === 'Feature-List')
-    return negated ? ruleText.lacksFeature(avp, bitWords(bit)) : ruleText.hasFeature(avp, bitWords(bit));
-  if (bit != null) return negated ? ruleText.lacksBit(avp, bitWords(bit)) : ruleText.hasBit(avp, bitWords(bit));
+    return not ? ruleText.lacksFeature(avp, bitWords(bit)) : ruleText.hasFeature(avp, bitWords(bit));
+  if (bit != null) return not ? ruleText.lacksBit(avp, bitWords(bit)) : ruleText.hasBit(avp, bitWords(bit));
   if (isReference(value)) {
-    const other = referenceWords(value);
-    return negated ? ruleText.differsFrom(avp, other) : ruleText.equalsOther(avp, other);
+    const other = referenceWords(value, single(value, subject) ? '' : 'any', subject);
+    return not ? ruleText.differsFrom(avp, other) : ruleText.equalsOther(avp, other);
   }
-  if (value != null)
-    return negated
-      ? ruleText.isNot(avp, valueWords(value as number | string))
-      : ruleText.is(avp, valueWords(value as number | string));
-  return negated ? ruleText.isAbsent(avp) : ruleText.isPresent(avp);
+  return not
+    ? ruleText.isNot(avp, valueWords(value as number | string))
+    : ruleText.is(avp, valueWords(value as number | string));
 }
 
 /**
  * Alternatives in words, the conditions of each joined by "and" and the alternatives by "or", after a comma where one
- * of them joins several, as "and" binds tighter; `counted` an `occurs` rule's AVP, as `subjectWords` says it.
+ * of them joins several, as "and" binds tighter; `subject` whose AVPs their paths read.
  */
-export function alternativesPieces(alternatives: Condition[][], counted?: string): WordPiece[] {
+export function alternativesPieces(alternatives: Condition[][], subject: Subject = {}): WordPiece[] {
   const or = alternatives.some(alternative => alternative.length > 1) ? ruleText.orAfterAnd : ruleText.or;
   return alternatives.flatMap((alternative, index) => [
     ...(index ? [or] : []),
-    ...alternative.flatMap((condition, at) => [...(at ? [ruleText.and] : []), ...conditionPieces(condition, counted)]),
+    ...alternative.flatMap((condition, at) => [...(at ? [ruleText.and] : []), ...conditionPieces(condition, subject)]),
   ]);
 }
 
 /** Alternatives in words, as `alternativesPieces` says them, each list cut as a title cuts it. */
-export const alternativesWords = (alternatives: Condition[][]) => piecesText(alternativesPieces(alternatives));
+export const alternativesWords = (alternatives: Condition[][], subject: Subject = {}) =>
+  piecesText(alternativesPieces(alternatives, subject));
 
 const predicateWords: Record<string, string> = {
   'present-if': ruleText.presentIf,
@@ -936,6 +1142,13 @@ export function elementParts(rule: Pick<ConstraintRule, 'document' | 'clause' | 
     .join(' ');
   return { before: ruleText.encodedAs, document: rule.document ? referenceText(rule.document) : null, after };
 }
+
+/**
+ * "if" and the conditions a rule holds under, in words, as `ruleWords` ends with them, for a popup saying the rest its
+ * own way: an element rule's document a link. None where it always holds.
+ */
+export const conditionsPieces = (rule: Pick<ConstraintRule, 'conditions'>, where: RuleWhere = {}): WordPiece[] =>
+  ifPieces(conditionsIf(rule) ?? undefined, { own: where.on });
 
 /** An element rule's entry in the corpus's element registry, what the element is and how far it is checked. */
 export const elementEntry = (rule: ConstraintRule) =>
@@ -1050,7 +1263,10 @@ function countWords(low: unknown, high: unknown): string | undefined {
 }
 
 /** A `members total` rule in words: "holds exactly one member in all", "holds no members", then "if" and its conditions. */
-function membersTotalPieces(rule: Pick<ConstraintRule, 'low' | 'high' | 'conditions'>): WordPiece[] | undefined {
+function membersTotalPieces(
+  rule: Pick<ConstraintRule, 'low' | 'high' | 'conditions'>,
+  subject: Subject = {},
+): WordPiece[] | undefined {
   const alternatives = conditionsIf(rule);
   const count = countWords(rule.low, rule.high);
   if (alternatives === null || count === undefined) return undefined;
@@ -1058,7 +1274,7 @@ function membersTotalPieces(rule: Pick<ConstraintRule, 'low' | 'high' | 'conditi
     rule.low === 0 && rule.high === 0
       ? ruleText.membersNone
       : ruleText.membersTotal(count, rule.high === 1 || (rule.high == null && rule.low === 1));
-  return [said, ...ifPieces(alternatives)];
+  return [said, ...ifPieces(alternatives, subject)];
 }
 
 /** What a rule's value is said to be, without its conditions; none where the site cannot say it. */
@@ -1089,8 +1305,12 @@ function valueRuleWords(rule: ConstraintRule, where: RuleWhere): string | WordPi
     case 'below': {
       const reference = referenceOf(rule.reference);
       if (!reference) return undefined;
-      const other = referenceWords(reference);
-      return rule.kind === 'equals' ? ruleText.sameValueAs(other) : ruleText.relations[rule.kind](other);
+      // Compared with every value the target names, a count or a header field one; where there is none, it holds.
+      const subject = { own: where.on };
+      const one = single(reference, subject);
+      const other = referenceWords(reference, one ? '' : 'each', subject);
+      const said = rule.kind === 'equals' ? ruleText.sameValueAs(other) : ruleText.relations[rule.kind](other);
+      return one ? said : ruleText.holdsWhereNone(said);
     }
     case 'flag': {
       if (rule.avp_flag !== 'M' || (rule.relation !== 'set' && rule.relation !== 'clear')) return undefined;
@@ -1125,25 +1345,29 @@ const CONDITIONED = new Set([
 
 function sayRule(rule: ConstraintRule, printed: string, where: RuleWhere): string | WordPiece[] {
   const { within } = where;
+  const subject: Subject = { own: where.on };
   const kind = rule.kind as string;
   if (!KNOWN_KINDS.has(kind) || inexact(rule)) return printed.trim();
   if (CONDITIONED.has(kind)) {
     const said = valueRuleWords(rule, where);
     const alternatives = conditionsIf(rule);
     if (said === undefined || alternatives === null) return printed.trim();
-    return [...(Array.isArray(said) ? said : [said]), ...ifPieces(alternatives)];
+    return [...(Array.isArray(said) ? said : [said]), ...ifPieces(alternatives, subject)];
   }
   switch (rule.kind) {
     case 'default':
       return ruleText.readAs(rule.value == null ? ruleText.aDefault : valueWords(rule.value));
     case 'members': {
-      const parts = membersParts(rule);
+      const parts = membersParts(rule, subject);
       return parts
-        ? [[parts.before, parts.names.join(', '), parts.after].filter(Boolean).join(' '), ...parts.conditions]
+        ? [
+            [parts.before, namesWords(parts.names, parts.or), parts.after].filter(Boolean).join(' '),
+            ...parts.conditions,
+          ]
         : printed.trim();
     }
     case 'members-total':
-      return membersTotalPieces(rule) ?? printed.trim();
+      return membersTotalPieces(rule, subject) ?? printed.trim();
     case 'occurs':
       return occursPieces(rule, where.on) ?? printed.trim();
     case 'present': {
@@ -1158,7 +1382,7 @@ function sayRule(rule: ConstraintRule, printed: string, where: RuleWhere): strin
       const alternatives = conditionsIf(rule);
       if (said === undefined || alternatives === null) return printed.trim();
       if (!alternatives) return ruleText.valuesAlways(said as string);
-      return around(slot => ruleText.values(said as string, slot), alternativesPieces(alternatives));
+      return around(slot => ruleText.values(said as string, slot), alternativesPieces(alternatives, subject));
     }
     case 'absent': {
       if (!where.within && !where.command && where.messages) return ruleText.neverSentInMessages(where.messages);
@@ -1170,7 +1394,7 @@ function sayRule(rule: ConstraintRule, printed: string, where: RuleWhere): strin
     default: {
       const alternatives = alternativesOf(rule);
       if (!alternatives || !(kind in predicateWords)) return printed.trim();
-      return [`${predicateWords[kind]} `, ...alternativesPieces(alternatives)];
+      return [`${predicateWords[kind]} `, ...alternativesPieces(alternatives, subject)];
     }
   }
 }
@@ -1182,58 +1406,137 @@ function sayRule(rule: ConstraintRule, printed: string, where: RuleWhere): strin
 export const ruleNote = (rule: ConstraintRule): string | undefined =>
   rule.kind === 'encoding' && rule.codec && !elementEntry(rule) ? codecs[rule.codec]?.layout : undefined;
 
+/** The kinds saying what an AVP's own value is: those a document defining the AVP holds wherever it is carried. */
+const OWN_VALUE = new Set(['length', 'range', 'exclude', 'encoding', 'bits', 'values']);
+
 /**
- * "within APN-Configuration", "within Supported-Features, in SWm messages", "in DSR", "in every answer", "wherever
- * used": where a block's rules hold, `application` naming an application by its id, as the corpus's registries do.
+ * Where a rule holds beside its block's scope, as Seanchaí's rule set classes it (`ruleset._classify`):
+ * `attached`, a block on a command or on every answer or request, held on the prints the model places it on;
+ * `format`, of a block marked `; Holds: format`, but a `flag` or `unique` rule or one reading the request, the header or
+ * the message's top level, or of a block with no scope of the document defining the AVP, a rule on its own value whose
+ * conditions read nothing but the AVP, held wherever the AVP is carried, where only `* [ AVP ]` admits it too;
+ * `carried`, every other, held only where every step down to the AVP is listed (constraints.md, "Precedence";
+ * wireshark-plugin.md, "Optional AVPs").
+ */
+export function ruleAuthority(rule: ConstraintRule, scope: ConstraintScope): 'attached' | 'format' | 'carried' {
+  if (scope.command || scope.messages) return 'attached';
+  const unrooted = rulePaths(rule).every(ref => ref.root === null);
+  if (scope.format && rule.kind !== 'flag' && rule.kind !== 'unique' && unrooted) return 'format';
+  if (!scope.within && scope.defining && OWN_VALUE.has(rule.kind) && unrooted) return 'format';
+  return 'carried';
+}
+
+/**
+ * How far a block's rules reach beyond the rows listing the AVP: all of them wherever it is carried (`format`), none
+ * (`carried`), or some (`mixed`), counting the rules that check something; none for a block on a command or messages.
+ */
+function reach({ scope, block }: Pick<ConstraintBlock, 'scope'> & Partial<Pick<ConstraintBlock, 'block'>>) {
+  if (scope.command || scope.messages) return undefined;
+  const rules = (block?.readings ?? []).flatMap(reading => reading.rules).filter(rule => rule.kind !== 'text-only');
+  const kinds = new Set(rules.map(rule => ruleAuthority(rule, scope)));
+  if (!block) return scope.format ? 'format' : 'carried';
+  if (!kinds.size) return scope.format ? 'format' : 'carried';
+  return kinds.size > 1 ? 'mixed' : kinds.has('format') ? 'format' : 'carried';
+}
+
+/**
+ * A command's print as a scope names it: its short name, and where its document prints it more than once, the
+ * application and clause telling which, "DER (3GPP STa, clause 4.2.2.1.1)".
+ */
+function printWords(
+  scope: ConstraintScope,
+  short: (command: string) => string,
+  application: (id: number) => string,
+): string {
+  const name = short(scope.command!);
+  const print = scope.print;
+  if (!print?.several) return name;
+  return scopeText.print(
+    name,
+    [
+      print.application != null ? application(print.application) : '',
+      print.section ? scopeText.clause(print.section) : '',
+    ]
+      .filter(Boolean)
+      .join(', '),
+  );
+}
+
+/**
+ * Where a block on every answer or request holds, in words: in each of its document's and those built on it, `document`
+ * naming it, where the message can carry what its rules read and no block of the command's own document reads the AVP
+ * there; an answer's whose rules read the request not in an E-bit answer.
+ */
+function messagesWords(
+  { scope, block }: Pick<ConstraintBlock, 'scope'> & Partial<Pick<ConstraintBlock, 'block'>>,
+  document?: string,
+) {
+  const reads = (block?.readings ?? []).some(reading => reading.rules.some(readsRequest));
+  return scopeText.every(scope.messages!, document, reads);
+}
+
+/**
+ * "within APN-Configuration", "within Supported-Features, in SWm messages", "in DSR", "in every answer of RFC 6733 and
+ * of the documents built on it, …", "wherever used": where a block's rules hold, `application` naming an application
+ * by its id, as the corpus's registries do, and `document` the block's document; a command printed more than once
+ * with which print; a block with no command or messages, how far beyond the rows listing the AVP its rules reach.
  */
 export function scopeWords(
-  { scope }: Pick<ConstraintBlock, 'scope'>,
+  item: Pick<ConstraintBlock, 'scope'> & Partial<Pick<ConstraintBlock, 'block'>>,
   short: (command: string) => string = String,
   application: (id: number) => string = String,
+  document?: string,
 ) {
-  const format = (words: string) => (scope.format ? `${words}, ${scopeText.format}` : words);
+  const { scope } = item;
   if (scope.withinPath && scope.command)
-    return scopeText.withinIn(scope.withinPath.join(ruleText.pathJoin), short(scope.command));
-  if (scope.within)
-    return format(
-      scope.application === undefined
-        ? scopeText.within(scope.within)
-        : scopeText.withinFor(scope.within, application(scope.application)),
-    );
-  if (scope.command) return scopeText.in(short(scope.command));
-  if (scope.messages) return scopeText.every(scope.messages);
-  if (scope.application !== undefined) return format(scopeText.messagesOf(application(scope.application)));
-  return scope.format ? scopeText.format : scopeText.wherever;
+    return scopeText.withinIn(scope.withinPath.join(ruleText.pathJoin), printWords(scope, short, application));
+  if (scope.command) return scopeText.in(printWords(scope, short, application));
+  if (scope.messages) return messagesWords(item, document);
+  const reached = reach(item);
+  const where = [
+    scope.within ? scopeText.within(scope.within) : '',
+    scope.application !== undefined ? scopeText.messagesOf(application(scope.application)) : '',
+  ].filter(Boolean);
+  const how =
+    reached === 'format' ? scopeText.format : reached === 'mixed' ? scopeText.mixed : scopeText.listed(!!scope.within);
+  const origin = !scope.within && scope.defining ? [scopeText.unlessOwn] : [];
+  return [...(where.length || reached === 'format' ? where : [scopeText.wherever]), how, ...origin].join(', ');
 }
 
 /**
  * What a ¶'s title says beside where a block was read from, where its line alone does not say where it holds: "in every
- * answer", "in SWm messages". Nothing for any other block.
+ * answer of …", "in SWm messages", how far beyond the rows listing the AVP the rules reach. Nothing for a block on a
+ * command, whose line is in it.
  */
 export function scopeQualifier(
-  { scope }: Pick<ConstraintBlock, 'scope'>,
+  item: Pick<ConstraintBlock, 'scope'> & Partial<Pick<ConstraintBlock, 'block'>>,
   application: (id: number) => string = String,
   short: (command: string) => string = String,
+  document?: string,
 ): string | undefined {
-  if (scope.messages) return scopeText.every(scope.messages);
-  if (scope.withinPath && scope.command) return scopeText.in(short(scope.command));
+  const { scope } = item;
+  if (scope.messages) return messagesWords(item, document);
+  if (scope.withinPath && scope.command) return scopeText.in(printWords(scope, short, application));
+  if (scope.command) return undefined;
+  const reached = reach(item);
   const said = [
-    !scope.command && scope.application !== undefined && scopeText.messagesOf(application(scope.application)),
-    !scope.command && scope.format && scopeText.format,
+    scope.application !== undefined && scopeText.messagesOf(application(scope.application)),
+    reached === 'format' ? scopeText.format : reached === 'mixed' && scopeText.mixed,
   ].filter(Boolean);
   return said.length ? said.join(', ') : undefined;
 }
 
 /**
- * Where a block's rules are said to hold, for `ruleWords`: its grouped AVP, its command as `short` names it, or every
- * answer or request.
+ * Where a block's rules are said to hold, for `ruleWords`: its grouped AVP, its command as `short` names it and, where
+ * printed more than once, which print, or every answer or request.
  */
 export const ruleWhere = (
   { scope, avp }: Pick<ConstraintBlock, 'scope'> & Partial<Pick<ConstraintBlock, 'avp'>>,
   short: (command: string) => string = String,
+  application: (id: number) => string = String,
 ): RuleWhere => ({
   ...(scope.within ? { within: scope.within } : {}),
-  ...(scope.command ? { command: short(scope.command) } : {}),
+  ...(scope.command ? { command: printWords(scope, short, application) } : {}),
   ...(scope.messages ? { messages: scope.messages } : {}),
   ...(avp ? { on: avp } : {}),
 });
@@ -1336,7 +1639,13 @@ function markHeading(file: DadFile, line: number, item: ConstraintBlock, names: 
     ? markText.fromDocument(names.label(item.home.id), item.block.section)
     : readFrom(file, line, item);
   const printer = isCompanion(item) ? file : (item.home ?? file);
-  const qualifier = scopeQualifier(item, names.application, command => commandShort(printer, command));
+  const home = item.home?.id ?? (file as DadFile & { id?: string }).id;
+  const qualifier = scopeQualifier(
+    item,
+    names.application,
+    command => commandShort(printer, command),
+    home ? names.label(home) : undefined,
+  );
   return qualifier ? markText.qualified(from, qualifier) : from;
 }
 
@@ -1374,7 +1683,7 @@ export function markTitle(
         const words = ruleWords(
           { kind: 'absent', line: item.block.line },
           '',
-          ruleWhere(item, command => commandShort(printer, command)),
+          ruleWhere(item, command => commandShort(printer, command), names.application),
         );
         said.push(markText.grouped(words, [...new Set(together.map(other => other.avp))].join(ruleText.listJoin)));
       }
@@ -1391,7 +1700,7 @@ export function markTitle(
                 ruleWords(
                   rule,
                   ruleLineText(home, rule),
-                  ruleWhere(item, command => commandShort(printer, command)),
+                  ruleWhere(item, command => commandShort(printer, command), names.application),
                 ),
               )
               .join(markText.joined),
@@ -1456,7 +1765,7 @@ export function groupedConstraints(
   bases: ConstraintBlock[] = [],
 ): ConstraintBlock[] {
   return [...constraintBlocks(file), ...bases].filter(
-    item => !!item.scope.within && same(item.scope.within, grouped) && !members.has(item.avp),
+    item => !!item.scope.within && !item.scope.command && same(item.scope.within, grouped) && !members.has(item.avp),
   );
 }
 
@@ -1485,7 +1794,7 @@ export function admittedBy(file: DadFile, line: number, found: ConstraintBlock[]
  * every answer or request of the documents it is built on, on an answer's or request's, and those its kin write
  * within a grouped AVP it prints, on its members; a command's or grouped AVP's `* [ AVP ]` line those on AVPs only it
  * admits. An `<answer-message>`'s
- * members have only those on every answer. `source` is the corrected file, which a raw mirror's lines are read
+ * members have only those on every answer and those for everywhere. `source` is the corrected file, which a raw mirror's lines are read
  * against, by its blocks' names.
  */
 export function constraintLines(
@@ -1501,12 +1810,12 @@ export function constraintLines(
     lines.set(line, [...held, ...found.filter(item => !held.includes(item))]);
   };
   for (const block of file.blocks) {
-    const context = blockContext(file, block);
+    const context = blockContext(file, block, source);
     if (block.rule && block.type === 'Answer Message')
       for (const member of block.rule.members)
         add(
           member.line,
-          constraintsFor(source, member.name, context, bases).filter(item => !!item.scope.messages),
+          constraintsFor(source, member.name, context, bases).filter(item => !!item.scope.messages || unscoped(item)),
         );
     else if (block.rule)
       for (const member of block.rule.members) add(member.line, constraintsFor(source, member.name, context, bases));
@@ -1647,14 +1956,23 @@ interface NamedValue {
 }
 
 /**
- * The Feature-List-ID conditions that must all hold set beside a feature's, to read the feature in that list: the
- * alternative's, or the test of a selector the feature's path goes through (`Supported-Features[Feature-List-ID =
- * 1]/Feature-List bit X`).
+ * The Feature-List-ID a feature bit on the Feature-List at `path` is read in, where its conditions hold it to one: a
+ * test, not negated, of the Feature-List-ID beside that Feature-List, in the selector on the step holding it
+ * (`Supported-Features[Feature-List-ID = 1]/Feature-List bit X`) or among the conditions `tests` of the same `and`, of
+ * the same root and path down to it. A Feature-List-ID of another instance or list is no list of this bit's.
  */
-const featureListOf = (alternative: Condition[], condition?: Condition) => {
-  const tests = [...alternative, ...(condition?.where ?? []).flatMap(selector => selector.tests)];
-  const id = tests.find(test => test.path[test.path.length - 1] === 'Feature-List-ID' && !test.negated)?.value;
-  return typeof id === 'number' ? { featureListId: id } : {};
+const featureListOf = (
+  tests: Condition[],
+  { root, path, where }: Pick<Condition, 'root' | 'path' | 'where'>,
+): { featureListId?: number } => {
+  const beside = [...path.slice(0, -1), 'Feature-List-ID'];
+  const holder = path.length - 2;
+  const own = (where ?? []).filter(selector => selector.step === holder).flatMap(selector => selector.tests);
+  const found = [
+    ...own.filter(test => samePath(test.path, ['Feature-List-ID'])),
+    ...tests.filter(test => test.root === root && samePath(test.path, beside)),
+  ].find(test => !test.negated && typeof test.value === 'number');
+  return found ? { featureListId: found.value as number } : {};
 };
 
 /**
@@ -1687,7 +2005,7 @@ export function namedValues(rule: ConstraintRule, own: string): NamedValue[] {
               avp: test.path[test.path.length - 1],
               name: test.bit,
               bit: true,
-              ...featureListOf(selector.tests),
+              ...featureListOf(selector.tests, test),
             });
         }
       tested(condition);
@@ -1853,7 +2171,11 @@ function printedReference(
   from: number,
 ): { span: [number, number]; names: PrintedName[] } | undefined {
   const selected = (step: number) => (where ?? []).some(selector => selector.step === step);
-  const steps = path.map((name, step) => `(${escaped(name)})${selected(step) ? '(\\[[^\\]]*\\])' : '()'}`);
+  // A selector's brackets end at the first `]` outside quotes, a literal or a quoted value name holding one: `[Label =
+  // text "x]y"]`, `[Name = "a\"]b"]`, where `\"` and `\\` are a name's only escapes (grammar.md).
+  const steps = path.map(
+    (name, step) => `(${escaped(name)})${selected(step) ? '(\\[(?:"(?:[^"\\\\]|\\\\.)*"|[^\\]"])*\\])' : '()'}`,
+  );
   const body = `${root ? `${escaped(root)}/` : ''}${steps.join('/')}`;
   const pattern = new RegExp(
     count ? `count\\(${body}\\)` : `(?<![A-Za-z0-9_\\-/@])${body}(?![A-Za-z0-9_\\-/\\[])`,

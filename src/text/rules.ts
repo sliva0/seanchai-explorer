@@ -15,7 +15,10 @@ export const ruleKinds: Record<ConstraintRule['kind'], { printed: string; says: 
     printed: 'encoding e164-tbcd',
     says: "How the payload is laid out: an encoding below, or another document's element.",
   },
-  'present-if': { printed: 'present-if Other-AVP', says: 'Present when a condition on a sibling AVP holds.' },
+  'present-if': {
+    printed: 'present-if Other-AVP',
+    says: 'Present when a condition holds: a test any AVP its path names meets, with not one none meets.',
+  },
   'absent-if': { printed: 'absent-if Other-AVP', says: 'Absent when a condition holds.' },
   requires: { printed: 'requires Flags bit 3', says: 'Present only if a condition holds.' },
   excludes: { printed: 'excludes Other-AVP', says: 'Never present if a condition holds.' },
@@ -26,7 +29,7 @@ export const ruleKinds: Record<ConstraintRule['kind'], { printed: string; says: 
   },
   members: {
     printed: 'members at-least-one A B',
-    says: "Which of a grouped AVP's members must or may be present.",
+    says: "Which of a grouped AVP's members must or may be present; at-most-one and exactly-one count instances.",
   },
   'members-total': {
     printed: 'members total 1',
@@ -46,27 +49,27 @@ export const ruleKinds: Record<ConstraintRule['kind'], { printed: string; says: 
   },
   equals: {
     printed: 'equals request/User-Name',
-    says: "Same value as the AVP named, usually the request's.",
+    says: "Same value as each AVP the path names, usually the request's; holds where it names none.",
   },
   differs: {
     printed: 'differs request/Origin-Host',
-    says: 'A value other than the AVP named.',
+    says: 'A value other than each AVP named; holds where there is none.',
   },
   'at-most': {
     printed: 'at-most request/X',
-    says: 'Not above the value named.',
+    says: 'Not above each value named; holds where there is none.',
   },
   'at-least': {
     printed: 'at-least request/X',
-    says: 'Not below the value named.',
+    says: 'Not below each value named; holds where there is none.',
   },
   below: {
     printed: 'below request/X',
-    says: 'Below the value named.',
+    says: 'Below each value named; holds where there is none.',
   },
   flag: {
     printed: 'flag M clear',
-    says: "Its header's M flag set or clear; with deep, every AVP inside it too.",
+    says: "Its header's M flag set or clear; deep: also each AVP framed inside, through Grouped members, not Failed-AVP, 32 levels at most.",
   },
   absent: {
     printed: 'absent',
@@ -184,10 +187,11 @@ export const ruleText = {
   membersAtLeastOneOf: 'at least one of',
   membersPresent: 'present',
   membersOnly: 'no members present except',
-  membersAtMostOneOf: 'at most one of',
-  membersAtMostOne: 'at most one',
-  membersExactlyOneOf: 'exactly one of',
-  membersExactlyOne: 'exactly one',
+  /** `at-most-one` and `exactly-one` count instances, two of one name being two: "at most one instance of A or B". */
+  membersAtMostOne: 'at most one instance of',
+  membersExactlyOne: 'exactly one instance of',
+  /** Between the last two names a count of instances lists. */
+  lastOr: ' or ',
   /** Before the conditions a rule holds only where one of holds: "… if Content-Version is present". */
   ifConditions: ' if ',
   /** An `occurs` rule: how many instances its scope holds, "exactly one", "exactly 2", "at most 2", "1 to 3", "at least one". */
@@ -202,43 +206,51 @@ export const ruleText = {
   membersTotal: (count: string, one: boolean) => `holds ${count} ${one ? 'member' : 'members'} in all`,
   membersNone: 'holds no members',
   /**
-   * The AVP a condition is on: a member of the request, "the request's IDR-Flags", and a member of a grouped AVP,
-   * "MIP-Home-Agent-Host in MIP6-Agent-Info", its grouped AVPs outermost first, joined.
+   * The AVP a condition is on: a member of the request, "ULR-Flags in the request", "MIP-Home-Agent-Host in the request's
+   * MIP6-Agent-Info", and a member of a grouped AVP, "MIP-Home-Agent-Host in MIP6-Agent-Info", its grouped AVPs
+   * outermost first, joined.
    */
-  requests: (name: string) => `the request's ${name}`,
-  /** A path from the checked message's top level (`@message/`): "the message's Origin-Host". */
-  messages: (name: string) => `the message's ${name}`,
+  requests: (parents: string) => `the request's ${parents}`,
+  inRequest: (name: string) => `${name} in the request`,
+  /** A path from the checked message's top level (`@message/`): "Origin-Host at the message's top level". */
+  topLevel: (name: string) => `${name} at the message's top level`,
+  messages: (parents: string) => `the message's top-level ${parents}`,
   memberIn: (name: string, parents: string) => `${name} in ${parents}`,
   /**
-   * A path's step through an instance selector: the instances it keeps, "Supported-Features (one where Vendor-Id is
-   * 10415 and Feature-List-ID is 1)".
+   * A path from the instance a rule is checked on: with no scope, from inside the block's AVP; in a scope, through it,
+   * "Requested-Service-Unit in this Multiple-Services-Credit-Control".
    */
-  selected: (name: string, tests: string) => `${name} (one where ${tests})`,
+  thisInstance: (name: string) => `this ${name}`,
+  /**
+   * How a path's AVPs are counted: "any Result-Code" meeting a test, "no Result-Code" meeting it, the `not` of the
+   * whole test, which holds where there is none; "each Called-Party-Address" a relation compares with.
+   */
+  quantified: (quantifier: string, name: string) => `${quantifier} ${name}`,
+  /**
+   * A path's step through an instance selector: the instances it keeps, "Supported-Features (those where any Vendor-Id
+   * is 10415 and any Feature-List-ID is 1)".
+   */
+  selected: (name: string, tests: string) => `${name} (those where ${tests})`,
   /** `count(PATH)`: how many AVPs a path names, "the number of SIP-Auth-Data-Item instances". */
   countOf: (path: string) => `the number of ${path} instances`,
-  /** A field of the checked message's header (`@header/`), by its name in the grammar. */
+  /** A field of the checked message's header (`@header/`), by its name in RFC 6733 section 3. */
   headerField: {
     R: "the message's R (Request) flag",
     P: "the message's P (Proxiable) flag",
     E: "the message's E (Error) flag",
-    T: "the message's T (retransmitted) flag",
+    T: "the message's T (Potentially retransmitted message) flag",
     'Application-ID': "the message's Application-ID",
     'Command-Code': "the message's Command-Code",
   } as Record<string, string>,
   /** A header flag tested as a condition: "the message's R (Request) flag is set", with "not" "is clear". */
   flagIsSet: (flag: string) => `${flag} is set`,
   flagIsClear: (flag: string) => `${flag} is clear`,
-  /**
-   * In an `occurs` rule's conditions, the AVP it counts, which they read in every instance, so that a condition holds
-   * where any instance meets it: "at most one if any Specific-Action is INDICATION_OF_LOSS_OF_BEARER and any
-   * Specific-Action is INDICATION_OF_RECOVERY_OF_BEARER", two values never sent together (TS 29.209 clause 6.3.3).
-   */
-  anyInstance: (name: string) => `any ${name}`,
   pathJoin: ' › ',
   /**
-   * A condition on an AVP: "DSR-Flags has bit “X” set", "Result-Code is DIAMETER_SUCCESS", and with "not" "the
-   * request's ULR-Flags does not have bit “X” set", "is not 2", "is absent"; a value read from another AVP, "Result-Code
-   * equals the request's Result-Code".
+   * A condition on an AVP, after its quantifier: "any DSR-Flags has bit “X” set", "any Result-Code is
+   * DIAMETER_SUCCESS", with "not" "no Result-Code is …"; where the path names one value, a count or the instance
+   * checked, "does not have bit “X” set", "is not 2"; "is absent"; a value read from another AVP, "any Result-Code
+   * equals any Result-Code in the request".
    */
   hasBit: (avp: string, bit: string) => `${avp} has bit ${bit} set`,
   lacksBit: (avp: string, bit: string) => `${avp} does not have bit ${bit} set`,
@@ -250,8 +262,9 @@ export const ruleText = {
   equalsOther: (avp: string, other: string) => `${avp} equals ${other}`,
   differsFrom: (avp: string, other: string) => `${avp} differs from ${other}`,
   /**
-   * A condition on an AVP holding one of an `in` list's values, "Result-Code is one of A, B, 5000 to 5999", and with
-   * "not" "is none of"; `values` the list, which a popup folds and a title cuts.
+   * A condition on an AVP holding one of an `in` list's values, "any Result-Code is one of A, B, 5000 to 5999", with
+   * "not" "no Result-Code is one of", and of one value "is none of"; `values` the list, which a popup folds and a title
+   * cuts.
    */
   isOneOf: (avp: string, values: string) => `${avp} is one of ${values}`,
   isNoneOf: (avp: string, values: string) => `${avp} is none of ${values}`,
@@ -261,13 +274,15 @@ export const ruleText = {
   orMore: (low: number) => `${low} or more`,
   /**
    * An octet literal: `text "EAP-AKA"` “EAP-AKA”, `hex "0001"` 0x0001, and with `starts` the payloads beginning with
-   * it, "text starting with “flus”", "octets starting with 0x0001".
+   * its octets, whatever follows, "octets starting with the UTF-8 encoding of “flus”", "octets starting with 0x0001".
    */
   text: (text: string) => `“${text}”`,
   hex: (hex: string) => `0x${hex}`,
-  /** Octets that spell text, with that text: 0x75706c696e6b0a (“uplink\n”), a line end as \n or \r. */
+  /** Text of other than printable ASCII, with its UTF-8 octets: “é” (UTF-8 0x65cc81). */
+  textOctets: (said: string, hex: string) => `${said} (UTF-8 ${hex})`,
+  /** Octets that are printable ASCII and line ends, with that text: 0x75706c696e6b0a (“uplink\n”), \ as \\. */
   hexReading: (hex: string, text: string) => `${hex} (“${text}”)`,
-  textStarting: (said: string) => `text starting with ${said}`,
+  textStarting: (said: string) => `octets starting with the UTF-8 encoding of ${said}`,
   octetsStarting: (said: string) => `octets starting with ${said}`,
   /** A long list in a title: its first value and how many there are, "DIAMETER_SUCCESS, … (14 values)". */
   listCut: (first: string, count: number) => `${first}, … (${count} values)`,
@@ -305,15 +320,17 @@ export const ruleText = {
   /** A `unique` rule: "unique across APN-Configuration instances". */
   differs: (within: string) => `unique across ${within} instances`,
   groupedAvp: 'grouped AVP',
-  /** A `values` rule: "is 1 if Monitoring-Type is 1", "is one of 1, 2 if …", and always, "is one of “EAP-AKA”, …". */
+  /** A `values` rule: "is 1 if any Monitoring-Type is 1", "is one of 1, 2 if …", and always, "is one of “EAP-AKA”, …". */
   values: (said: string, conditions: string) => `is ${said} if ${conditions}`,
   valuesAlways: (said: string) => `is ${said}`,
   oneOf: (values: string) => `one of ${values}`,
-  /** An `equals` rule: "holds the same value as the request's User-Name". */
+  /** An `equals` rule: "holds the same value as each User-Name in the request (holds where there is none)". */
   sameValueAs: (other: string) => `holds the same value as ${other}`,
+  /** A relation with each value a path names, which holds where it names none: "… (holds where there is none)". */
+  holdsWhereNone: (said: string) => `${said} (holds where there is none)`,
   /**
-   * A relation of its value to another's: `differs` "differs from the request's X", `at-most` "is at most the
-   * request's Maximum-Retransmission-Time", `at-least` "is at least …", `below` "is below …".
+   * A relation of its value to another's: `differs` "differs from each X in the request", `at-most` "is at most each
+   * Maximum-Retransmission-Time in the request", `at-least` "is at least …", `below` "is below …".
    */
   relations: {
     differs: (other: string) => `differs from ${other}`,
@@ -322,23 +339,27 @@ export const ruleText = {
     below: (other: string) => `is below ${other}`,
   } as Record<string, (other: string) => string>,
   /**
-   * A `flag` rule: its AVP header's flag, "M flag set", "M flag clear", and with `deep` "M flag clear, and on every AVP
-   * inside it".
+   * A `flag` rule: its AVP header's flag on each instance, "M flag set", "M flag clear", and with `deep` on each AVP
+   * framed inside it too, as far as the plugin reads into it: into members typed Grouped with a body, not into another
+   * member, Failed-AVP, a grouped AVP whose payload does not frame as AVPs, nor past 32 levels (constraints.md).
    */
   flag: (flag: string, set: boolean) => `${flag} flag ${set ? 'set' : 'clear'}`,
-  flagDeep: (said: string) => `${said}, and on every AVP inside it`,
+  flagDeep: (said: string) =>
+    `${said}, here and on each AVP framed inside it, down through members typed Grouped (not into Failed-AVP, a group that does not frame, or past 32 levels)`,
   /** An `absent` rule: "never sent in STR", "never sent in Non-3GPP-User-Data", and with no scope. */
   neverSentIn: (scope: string) => `never sent in ${scope}`,
   neverSent: 'never sent',
   /** A `present` rule, the AVP required though its ABNF prints it optional: "required in AAR", and with no scope. */
   requiredIn: (scope: string) => `required in ${scope}`,
   required: 'required',
-  /** A `present` rule on every answer or request: "required in every answer". */
+  /**
+   * A `present` or `absent` rule on every answer or request, where the block's scope words say which: "required in
+   * these answers", "never sent in these answers".
+   */
   requiredInMessages: (messages: 'answers' | 'requests') =>
-    messages === 'answers' ? 'required in every answer' : 'required in every request',
-  /** An `absent` rule on every answer or request: "never sent in an answer". */
+    messages === 'answers' ? 'required in these answers' : 'required in these requests',
   neverSentInMessages: (messages: 'answers' | 'requests') =>
-    messages === 'answers' ? 'never sent in an answer' : 'never sent in a request',
+    messages === 'answers' ? 'never sent in these answers' : 'never sent in these requests',
   /** A rule no checker can run on one message. */
   textOnly: 'not checked',
 };
@@ -404,17 +425,38 @@ export const elementDepth = (depth: string) => elementText.depth[depth] ?? depth
  */
 export const scopeText = {
   within: (name: string) => `within ${name}`,
-  withinFor: (name: string, application: string) => `within ${name}, in ${application} messages`,
   messagesOf: (application: string) => `in ${application} messages`,
   in: (command: string) => `in ${command}`,
-  every: (messages: 'answers' | 'requests') => (messages === 'answers' ? 'in every answer' : 'in every request'),
+  /**
+   * A command its document prints more than once, with which print: "DER (3GPP STa, clause 4.2.2.1.1)", the
+   * application and the clause printing it.
+   */
+  print: (command: string, which: string) => (which ? `${command} (${which})` : command),
+  clause: (section: string) => `clause ${section}`,
+  /**
+   * A block on every answer or request (`; Messages:`): each of its document's and of every document built on it
+   * (`; Bases:`), where the message's ABNF can carry what its rules read, set aside where a block of the command's own
+   * document reads the AVP in it; one on answers reading the request holds in no E-bit answer, which answers any.
+   */
+  every: (messages: 'answers' | 'requests', document = 'its document', readsRequest = false) =>
+    `in every ${messages === 'answers' ? 'answer' : 'request'} of ${document} and of the documents built on it, where its ABNF can carry what the rules read, unless the command's own document has rules on the AVP there${messages === 'answers' && readsRequest ? ', not in an E-bit answer' : ''}`,
   /** A block on a path within a command (`; Command:` and `; Within:` A/B): "within A › B in MAA". */
   withinIn: (path: string, command: string) => `within ${path} in ${command}`,
   /**
-   * A block marked `; Holds: format`, whose quote says what the AVP holds wherever it goes: after where it holds, or
-   * alone where the block names no scope.
+   * Rules held wherever the AVP is carried, where only a `* [ AVP ]` admits it too: a block marked `; Holds: format`,
+   * and the defining document's rules on the AVP's own value in a block with no scope.
    */
-  format: 'wherever carried, * [ AVP ] too',
+  format: 'wherever carried, where only * [ AVP ] admits it too',
+  /** Rules held only where every step down to the AVP is listed, not where only a `* [ AVP ]` admits it. */
+  listed: (within: boolean) =>
+    within
+      ? 'where it and every step down to it are listed, not where only * [ AVP ] admits one'
+      : 'where every step down to it is listed, not where only * [ AVP ] admits one',
+  /** A block of both: some rules on the AVP's own value held wherever carried, the others only where listed. */
+  mixed:
+    'rules on its own value wherever carried, where only * [ AVP ] admits it too; the others only where every step down to it is listed',
+  /** The defining document's block with no scope, which a reading document's own such block sets aside. */
+  unlessOwn: 'unless the document reading it has its own rules on it with no scope',
   /** An application the corpus's registries do not name, by its id. */
   application: (id: number) => `application ${id}`,
   wherever: 'wherever used',
@@ -512,6 +554,8 @@ export const constraintsSection = {
    */
   absentIn: 'never sent in: ',
   absentInTitle: (command: string, section: string) => `Never sent in ${command} (${section})`,
+  /** The tooltip of a block on every answer or request there, with where it holds: "Never sent in every answer of …". */
+  absentInMessagesTitle: (scope: string, section: string) => `Never sent ${scope} (${section})`,
   /** In that line, a block on every answer or request: "every answer". */
   everyMessage: (messages: 'answers' | 'requests') => (messages === 'answers' ? 'every answer' : 'every request'),
   /** One of those commands where the line names it more than once, with the clause printing it or else the block's. */

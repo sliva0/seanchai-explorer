@@ -244,19 +244,35 @@ else; its quotes' `Source` opens that PDF where the build holds it, and where it
 there is no `Source`. The raw text has none.
 "Interpreted" in a document toolbar hides them and shows them again, kept in the browser
 for every document; a move to a line among them shows them for that page. A block holds
-for its AVP wherever the document reads it, within a grouped AVP (`; Within:`), for one
-application's messages where `; Application-ID:` follows it, said in its scope line, "within
-Supported-Features, in 3GPP Sh/Ph messages", in a command (`; Command:`), within a path of
-grouped AVPs in a command (`; Command:` and then `; Within: SIP-Auth-Data-Item/SIP-Digest-Authenticate`),
-"within SIP-Auth-Data-Item › SIP-Digest-Authenticate in MAA", in one application's messages
-(`; Application-ID:` alone), "in 3GPP Gx messages", wherever the AVP is carried, a `* [ AVP ]`
-among them (`; Holds: format`), its scope line ending "wherever carried, * [ AVP ] too", or in every answer
-or request (`; Messages: answers` or `requests`), said "in every answer": as RFC 6733's
-"The Destination-Realm AVP MUST NOT be present in answer messages", "never sent in an
-answer", in each answer of its own and of every document built on it, as its `; Bases:`
-line says, through another too, but where that document has a block of its own on the AVP
-in the command, which sets it aside (Seanchaí's constraints.md, "Precedence"); an
-`<answer-message>`'s members hold only those reading no request, as it answers any. A member, table row or Information Elements row reading an AVP
+for its AVP where Seanchaí's constraints.md ("Precedence") says, and its scope line says no
+more and no less. One with no scope holds wherever the document reads the AVP, "wherever used,
+where every step down to it is listed, not where only * [ AVP ] admits one"; within a grouped AVP
+(`; Within:`), "within APN-Configuration, where it and every step down to it are listed, …"; for
+one application's messages where `; Application-ID:` follows it, "within Supported-Features, in
+3GPP Sh/Ph messages, …"; but the rules on the AVP's own value of the document defining it (its
+length, range, values, encoding, bits, reading nothing but the AVP), and every rule but a `flag`
+or `unique` one of a block marked `; Holds: format`, hold wherever the AVP is carried, "wherever
+carried, where only * [ AVP ] admits it too", a block of both saying which rules are which; and a
+block with no scope of the document defining the AVP adds "unless the document reading it has
+its own rules on it with no scope", which set it aside. A block in a command (`; Command:`) holds
+on the one print of it its `command_target` names, and at the message's top level alone: where the
+document prints the command more than once its scope line says which, "in DEA (3GPP STa, clause
+5.2.2.1.2)"; within a path of grouped AVPs in a command (`; Command:` and then `; Within:
+SIP-Auth-Data-Item/SIP-Digest-Authenticate`), "within SIP-Auth-Data-Item › SIP-Digest-Authenticate
+in MAA", only at that path of that print, never on the grouped AVP's definition or in another
+command. An Information Elements row holds the blocks of the print its table describes, of the
+table's `; Application-ID:`, so TS 29.273's SWm AA-Answer table holds SWm's blocks and not STa's,
+and a nested row those of its path. A block on every answer or request (`; Messages: answers` or
+`requests`), as RFC 6733's "The Destination-Realm AVP MUST NOT be present in answer messages",
+"never sent in these answers", holds in each answer of its own document and of every document
+built on it, as its `; Bases:` line says, through another too, at the message's top level, where
+the answer's ABNF can carry what its rules read, but where that document has a block of its own on
+the AVP in the command, which sets it aside, said in full, "in every answer of RFC 6733 and of the
+documents built on it, where its ABNF can carry what the rules read, unless the command's own
+document has rules on the AVP there"; one reading the request adds ", not in an E-bit answer", as
+an `<answer-message>` answers any request. `node scripts/check-scopes.mjs`, which the build runs
+after `prepare`, holds every row of every document to this: each rule block the site shows on a
+row must be one the export's scope data place there, and none they place there may be missing. A member, table row or Information Elements row reading an AVP
 that blocks hold for there has a ¶ after its line, a paragraph's mark for a rule read from
 prose, beside any category. Its title says where the rules were read from, "From this row's
 description:", "From this member's description in table 5.2.2.2.1/1" or "From the prose of
@@ -269,35 +285,39 @@ under a heading counting them and saying what they are, `Interpreted 5  2 on thi
 reading it`, opened by a click and by nothing kept from one popup to the next; each rule once, in
 words, as the text prints it its title; a rule the words cannot say, of a kind or shape the site
 does not know, or holding a number past 2^53 that JavaScript reads inexactly (the corpus has none), is shown as printed alone ("3 octets", "0 to 255", "always 3", "TBCD-encoded E.164 number",
-"present only if DSR-Flags has bit … set", "defaults to FALSE when absent" for a `default`,
+"present only if any DSR-Flags has bit … set", "defaults to FALSE when absent" for a `default`,
 "at most one of bits 3, 6 set", "bit 1 set", "bits 4, 5, 6, 7 clear" or "no bits set except 9"
 for `bits`, of an unsigned integer or an OctetString's octets read as one big-endian
 number, "at least one of A, B present", "no members present except IMEI, Software-Version", "at most
-one of Redirect-Address-IPAddress, Redirect-Address-URL present" or "exactly one of …
-present" for `members`, with "if" and its conditions where it holds only there, "no members
-present except Final-Unit-Action if Final-Unit-Action in QoS-Final-Unit-Indication is
+one instance of Redirect-Address-IPAddress or Redirect-Address-URL present" or "exactly one
+instance of … present" for `members`, every instance of each name counted, with "if" and its conditions where it holds only there, "no members
+present except Final-Unit-Action if any Final-Unit-Action in this QoS-Final-Unit-Indication is
 TERMINATE", "at most 2" or "exactly one if Content-Version is present" for `occurs`, how many
 instances its scope holds, a condition on the AVP it counts met by any instance of it, "at most one
 if any Specific-Action is INDICATION_OF_LOSS_OF_BEARER and any Specific-Action is one of …" (TS
 29.209's RAR, two values never sent together), "unique across APN-Configuration instances" for `unique` within one,
-"is 1 if Monitoring-Type is 1" for `values`, and without `if` "is one of text starting with
-“PCEF”, text starting with “PCRF”", text in curly quotes and octets in hex with their text where
-it is printable, "octets starting with 0x75706c696e6b0a (“uplink\n”)", "holds the same value as the request's User-Name"
+"is 1 if any Monitoring-Type is 1" for `values`, and without `if` "is one of octets starting
+with the UTF-8 encoding of “PCEF”, octets starting with the UTF-8 encoding of “PCRF”", text in
+curly quotes, its spaces as written and its UTF-8 octets beside it where it is not all printable
+ASCII, "“é” (UTF-8 0xc3a9)", and octets in hex with their text where every octet is printable
+ASCII or a line end, "octets starting with 0x75706c696e6b0a (“uplink\n”)", "holds the same value as each User-Name in the request (holds where there is none)"
 or "… as the number of SIP-Auth-Data-Item instances" (`count(…)`)
-for `equals`, "differs from Called-Party-Address", "is at most the request's SIP-Number-Auth-Items",
+for `equals`, "differs from each Called-Party-Address (holds where there is none)", "is at most each
+SIP-Number-Auth-Items in the request (…)", compared with every value the target names,
 "is at least …" or "is below …" for `differs`, `at-most`, `at-least` and `below`, "holds exactly one
 member in all" or "holds at least one member in all" for `members total`, which counts the members
-a `* [ AVP ]` admits too, "M flag clear" for `flag`, with ", and on every AVP inside it" where `deep`,
+a `* [ AVP ]` admits too, "M flag clear" for `flag`, with ", here and on each AVP framed inside it, down through members
+typed Grouped (not into Failed-AVP, a group that does not frame, or past 32 levels)" where `deep`,
 "at least 16 octets" for an open range (`16..*`), a condition on the header, "the message's
 Command-Code is 272 and the message's R (Request) flag is clear" (`@header/…`), on the message
-the rule is read in, "VCS-Information in the message's Service-Information" (`@message/…`), or on
-the instances a selector picks, "Subscription-Id (one where Subscription-Id-Type is END_USER_IMSI)
-is present" (`Subscription-Id[…]`), each name in it linked as a path's is, "never sent in STR" for `absent`, "required in AA-Request" for `present`, an
+the rule is read in, "VCS-Information in the message's top-level Service-Information" (`@message/…`), or on
+the instances a selector picks, "Subscription-Id (those where any Subscription-Id-Type is
+END_USER_IMSI) is present" (`Subscription-Id[…]`), each name in it linked as a path's is, "never sent in STR" for `absent`, "required in AA-Request" for `present`, an
 AVP its scope always holds though its ABNF prints it optional, an APN Network Identifier as
 "APN Network Identifier (no Operator Identifier)", an IP filter in its codec's words and the
 restrictions its clause adds, "IP filter rule (permit, no options): out only; source an
 address or “any”, ports: a single port or range; destination an address or “assigned”",
-a Feature-List's bit by its features table's name "Feature-List has feature “Update-Eff”"),
+a Feature-List's bit by its features table's name "any Feature-List has feature “Update-Eff”"),
 with its quote, one line ending in an
 ellipsis where it is longer, its title the whole sentence, which a click, Enter or Space opens
 whole and closes again, and where the pane shows the document a `Source` button sending the
@@ -315,21 +335,23 @@ its title saying so, as RFC 6733's on every answer's Session-Id does. What the
 Wireshark plugin makes of a rule is a terse tag at most, its title saying more: `partly
 checked` or `not checked` for an element rule it checks so, `needs request` for one reading
 the request. A rule's conditions read as the
-grammar joins them, `and` binding tighter than `or`, `not` negating one: "present if
-Result-Code is DIAMETER_SUCCESS and TWAN-Connection-Mode has bit “MC-MODE” set", and a
-comma before `or` where an alternative joins several. A condition may test an AVP for any of a
+grammar joins them, `and` binding tighter than `or`, each test on a path met by any instance it
+names and `not` negating the whole test: "present if any Result-Code is DIAMETER_SUCCESS and any
+TWAN-Connection-Mode has bit “MC-MODE” set", "no Result-Code is DIAMETER_SUCCESS", "Redirect-Host
+is absent", a path from the block's own AVP read in the instance checked, "any Vendor-Id in this
+Experimental-Result", and a comma before `or` where an alternative joins several. A condition may test an AVP for any of a
 list, `Result-Code in DIAMETER_SUCCESS, DIAMETER_MULTI_ROUND_AUTH`, numbers and ranges of
 numbers among them, said "is one of DIAMETER_SUCCESS, DIAMETER_MULTI_ROUND_AUTH", a range
-"5000 to 5999", and with `not` "is none of"; a title cuts a long one after its first value,
+"5000 to 5999", and with `not` "no Result-Code is one of"; a title cuts a long one after its first value,
 "is one of DIAMETER_ERROR_USER_DATA_NOT_RECOGNIZED, … (14 values)", and a popup shows its
 first three and `and 11 more`, a button showing the rest. A rule the corpus's formatter
 wraps after a comma of such a list goes on in lines indented eight spaces, highlighted,
 linked and tinted as its first line is, and said and printed as one line (TS 29.329's
 clause 6.2). A name may be a path through grouped
 AVPs, `MIP6-Agent-Info/MIP-Home-Agent-Host`, said "MIP-Home-Agent-Host in MIP6-Agent-Info",
-and in a block on an answer `request/` names a member of the request it answers, said "the
-request's": "present if the request's IDR-Flags has bit “EPS User State Request” set and
-Result-Code is DIAMETER_SUCCESS". Every name of a path is a name of its own on the rule's
+and in a block on an answer `request/` names a member of the request it answers, said "in the
+request": "present if any IDR-Flags in the request has bit “EPS User State Request” set and
+any Result-Code is DIAMETER_SUCCESS". Every name of a path is a name of its own on the rule's
 line, `request` and `/` scoped apart and no names: it links to the member it is, in the
 grouped AVP before it, the request or the block's command, and its popup says so, `Here:
 member of the request, read by an interpreted rule on EPS-User-State`, with `Member` going
@@ -348,7 +370,7 @@ digits only, which the line quotes, `"16"` (TS 29.272's Report-Amount, its value
 checks it only when the capture holds the request, and its block offers `Request`, the request's
 block, where `request_target` and `; Request-Section:` put it. A member of the request, or
 of a path's grouped AVP, lists in its popup the rules on other AVPs that read it there,
-`rule on EPS-User-State · in IDA`. A block scoped to a command holds in the print its
+`rule on EPS-User-State · in IDA (3GPP S6a, clause 7.2.10)`. A block scoped to a command holds in the print its
 `; Command-Section:` names, where a document prints the command more than once under one
 application (TS 29.273's Diameter-EAP-Answer for STa and SWd), and its `; Command:` links to
 that print, or where the document prints the command for several applications and only
@@ -357,7 +379,7 @@ to that application's. An AVP a command's body
 admits only through `* [ AVP ]`, as TS 29.273's session-handling clauses keep
 Auth-Session-State out of STa's commands, has no member line to mark: its ¶ is on the
 command's `* [ AVP ]` line, its title naming the AVP, "Auth-Session-State: never sent in
-DEA", and a click opens the command's popup, which lists, as its inspector does, the blocks
+DEA (3GPP STa, clause 5.2.2.1.2)", and a click opens the command's popup, which lists, as its inspector does, the blocks
 its lines cannot show, those on such an AVP and every `absent` rule of the command. A grouped
 AVP's `* [ AVP ]` line is marked so too, for the blocks within it on AVPs its body does not
 print, "SourceID: present if …" in RFC 7683's OC-OLR, and a click opens the grouped AVP's
@@ -394,7 +416,7 @@ documents, editions and clauses its layout was read from, each a link where the 
 holds it; the ¶'s title says only how far. Each block offers `From`, its clause
 in the publisher's copy and `Jump to` the block. An AVP read in a document with no block on it wherever read
 shows those of the document its link names, once loaded, as the corpus takes an AVP's from
-its origin, its scope line and `From` naming that document, `wherever used · TS 29.061 ·
+its origin, its scope line and `From` naming that document, `wherever used, where every step down to it is listed, … · TS 29.061 ·
 16.4.7.2` in TS 29.212's 3GPP-User-Location-Info; and a member read within a grouped AVP
 another document defines shows that document's blocks within it, once loaded, where this
 one has none of its own there, as RFC 6733's on Vendor-Specific-Application-Id's
@@ -402,11 +424,12 @@ Auth-Application-Id in TS 29.154's rule reading it (Seanchaí's constraints.md, 
 The ¶ marks are of the document's own blocks, as its lines are drawn before any other
 document is loaded, and of the blocks on every answer or request of the documents it is built
 on, which `base-rules.json` holds with their lines, fetched with the first document: in
-TS 29.272's ULA, Session-Id's ¶ says "From RFC 6733 section 6.2, in every answer: present if
-the request's Session-Id is present; holds the same value as the request's Session-Id", its
-`* [ AVP ]` line's "Destination-Realm: never sent in an answer", and the popups list them
-beside the document's own, their scope line naming the base document, `in every answer · RFC
-6733 · 6.2`, and `From` going to the block there. So are those of the blocks within a grouped
+TS 29.272's ULA, Session-Id's ¶ says "From RFC 6733 section 6.2, in every answer of RFC 6733 and of
+the documents built on it, …, not in an E-bit answer: present if Session-Id in the request is
+present; holds the same value as each Session-Id in the request (holds where there is none)",
+its `* [ AVP ]` line's "Destination-Realm: never sent in these answers", and the popups list
+them beside the document's own, their scope line naming the base document, `in every answer of
+RFC 6733 and of the documents built on it, … · RFC 6733 · 6.2`, and `From` going to the block there. So are those of the blocks within a grouped
 AVP that another document printing it again writes, which `base-rules.json` holds too: a
 document's own print of a grouped AVP holds the blocks within it of the document its `Reused
 AVPs` row names the AVP's origin, of each it is built on, and of each built on it that
@@ -416,7 +439,8 @@ it, so that TS 29.229's blocks within Cx's SIP-Auth-Data-Item hold in no SWx pri
 (Seanchaí's constraints.md, "Precedence"). TS 32.299's
 Multiple-Services-Credit-Control's G-S-U-Pool-Reference has a ¶ "From RFC 4006 section
 8.16:", RFC 7683's OC-OLR's `* [ AVP ]` "From RFC 8581 section 6.2.4: SourceID: present if
-…", and their popups say `within Multiple-Services-Credit-Control · RFC 4006 · 8.16` and
+…", and their popups say `within Multiple-Services-Credit-Control, where it and every step down to it are listed, … ·
+RFC 4006 · 8.16` and
 `SourceID · RFC 8581 · 6.2.4`; a member read within a grouped AVP another document defines
 lists that document's kin blocks with its own. So are those of a procedures document's blocks on
 the commands its Information Elements tables describe, which another document prints, which
@@ -425,7 +449,7 @@ commands and TS 29.328's on TS 29.329's Sh commands. They count as the command's
 protocol document's blocks, set aside a base's block on every answer or request on the AVP there
 as those do, and list as reading a member their rules read (Seanchaí's constraints.md,
 "Precedence"): TS 29.329's UDR Server-Name has a ¶ "From TS 29.328 section 6.1.1: absent if
-Data-Reference is none of InitialFilterCriteria, DSAI", its popup's scope line `in UDR · TS
+no Data-Reference is one of InitialFilterCriteria, DSAI", its popup's scope line `in UDR · TS
 29.328 · 6.1.1 · table 6.1.1.1`, `From` going to the block there and `Request` to the protocol
 document's request. In the procedures document, such a block's `; AVP:` name, which the export
 leaves a plain link, is the AVP's name, its popup saying under "Here:" the print it holds on,

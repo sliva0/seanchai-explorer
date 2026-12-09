@@ -73,11 +73,11 @@ test('a rule is said in plain words, and a kind the site does not know as the fi
         { avp: 'DSR-Flags', bit: 5 },
       ],
     }),
-    'present only if DSR-Flags has bit “PDN subscription contexts Withdrawal” set or DSR-Flags has bit 5 set',
+    'present only if any DSR-Flags has bit “PDN subscription contexts Withdrawal” set or any DSR-Flags has bit 5 set',
   );
   assert.equal(
     words({ kind: 'present-if', conditions: [{ avp: 'Result-Code', value: 'DIAMETER_SUCCESS' }] }),
-    'present if Result-Code is DIAMETER_SUCCESS',
+    'present if any Result-Code is DIAMETER_SUCCESS',
   );
   assert.equal(words({ kind: 'absent-if', conditions: [{ avp: 'Other' }] }), 'absent if Other is present');
   assert.equal(words({ kind: 'excludes', conditions: [{ avp: 'Other' }] }), 'never present if Other is present');
@@ -109,11 +109,11 @@ test('a rule is said in plain words, and a kind the site does not know as the fi
   assert.equal(words({ kind: 'unique' }), 'unique across grouped AVP instances');
   assert.equal(
     words({ kind: 'values', values: [1], conditions: [{ avp: 'Monitoring-Type', value: 1 }] }),
-    'is 1 if Monitoring-Type is 1',
+    'is 1 if any Monitoring-Type is 1',
   );
   assert.equal(
     words({ kind: 'values', values: [1, 2], conditions: [{ avp: 'A', value: 1 }, { avp: 'B' }] }),
-    'is one of 1, 2 if A is 1 or B is present',
+    'is one of 1, 2 if any A is 1 or B is present',
   );
   assert.equal(words({ kind: 'pattern', value: 5 }, '    pattern 5'), 'pattern 5', 'an unknown kind, not a failure');
 });
@@ -209,7 +209,7 @@ test("TS 29.272's default, bits, members, unique and values rules are read with 
     'IMEI present',
   ]);
   assert.deepEqual(said('Monitoring-Event-Configuration', 'members'), ['SCEF-Realm present']);
-  assert.deepEqual(said('Reachability-Information', 'values'), ['is 1 if Monitoring-Type is 1']);
+  assert.deepEqual(said('Reachability-Information', 'values'), ['is 1 if any Monitoring-Type is 1']);
   assert.deepEqual(said('Service-Selection', 'unique'), ['unique across grouped AVP instances']);
   const nor = rules.find(({ avp, rule }) => avp === 'NOR-Flags' && rule.kind === 'default');
   assert.equal(ruleWords(nor.rule, ''), 'defaults to 0 when absent');
@@ -228,15 +228,25 @@ test('a block holds wherever its AVP is read, within its grouped AVP, or in its 
   assert.ok(!holdsIn(block({ within: 'APN-Configuration' }), { command: { name: 'APN-Configuration' } }));
   const dsr = block({ command: 'Delete-Subscriber-Data-Request', application: 16777251 });
   assert.ok(holdsIn(dsr, { command: { name: 'delete-subscriber-data-request', application: 16777251 } }));
-  assert.ok(holdsIn(dsr, { command: { name: 'Delete-Subscriber-Data-Request' } }), 'an application not known');
+  assert.ok(
+    !holdsIn(dsr, { command: { name: 'Delete-Subscriber-Data-Request' } }),
+    'a place saying neither print nor application: not there, the rule may be of another print',
+  );
   assert.ok(!holdsIn(dsr, { command: { name: 'Delete-Subscriber-Data-Request', application: 16777308 } }));
   assert.ok(!holdsIn(dsr, { within: 'Delete-Subscriber-Data-Request' }));
   assert.equal(
     scopeWords(dsr, () => 'DSR'),
     'in DSR',
   );
-  assert.equal(scopeWords(block({ within: 'APN-Configuration' })), 'within APN-Configuration');
-  assert.equal(scopeWords(block({})), 'wherever used');
+  assert.equal(
+    scopeWords(block({ within: 'APN-Configuration' })),
+    'within APN-Configuration, where it and every step down to it are listed, not where only * [ AVP ] admits one',
+  );
+  assert.equal(
+    scopeWords(block({})),
+    'wherever used, where every step down to it is listed, not where only * [ AVP ] admits one',
+    'a carried block',
+  );
 });
 
 test("TS 29.272's blocks are read with their scope, and only the corrected file has them", async () => {
@@ -250,14 +260,31 @@ test("TS 29.272's blocks are read with their scope, and only the corrected file 
   const apn = constraintsFor(doc, 'Context-Identifier', { within: 'APN-Configuration' });
   assert.deepEqual(
     apn.map(item => item.scope),
-    [{ within: 'APN-Configuration' }],
+    [{ within: 'APN-Configuration', defining: true }],
   );
   const dsr = constraintsFor(doc, 'Context-Identifier', {
-    command: { name: 'Delete-Subscriber-Data-Request', application: 16777251 },
+    command: { name: 'Delete-Subscriber-Data-Request', application: 16777251, section: '7.2.11' },
   });
   assert.deepEqual(
     dsr.map(item => [item.block.section, item.scope]),
-    [['5.2.2.2.1', { command: 'Delete-Subscriber-Data-Request', application: 16777251 }]],
+    [
+      [
+        '5.2.2.2.1',
+        {
+          command: 'Delete-Subscriber-Data-Request',
+          application: 16777251,
+          defining: true,
+          // The print its command_target names, of the document's two 7.2.11 DSRs (16777251's and 16777308's).
+          print: {
+            name: 'Delete-Subscriber-Data-Request',
+            application: 16777251,
+            section: '7.2.11',
+            document: '29272-j60',
+            several: true,
+          },
+        },
+      ],
+    ],
   );
   const imei = constraintsFor(doc, 'IMEI', { within: 'Terminal-Information' });
   assert.ok(imei.length > 0 && imei.every(item => !item.scope.within && !item.scope.command), 'wherever used');
@@ -278,7 +305,13 @@ test("a line reading an AVP is marked where the corrected file's blocks hold for
   const raw = await readFixture('documents/29272-j60.raw.json');
   const message = doc.blocks.find(block => block.type === 'Message' && block.name === 'Delete-Subscriber-Data-Request');
   assert.deepEqual(blockContext(doc, message), {
-    command: { name: 'Delete-Subscriber-Data-Request', application: message.command.application_id, section: '7.2.11' },
+    command: {
+      name: 'Delete-Subscriber-Data-Request',
+      application: message.command.application_id,
+      section: '7.2.11',
+      document: '29272-j60',
+      several: true,
+    },
     message: 'requests',
   });
   const member = message.rule.members.find(item => item.name === 'Context-Identifier');
@@ -314,7 +347,7 @@ test('conditions joined by and and or, negated, on a path or the request, are sa
         ],
       ],
     }),
-    "present if the request's IDR-Flags has bit “EPS User State Request” set and Result-Code is DIAMETER_SUCCESS",
+    'present if any IDR-Flags in the request has bit “EPS User State Request” set and any Result-Code is DIAMETER_SUCCESS',
   );
   assert.equal(
     words({
@@ -331,7 +364,7 @@ test('conditions joined by and and or, negated, on a path or the request, are sa
         [cond('Server-Assignment-Type', { root: 'request', value: 'PGW_UPDATE' })],
       ],
     }),
-    "present if the request's Server-Assignment-Type is REGISTRATION and Result-Code is 1, or the request's Server-Assignment-Type is PGW_UPDATE",
+    'present if any Server-Assignment-Type in the request is REGISTRATION and any Result-Code is 1, or any Server-Assignment-Type in the request is PGW_UPDATE',
     'a comma before or where an alternative joins several, as and binds tighter',
   );
   assert.equal(
@@ -347,21 +380,21 @@ test('conditions joined by and and or, negated, on a path or the request, are sa
   );
   assert.equal(
     words({ kind: 'excludes', conditions: [[cond('A/B/C', { value: 0 })]] }),
-    'never present if C in A › B is 0',
+    'never present if any C in A › B is 0',
   );
   assert.equal(
     words({
       kind: 'excludes',
       conditions: [[cond('Flags', { bit: 3, negated: true }), cond('X', { value: 2, negated: true })]],
     }),
-    'never present if Flags does not have bit 3 set and X is not 2',
+    'never present if no Flags has bit 3 set and no X is 2',
   );
   assert.equal(
     words({
       kind: 'present-if',
       conditions: [[cond('Result-Code', { value: { root: 'request', path: ['Result-Code'] } })]],
     }),
-    "present if Result-Code equals the request's Result-Code",
+    'present if any Result-Code equals any Result-Code in the request',
     'a value read from another AVP',
   );
   assert.equal(
@@ -369,7 +402,7 @@ test('conditions joined by and and or, negated, on a path or the request, are sa
       kind: 'present-if',
       conditions: [[cond('Result-Code', { value: { root: 'request', path: ['Result-Code'] }, negated: true })]],
     }),
-    "present if Result-Code differs from the request's Result-Code",
+    'present if no Result-Code equals any Result-Code in the request',
   );
   assert.equal(
     words({
@@ -377,15 +410,15 @@ test('conditions joined by and and or, negated, on a path or the request, are sa
       values: [0, 1],
       conditions: [[cond('Monitoring-Type', { value: 2 }), cond('L/M', { value: 1 })]],
     }),
-    'is one of 0, 1 if Monitoring-Type is 2 and M in L is 1',
+    'is one of 0, 1 if any Monitoring-Type is 2 and any M in L is 1',
   );
   assert.equal(
     words({ kind: 'equals', reference: { root: 'request', path: ['User-Name'] } }),
-    "holds the same value as the request's User-Name",
+    'holds the same value as each User-Name in the request (holds where there is none)',
   );
   assert.equal(
     words({ kind: 'equals', reference: { root: null, path: ['A', 'B'] } }),
-    'holds the same value as B in A',
+    'holds the same value as each B in A (holds where there is none)',
   );
   assert.equal(words({ kind: 'absent' }, '', { command: 'STR' }), 'never sent in STR');
   assert.equal(words({ kind: 'absent' }, '', { within: 'Non-3GPP-User-Data' }), 'never sent in Non-3GPP-User-Data');
@@ -458,10 +491,23 @@ test('a name an interpreted rule reads is its own name, linking to the member it
   const block = constraintBlocks(doc).find(item => item.block.line === 1471).block;
   assert.equal(requestMessage(doc, block).line, 174, "the IDR of the block's application, of the two 7.2.9 prints");
   assert.deepEqual(referenceContext(doc, block, { root: 'request', path: ['IDR-Flags'] }), {
-    command: { name: 'Insert-Subscriber-Data-Request', application: 16777251, section: '7.2.9' },
+    command: { name: 'Insert-Subscriber-Data-Request', application: 16777251, section: '7.2.9', document: '29272-j60' },
     message: 'requests',
   });
-  assert.deepEqual(referenceContext(doc, block, { root: null, path: ['A', 'B'] }), { within: 'A' });
+  assert.deepEqual(
+    referenceContext(doc, block, { root: null, path: ['A', 'B'] }),
+    {
+      command: {
+        name: 'Insert-Subscriber-Data-Answer',
+        section: '7.2.10',
+        application: 16777251,
+        document: '29272-j60',
+      },
+      within: 'A',
+      path: ['A'],
+    },
+    "a path of a block on IDA reads A at IDA's top level",
+  );
   const readers = readersFor(doc, 'IDR-Flags', referenceContext(doc, block, { root: 'request', path: ['IDR-Flags'] }));
   assert.deepEqual(
     readers.map(item => item.avp),
@@ -473,10 +519,14 @@ test('a name an interpreted rule reads is its own name, linking to the member it
     [],
     "the answer's own IDR-Flags is no request's",
   );
+  // Visited-Network-Identifier's block is on NOR: it reads the MIP6-Agent-Info at NOR's top level, not one elsewhere.
+  const nor = constraintBlocks(doc).find(item => item.block.line < 2032 && item.block.last >= 2032).block;
+  const host = { root: null, path: ['MIP6-Agent-Info', 'MIP-Home-Agent-Host'] };
   assert.deepEqual(
-    readersFor(doc, 'MIP-Home-Agent-Host', { within: 'MIP6-Agent-Info' }).map(item => item.avp),
+    readersFor(doc, 'MIP-Home-Agent-Host', referenceContext(doc, nor, host)).map(item => item.avp),
     ['Visited-Network-Identifier'],
   );
+  assert.deepEqual(readersFor(doc, 'MIP-Home-Agent-Host', { within: 'MIP6-Agent-Info' }), [], 'nor elsewhere');
 });
 
 test("TS 29.273's blocks hold in the print their Command-Section names, and an absent AVP only * [ AVP ] admits is marked there", async () => {
@@ -486,7 +536,13 @@ test("TS 29.273's blocks hold in the print their Command-Section names, and an a
   const sta = message('5.2.2.1.2');
   const swa = message('4.2.2.1.2');
   assert.deepEqual(blockContext(doc, sta), {
-    command: { name: 'Diameter-EAP-Answer', application: 16777250, section: '5.2.2.1.2' },
+    command: {
+      name: 'Diameter-EAP-Answer',
+      application: 16777250,
+      section: '5.2.2.1.2',
+      document: '29273-j20',
+      several: true,
+    },
     message: 'answers',
   });
   const wlcp = blockContext(doc, sta);
@@ -518,7 +574,9 @@ test("TS 29.273's blocks hold in the print their Command-Section names, and an a
   assert.ok(lines.get(wildcard).some(item => item.avp === 'Auth-Session-State'));
   assert.deepEqual(admittedBy(doc, wildcard, lines.get(wildcard)), ['Auth-Session-State']);
   assert.ok(
-    markTitle(doc, doc, wildcard, lines.get(wildcard)).includes('• Auth-Session-State: never sent in DEA'),
+    markTitle(doc, doc, wildcard, lines.get(wildcard)).includes(
+      '• Auth-Session-State: never sent in DEA (16777250, clause 5.2.2.1.2)',
+    ),
     markTitle(doc, doc, wildcard, lines.get(wildcard)).join('\n'),
   );
   const swaWildcard = swa.rule.members.find(member => member.name === 'AVP').line;
@@ -542,7 +600,18 @@ test('a block naming a Command-Section holds only there, where the place read sa
   assert.ok(holdsIn(block, { command: { name: 'X', application: 1, section: '5.2' } }));
   assert.ok(!holdsIn(block, { command: { name: 'X', application: 1, section: '4.2' } }));
   assert.ok(holdsIn(block, { command: { name: 'X', application: 1 } }), 'a place not saying which print');
-  assert.ok(holdsIn({ scope: { command: 'X' } }, { command: { name: 'X', section: '4.2' } }));
+  assert.ok(
+    !holdsIn({ scope: { command: 'X' } }, { command: { name: 'X', section: '4.2' } }),
+    'a block saying no print holds in none a place names',
+  );
+  assert.ok(holdsIn({ scope: { command: 'X', commandSection: '4.2' } }, { command: { name: 'X', section: '4.2' } }));
+  assert.ok(
+    !holdsIn(
+      { scope: { command: 'X', print: { name: 'X', section: '4.2', document: 'a' } } },
+      { command: { name: 'X', section: '4.2', document: 'b' } },
+    ),
+    "nor another document's print of one section",
+  );
 });
 
 test('the folded Interpreted heading says how many blocks are on the AVP and how many read it, each only where some are', () => {

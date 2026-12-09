@@ -32,15 +32,15 @@ const on = (path, values, more = {}) => ({ path, values, ...more });
 test('a condition holding one of a list is said with the list, a long one cut after its first value in a title', () => {
   assert.equal(
     words({ kind: 'absent-if', conditions: [[on(['Experimental-Result', 'Experimental-Result-Code'], codes)]] }),
-    'absent if Experimental-Result-Code in Experimental-Result is one of CODE_1, … (14 values)',
+    'absent if any Experimental-Result-Code in Experimental-Result is one of CODE_1, … (14 values)',
   );
   assert.equal(
     words({ kind: 'requires', conditions: [[on(['Result-Code'], ['DIAMETER_SUCCESS', 'DIAMETER_MULTI_ROUND_AUTH'])]] }),
-    'present only if Result-Code is one of DIAMETER_SUCCESS, DIAMETER_MULTI_ROUND_AUTH',
+    'present only if any Result-Code is one of DIAMETER_SUCCESS, DIAMETER_MULTI_ROUND_AUTH',
   );
   assert.equal(
     words({ kind: 'present-if', conditions: [[on(['Result-Code'], ['A', 'B', 'C', 'D'])]] }),
-    'present if Result-Code is one of A, B, C, D',
+    'present if any Result-Code is one of A, B, C, D',
     'four are said whole: cutting one would save nothing',
   );
   assert.equal(
@@ -48,26 +48,26 @@ test('a condition holding one of a list is said with the list, a long one cut af
       kind: 'present-if',
       conditions: [[on(['Result-Code'], ['DIAMETER_SUCCESS', 2001, { low: 5000, high: 5999 }])]],
     }),
-    'present if Result-Code is one of DIAMETER_SUCCESS, 2001, 5000 to 5999',
+    'present if any Result-Code is one of DIAMETER_SUCCESS, 2001, 5000 to 5999',
     'a number and a range of numbers',
   );
   assert.equal(
     words({ kind: 'excludes', conditions: [[on(['Result-Code'], ['A', 'B'], { negated: true })]] }),
-    'never present if Result-Code is none of A, B',
+    'never present if no Result-Code is one of A, B',
   );
-  assert.equal(words({ kind: 'present-if', conditions: [[on(['X'], ['A'])]] }), 'present if X is A');
+  assert.equal(words({ kind: 'present-if', conditions: [[on(['X'], ['A'])]] }), 'present if any X is A');
   assert.equal(
     words({ kind: 'present-if', conditions: [[on(['X'], ['A'], { negated: true })]] }),
-    'present if X is not A',
+    'present if no X is A',
   );
   assert.equal(
     words({ kind: 'present-if', conditions: [[on(['X'], ['16', 17], { root: 'request' })]] }),
-    "present if the request's X is one of “16”, 17",
+    'present if any X in the request is one of “16”, 17',
     'a name of digits only quoted, as a single value is',
   );
   assert.equal(
     words({ kind: 'present-if', conditions: [[on(['A'], ['X', 'Y']), { path: ['B'] }], [{ path: ['C'], value: 1 }]] }),
-    'present if A is one of X, Y and B is present, or C is 1',
+    'present if any A is one of X, Y and B is present, or any C is 1',
   );
   assert.equal(
     words({
@@ -75,12 +75,12 @@ test('a condition holding one of a list is said with the list, a long one cut af
       values: [1],
       conditions: [[on(['Monitoring-Type'], ['UE_REACHABILITY', 'LOCATION_REPORTING'])]],
     }),
-    'is 1 if Monitoring-Type is one of UE_REACHABILITY, LOCATION_REPORTING',
+    'is 1 if any Monitoring-Type is one of UE_REACHABILITY, LOCATION_REPORTING',
   );
   assert.equal(listWords(['A', 'B', 'C', 'D', 'E']), 'A, … (5 values)');
   assert.equal(
     words({ kind: 'present-if', conditions: [[{ path: ['X'], value: 3, values: [] }]] }),
-    'present if X is 3',
+    'present if any X is 3',
     'an empty list is a test of another kind',
   );
 });
@@ -91,11 +91,11 @@ test('a list is a piece of its own, which a popup folds after its first few', ()
       { kind: 'absent-if', line: 0, conditions: [[on(['Experimental-Result', 'Experimental-Result-Code'], codes)]] },
       '',
     ),
-    ['absent if ', 'Experimental-Result-Code in Experimental-Result is one of ', { values: codes }],
+    ['absent if ', 'any Experimental-Result-Code in Experimental-Result is one of ', { values: codes }],
   );
   assert.deepEqual(
     rulePieces({ kind: 'values', line: 0, values: [1, 2], conditions: [[on(['A'], [{ low: 1, high: 3 }, 7])]] }, ''),
-    ['is one of 1, 2 if ', 'A is one of ', { values: ['1 to 3', '7'] }],
+    ['is one of 1, 2 if ', 'any A is one of ', { values: ['1 to 3', '7'] }],
   );
   assert.deepEqual(rulePieces({ kind: 'length', line: 0, unit: 'octets', low: 3, high: 3 }, ''), ['3 octets']);
 });

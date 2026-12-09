@@ -262,7 +262,12 @@ export function CommandPopup(props: PopupProps & { command: CommandRef }) {
           request={request}
           doc={constraintDoc}
           context={{
-            command: { name: command.name, application: command.application, section: command.section },
+            command: {
+              name: command.name,
+              application: command.application,
+              section: command.section,
+              document: command.document,
+            },
             message: isRequest(command) ? 'requests' : 'answers',
           }}
           members={new Set(rule.members.map(member => member.name))}

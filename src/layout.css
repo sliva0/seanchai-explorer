@@ -1578,6 +1578,7 @@ mark {
   font: inherit;
   font-family: var(--mono);
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 .constraint-keyword {
   color: var(--syntax-keyword);
@@ -1586,6 +1587,8 @@ mark {
 .constraint-words {
   display: block;
   color: var(--ui-fg);
+  /* A text literal's spaces are its octets: "a  b" and "a b" are two literals, shown as written. */
+  white-space: pre-wrap;
 }
 /* A members rule's names, each a link to its AVP, wrap between names, not inside one; so do the names a printed rule's
    line links. */

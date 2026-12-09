@@ -66,6 +66,11 @@ function ownElement(path, data) {
   return data;
 }
 
+/** Where RFC 6733's blocks on every answer hold, as their headings and scope lines say. */
+const every =
+  'in every answer of RFC 6733 and of the documents built on it, where its ABNF can carry what the rules read, ' +
+  "unless the command's own document has rules on the AVP there";
+
 test("TS 29.272's answers hold RFC 6733's rules on every answer, named as RFC 6733's", async t => {
   const rfc6733 = await standIn();
   const page = await boot({
@@ -86,8 +91,8 @@ test("TS 29.272's answers hold RFC 6733's rules on every answer, named as RFC 67
         const mark = lineAt(document, ULA_SESSION_ID).querySelector('.constraint-mark');
         present(mark);
         assert.deepEqual(mark.title.split('\n'), [
-          'From RFC 6733 section 6.2, in every answer:',
-          "• present if the request's Session-Id is present; holds the same value as the request's Session-Id",
+          `From RFC 6733 section 6.2, ${every}, not in an E-bit answer:`,
+          '• present if Session-Id in the request is present; holds the same value as each Session-Id in the request (holds where there is none)',
           '  Partly read: the quote says more',
           'Click for the rules and their quotes.',
         ]);
@@ -97,7 +102,7 @@ test("TS 29.272's answers hold RFC 6733's rules on every answer, named as RFC 67
         const wildcard = lineAt(document, ULA_WILDCARD).querySelector('.constraint-mark');
         assert.match(
           wildcard.title,
-          /\nFrom RFC 6733 section 6\.6, in every answer:\n• Destination-Realm: never sent in an answer\n/,
+          /\nFrom RFC 6733 section 6\.6, in every answer of RFC 6733 and of the documents built on it, [^\n]*:\n• Destination-Realm: never sent in these answers\n/,
         );
       },
     );
@@ -109,10 +114,10 @@ test("TS 29.272's answers hold RFC 6733's rules on every answer, named as RFC 67
         const section = popup.querySelector('.popup-constraints');
         present(section);
         assert.equal(section.querySelector('.constraints-gist').textContent.trim(), '1 on this AVP');
-        assert.deepEqual(texts(section, '.constraint-scope'), ['in every answer · RFC 6733 · 6.2']);
+        assert.deepEqual(texts(section, '.constraint-scope'), [`${every}, not in an E-bit answer · RFC 6733 · 6.2`]);
         assert.deepEqual(texts(section, '.constraint-words'), [
-          "present if the request's Session-Id is present",
-          "holds the same value as the request's Session-Id",
+          'present if Session-Id in the request is present',
+          'holds the same value as each Session-Id in the request (holds where there is none)',
         ]);
         assert.equal(section.querySelector('.constraint-words').title, 'As written: present-if request/Session-Id');
         assert.match(
@@ -141,9 +146,9 @@ test("TS 29.272's answers hold RFC 6733's rules on every answer, named as RFC 67
         .find(Boolean);
       const popup = await popupOf(page, head);
       const scopes = texts(popup, '.command-constraints .constraint-scope');
-      assert.ok(scopes.includes('Destination-Realm · in every answer · RFC 6733 · 6.6'), scopes.join('\n'));
-      assert.ok(scopes.includes('Redirect-Host · in every answer · RFC 6733 · 6.12'), scopes.join('\n'));
-      assert.ok(texts(popup, '.command-constraints .constraint-words').includes('never sent in an answer'));
+      assert.ok(scopes.includes(`Destination-Realm · ${every} · RFC 6733 · 6.6`), scopes.join('\n'));
+      assert.ok(scopes.includes(`Redirect-Host · ${every} · RFC 6733 · 6.12`), scopes.join('\n'));
+      assert.ok(texts(popup, '.command-constraints .constraint-words').includes('never sent in these answers'));
       await closePopup(page);
     });
 
@@ -182,7 +187,7 @@ test("TS 29.329: a block within Supported-Features for Sh says so, and a feature
     const popup = await popupOf(page, nameOn(document, 'Feature-List-ID', at.dataset.line));
     assert.equal(
       texts(popup, '.popup-context p')[0],
-      'Here: condition AVP in an interpreted rule on Feature-List · within Supported-Features, in 3GPP Sh/Ph messages · 7.1',
+      'Here: condition AVP in an interpreted rule on Feature-List · within Supported-Features, in 3GPP Sh/Ph messages, where it and every step down to it are listed, not where only * [ AVP ] admits one · 7.1',
     );
     await closePopup(page);
   } finally {
@@ -271,7 +276,9 @@ test("TS 29.273's MIP6-Agent-Info's member holds RFC 5447's block within it, nam
     const popup = await popupOf(page, nameOn(document, 'MIP-Home-Agent-Address', AGENT_ADDRESS));
     const section = popup.querySelector('.popup-constraints');
     present(section);
-    assert.deepEqual(texts(section, '.constraint-scope'), ['within MIP6-Agent-Info · RFC 5447 · 4.2.2']);
+    assert.deepEqual(texts(section, '.constraint-scope'), [
+      'within MIP6-Agent-Info, where it and every step down to it are listed, not where only * [ AVP ] admits one · RFC 5447 · 4.2.2',
+    ]);
     assert.deepEqual(texts(section, '.constraint-words'), ['IPv4 or IPv6 address']);
     assert.match(
       section.querySelector('.place-constraint .view-action').getAttribute('href'),
@@ -294,7 +301,7 @@ test("TS 29.329's commands hold TS 29.328's blocks on them, named as TS 29.328's
     present(mark);
     assert.equal(
       mark.title.split('\n').slice(0, 2).join('\n'),
-      'From TS 29.328 section 6.1.1:\n• absent if Data-Reference is none of InitialFilterCriteria, DSAI',
+      'From TS 29.328 section 6.1.1:\n• absent if no Data-Reference is one of InitialFilterCriteria, DSAI',
     );
     const popup = await popupOf(page, nameOn(document, 'Server-Name', UDR_SERVER_NAME));
     const scopes = texts(popup, '.constraint-scope');

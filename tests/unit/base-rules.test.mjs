@@ -74,6 +74,11 @@ const interpreted = (avp, at, fields, rule = { kind: 'absent' }) => ({
   readings: [{ quotes: [{ line: at + 1, text: 'It MUST NOT be present.' }], rules: [{ line: at + 2, ...rule }] }],
 });
 
+/** A base's heading over its blocks on every answer, `label` its document's. */
+const everyAnswer = (label, section, more = '') =>
+  `From ${label} section ${section}, in every answer of ${label} and of the documents built on it, where its ABNF ` +
+  `can carry what the rules read, unless the command's own document has rules on the AVP there${more}:`;
+
 test("the index holds each document's blocks on every answer or request with their lines, and the documents built on it", () => {
   const holding = [
     line('; Type: Interpreted Constraints'),
@@ -140,12 +145,18 @@ test("a block on every answer holds in an answer of its document and of those bu
     'an <answer-message> answers any request: only those reading none',
   );
   assert.ok(holdsIn(item, { message: 'answers', anyAnswer: true }));
-  assert.equal(scopeWords(item), 'in every answer');
-  assert.equal(scopeQualifier(item), 'in every answer');
+  const every =
+    'in every answer of its document and of the documents built on it, where its ABNF can carry what the rules ' +
+    "read, unless the command's own document has rules on the AVP there";
+  assert.equal(scopeWords(item), every);
+  assert.equal(scopeQualifier(item), every);
   assert.deepEqual(ruleWhere(item), { messages: 'answers', on: 'Destination-Realm' });
-  assert.equal(ruleWords({ kind: 'absent', line: 0 }, 'absent', ruleWhere(item)), 'never sent in an answer');
-  assert.equal(ruleWords({ kind: 'absent', line: 0 }, 'absent', { messages: 'requests' }), 'never sent in a request');
-  assert.equal(scopeWords({ scope: { messages: 'requests' } }), 'in every request');
+  assert.equal(ruleWords({ kind: 'absent', line: 0 }, 'absent', ruleWhere(item)), 'never sent in these answers');
+  assert.equal(
+    ruleWords({ kind: 'absent', line: 0 }, 'absent', { messages: 'requests' }),
+    'never sent in these requests',
+  );
+  assert.equal(scopeWords({ scope: { messages: 'requests' } }), every.replace('every answer', 'every request'));
 });
 
 test("RFC 6733's blocks on every answer hold in TS 29.272's answers, nearest first, and its own blocks on the command set them aside", async () => {
@@ -196,12 +207,14 @@ test("RFC 6733's blocks on every answer hold in TS 29.272's answers, nearest fir
   const wildcard = ula.rule.members.find(member => member.name === 'AVP').line;
   const names = { label: id => (id === 'rfc6733' ? 'RFC 6733' : id), application: String };
   const title = markTitle(doc, doc, wildcard, lines.get(wildcard), names);
-  assert.ok(title.includes('From RFC 6733 section 6.6, in every answer:'), title.join('\n'));
-  assert.ok(title.includes('• Destination-Realm: never sent in an answer'), title.join('\n'));
+  assert.ok(title.includes(everyAnswer('RFC 6733', '6.6')), title.join('\n'));
+  assert.ok(title.includes('• Destination-Realm: never sent in these answers'), title.join('\n'));
   const session = ula.rule.members.find(member => member.name === 'Session-Id').line;
   assert.deepEqual(markTitle(doc, doc, session, lines.get(session), names), [
-    'From RFC 6733 section 6.2, in every answer:',
-    "• present if the request's Session-Id is present; holds the same value as the request's Session-Id\n  Partly read: the quote says more",
+    // It reads the request: not in an <answer-message>, which answers any request.
+    everyAnswer('RFC 6733', '6.2', ', not in an E-bit answer'),
+    '• present if Session-Id in the request is present; holds the same value as each Session-Id in the request ' +
+      '(holds where there is none)\n  Partly read: the quote says more',
     'Click for the rules and their quotes.',
   ]);
   const ulrSession = ulr.rule.members.find(member => member.name === 'Session-Id').line;
@@ -297,8 +310,14 @@ test('in the document reading them, they hold in its own answers, an <answer-mes
 test('a block within a grouped AVP for one application says so where it is listed', () => {
   const block = { scope: { within: 'Supported-Features', application: 16777264 } };
   const names = id => (id === 16777264 ? '3GPP SWm' : String(id));
-  assert.equal(scopeWords(block, String, names), 'within Supported-Features, in 3GPP SWm messages');
-  assert.equal(scopeWords(block), 'within Supported-Features, in 16777264 messages');
+  assert.equal(
+    scopeWords(block, String, names),
+    'within Supported-Features, in 3GPP SWm messages, where it and every step down to it are listed, not where only * [ AVP ] admits one',
+  );
+  assert.equal(
+    scopeWords(block),
+    'within Supported-Features, in 16777264 messages, where it and every step down to it are listed, not where only * [ AVP ] admits one',
+  );
   assert.equal(scopeQualifier(block, names), 'in 3GPP SWm messages');
   assert.equal(
     scopeQualifier({ scope: { within: 'Supported-Features' } }),
@@ -592,6 +611,7 @@ test("a procedures document's blocks on another's command hold there as its own,
   assert.deepEqual(bases[0].scope, {
     command: 'User-Authorization-Answer',
     commandTarget: { document: '29229-j10', section: '6.1.2' },
+    print: { name: 'User-Authorization-Answer', section: '6.1.2', document: '29229-j10' },
   });
   const answer = blockContext(protocol, uaa);
   assert.deepEqual(
@@ -642,8 +662,8 @@ test("a procedures document's blocks on another's command hold there as its own,
   assert.deepEqual(markTitle(protocol, protocol, 34, marked.get(34), names), [
     'From TS 29.228 section 6.6:',
     '• Origin-State-Id: never sent in UAA',
-    'From RFC 6733 section 6.6, in every answer:',
-    '• Proxy-Info: never sent in an answer',
+    everyAnswer('RFC 6733', '6.6'),
+    '• Proxy-Info: never sent in these answers',
     'Click for the rules and their quotes.',
   ]);
   assert.deepEqual(baseConstraints(index, '29228-j20'), [], 'the companion holds none of its own in others');
@@ -671,11 +691,11 @@ test("TS 29.328's blocks on TS 29.329's commands hold there, as base-rules.json 
   const names = { label: id => (id === '29328-j20' ? 'TS 29.328' : id), application: String };
   assert.deepEqual(markTitle(doc, doc, server, lines.get(server), names), [
     'From TS 29.328 section 6.1.1:',
-    '• absent if Data-Reference is none of InitialFilterCriteria, DSAI',
+    '• absent if no Data-Reference is one of InitialFilterCriteria, DSAI',
     'From TS 29.328 section 6.1.1.1:',
-    '• present if Data-Reference is InitialFilterCriteria\n  Partly read: the quote says more',
+    '• present if any Data-Reference is InitialFilterCriteria\n  Partly read: the quote says more',
     'From TS 29.328 section 7.6:',
-    '• present if Data-Reference is DSAI',
+    '• present if any Data-Reference is DSAI',
     'Click for the rules and their quotes.',
   ]);
   const uda = doc.blocks.find(block => block.type === 'Message' && block.abbreviation === 'UDA');
