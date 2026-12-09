@@ -108,6 +108,45 @@ test('sections, findings and holes link to their clause in the current view', as
   }
 });
 
+test("a hole another document leaves links to its clause there, and a raw text's list a clause it lacks to the corrected text", async () => {
+  // TS 32.299 lists TS 29.061's hole in 3GPP-Session-Stop-Indicator, clause 16.4.7 of TS 29.061, which TS 32.299 has not.
+  const hole = { ...(await readFixture('documents/29061-6f0.json')).holes[0], version: null };
+  const holes = [
+    { ...hole, reference: 'TS29.328', section: '6.1.1' },
+    { ...hole, reference: 'TS29.999', section: '1.2' },
+    { ...hole, reference: 'TS29.329', section: '6.1.1' },
+    { ...hole, reference: 'TS29.328', section: null },
+  ];
+  const page = await boot({
+    hash: '#29329-j10',
+    transform: (path, data) => (path === 'data/documents/29329-j10.json' ? { ...data, holes } : data),
+  });
+  try {
+    const { document } = page;
+    const items = [...document.querySelectorAll('#diagnostic-holes li')];
+    assert.deepEqual(
+      items.map(item => [...item.querySelectorAll('a')].map(a => [a.getAttribute('href'), a.textContent])),
+      [[['#29328-j20/6.1.1', 'TS 29.328 6.1.1']], [], [['#29329-j10/6.1.1', '6.1.1']], []],
+    );
+    assert.ok(items[1].textContent.endsWith(' TS29.999 1.2'), 'a document the build does not hold is named, no link');
+    assert.ok(!items[3].textContent.includes('TS29.328'), 'a hole with no clause has nothing after it');
+    await page.go('#29272-j60?raw=1');
+    const raw = await readFixture('documents/29272-j60.raw.json');
+    const anchors = new Set(raw.lines.map(line => line.anchor).filter(Boolean));
+    const links = [...document.querySelectorAll('#diagnostic-sections li a')];
+    const inserted = links.filter(a => !anchors.has(a.textContent));
+    assert.ok(inserted.length && inserted.length < links.length, 'the raw text lacks some clauses and holds others');
+    for (const a of links)
+      assert.equal(
+        a.getAttribute('href'),
+        `#29272-j60/${a.textContent}${anchors.has(a.textContent) ? '?raw=1' : ''}`,
+        'a clause the raw text lacks goes to the corrected text',
+      );
+  } finally {
+    await page.close();
+  }
+});
+
 test("the strip's toggles open one panel at a time, and one with nothing to show stays off", async () => {
   const page = await boot({
     hash: '#29061-6f0',

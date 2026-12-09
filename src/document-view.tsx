@@ -25,7 +25,7 @@ import { createScroller } from './scroll.ts';
 import { SourceToggle, Workspace } from './source-pane.tsx';
 import { readStored, writeStored } from './storage.ts';
 import type { SourcePane } from './source-pane.tsx';
-import type { Document, Line, RawDocument } from './types.ts';
+import type { Document, Hole, Line, RawDocument } from './types.ts';
 import { valueRowAt, valueTables, valueTableTitle } from './values.ts';
 import type { ValueRow } from './values.ts';
 import { clickWords, strip } from './text/document.ts';
@@ -639,13 +639,13 @@ function FindingList({ doc, sectionLink }: { doc: Document; sectionLink(section:
   );
 }
 
-function HoleList({ doc, sectionLink }: { doc: Document; sectionLink(section: string): ComponentChildren }) {
+function HoleList({ doc, holeLink }: { doc: Document; holeLink(hole: Hole): ComponentChildren }) {
   return (
     <ul>
       {doc.holes.map((hole, index) => (
         <li key={index}>
           {`${hole.name}: ${hole.missing.join(', ')}${hole.recorded ? ` — ${hole.recorded}` : ''} `}
-          {hole.section && sectionLink(hole.section)}
+          {holeLink(hole)}
         </li>
       ))}
     </ul>
@@ -795,16 +795,29 @@ export function DocumentPage({
     item.querySelector('a')?.focus({ preventScroll: true });
   }, [shown]);
 
+  /** The clauses the raw text has a line for: it lacks those a correction inserted, which the corrected text alone holds. */
+  const rawAnchors = raw && new Set(raw.lines.flatMap(line => (line.anchor ? [line.anchor] : [])));
   const sectionLink = (section: string) => (
-    <a href={routeFor({ document: doc.id, section }, { raw: Boolean(raw) })}>{section}</a>
+    <a href={routeFor({ document: doc.id, section }, { raw: Boolean(rawAnchors?.has(section)) })}>{section}</a>
   );
+  /** A hole's clause: this document's, or, where another document falls short, as one this document re-uses, that one's. */
+  const holeLink = (hole: Hole) => {
+    if (!hole.section) return null;
+    if (hole.reference === doc.reference) return sectionLink(hole.section);
+    const id =
+      site.index.documents.find(other => other.reference === hole.reference && other.version === hole.version)?.id ??
+      resolverOf(site, doc).edition(hole.reference);
+    const other = id ? site.summary(id) : undefined;
+    const label = `${other ? site.label(other) : hole.reference} ${hole.section}`;
+    return other ? <a href={routeFor({ document: other.id, section: hole.section })}>{label}</a> : label;
+  };
   const toggle = (panel: Panel) => () => setOpen(current => (current === panel ? undefined : panel));
   const disclosure = (title: Panel, count: number) => (
     <Disclosure title={title} count={count} open={open === title} toggle={toggle(title)} />
   );
   const panels: [Panel, ComponentChildren][] = [
     ['Findings', <FindingList key="findings" doc={doc} sectionLink={sectionLink} />],
-    ['Holes', <HoleList key="holes" doc={doc} sectionLink={sectionLink} />],
+    ['Holes', <HoleList key="holes" doc={doc} holeLink={holeLink} />],
     [
       'Sections',
       <SectionList
