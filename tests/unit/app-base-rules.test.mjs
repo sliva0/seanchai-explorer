@@ -24,7 +24,7 @@ const ULA_SESSION_ID = 59;
 const ULA_RESULT_CODE = 62;
 const ULA_WILDCARD = 75;
 const ULR_SESSION_ID = 20;
-const RAND_BLOCK = 4641;
+const RAND_BLOCK = 4643;
 
 /** RFC 6733 as the index lists it, which the fixture does not hold. */
 const RFC6733 = {
@@ -214,7 +214,7 @@ const withKin = (path, data) =>
 // TS 29.283's User-Identifier (7.3.8), its head and * [ AVP ]; TS 29.273's MIP6-Agent-Info's MIP-Home-Agent-Address.
 const USER_IDENTIFIER = 273;
 const USER_IDENTIFIER_WILDCARD = 277;
-const AGENT_ADDRESS = 7372;
+const AGENT_ADDRESS = 7384;
 
 test("TS 29.283's User-Identifier holds TS 29.336's blocks within it, on the members only its * [ AVP ] admits", async t => {
   const page = await boot({ hash: '#29283-j00/7.3.8', baseRules: true, transform: withKin });
@@ -226,11 +226,9 @@ test("TS 29.283's User-Identifier holds TS 29.336's blocks within it, on the mem
       const title = mark.title.split('\n');
       assert.ok(title.includes('From TS 29.336 section 6.4.2:'), mark.title);
       assert.ok(title.includes('• User-Name: decimal digits as text; 6 to 15 digits'), mark.title);
-      assert.ok(title.includes('From TS 29.336 section 8.4.36:'), mark.title);
-      assert.ok(
-        title.some(item => item.startsWith('• Type-Of-External-Identifier: defaults to')),
-        mark.title,
-      );
+      // TS 29.336's block on Type-Of-External-Identifier within it holds in S6t's messages alone
+      // (; Application-ID: 16777345), and TS 29.283 prints no command of S6t.
+      assert.ok(!title.includes('From TS 29.336 section 8.4.36:'), mark.title);
       assert.equal(mark.dataset.head, String(USER_IDENTIFIER), "a click opens the grouped AVP's popup");
     });
 
@@ -241,15 +239,15 @@ test("TS 29.283's User-Identifier holds TS 29.336's blocks within it, on the mem
       const popup = await popupOf(page, head);
       const section = popup.querySelector('.popup-constraints');
       present(section);
-      assert.match(section.querySelector('.constraints-gist').textContent, /2 on its other members/);
+      assert.match(section.querySelector('.constraints-gist').textContent, /1 on its other members/);
       const scopes = texts(section, '.constraint-scope');
       assert.ok(scopes.includes('User-Name · TS 29.336 · 6.4.2'), scopes.join('\n'));
-      assert.ok(scopes.includes('Type-Of-External-Identifier · TS 29.336 · 8.4.36'), scopes.join('\n'));
+      assert.ok(!scopes.some(scope => scope.startsWith('Type-Of-External-Identifier')), scopes.join('\n'));
       const from = [...section.querySelectorAll('.place-constraint .view-action')].map(node =>
         node.getAttribute('href'),
       );
       assert.ok(
-        from.some(href => /^#29336-j10\/6\.4\.2\?.*line=765/.test(href)),
+        from.some(href => /^#29336-j10\/6\.4\.2\?.*line=766/.test(href)),
         from.join('\n'),
       );
       await closePopup(page);

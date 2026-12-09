@@ -11,6 +11,7 @@
     { "include": "#information-elements" },
     { "include": "#command-result-codes" },
     { "include": "#directive-text" },
+    { "include": "#directive-within" },
     { "include": "#directive" },
     { "include": "#message-rule" },
     { "include": "#avp-header-rule" },
@@ -96,6 +97,27 @@
       "captures": {
         "2": { "name": "keyword.other.directive.dad" },
         "4": { "name": "string.unquoted.directive-value.dad" }
+      }
+    },
+    "directive-within": {
+      "comment": "A `; Within:` path within a command: grouped AVPs, `/` between two.",
+      "match": "^(; )(Within)(: )([A-Za-z0-9][A-Za-z0-9_-]*(?:/[A-Za-z0-9][A-Za-z0-9_-]*)+)(?=\\s*;;|\\s*$)",
+      "captures": {
+        "2": {
+          "name": "keyword.other.directive.dad"
+        },
+        "4": {
+          "patterns": [
+            {
+              "match": "/",
+              "name": "punctuation.separator.path.dad"
+            },
+            {
+              "match": "[^/]+",
+              "name": "string.unquoted.directive-value.dad"
+            }
+          ]
+        }
       }
     },
     "directive": {
@@ -260,7 +282,7 @@
       }
     },
     "constraint-rule": {
-      "match": "^(    )(length|range|exclude|encoding|present-if|absent-if|requires|excludes|default|bits|members|unique|values|equals|absent|present|occurs|text-only|partial)\\b(.*?)(\\s*;;.*)?$",
+      "match": "^(    )(length|range|exclude|encoding|present-if|absent-if|requires|excludes|default|bits|members|unique|values|equals|differs|at-most|at-least|below|absent|present|occurs|flag|text-only|partial)\\b(.*?)(\\s*;;.*)?$",
       "captures": {
         "2": { "name": "keyword.control.constraint.dad" },
         "3": { "patterns": [{ "include": "#constraint-terms" }] },
@@ -278,6 +300,18 @@
     "constraint-terms": {
       "patterns": [
         {
+          "comment": "An octet literal, `text \"...\"` or `hex \"...\"`, its characters to the next quote with no escapes, `starts` before one in a list.",
+          "match": "(?<=\\s)(?:(starts)\\s)?((?:text|hex) \"[^\"]*\")",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.condition.dad"
+            },
+            "2": {
+              "name": "string.quoted.double.literal.dad"
+            }
+          }
+        },
+        {
           "match": "\"(?:[^\"\\\\]|\\\\[\"\\\\])*\"",
           "name": "string.quoted.double.mark.dad"
         },
@@ -287,11 +321,11 @@
           "name": "constant.language.unit.dad"
         },
         {
-          "match": "(?<=encoding )(e164-tbcd|plmn-id-prefix|plmn-id|digits|labels|apn-ni|apn|epc-plmn-domain|plmn-domain|session-id|ip-filter|ip-address|time-zone|mac-address|base64|element)(?=\\s|$)",
+          "match": "(?<=encoding )(e164-tbcd|plmn-id-prefix|plmn-id|digits|labels|apn-ni|apn|epc-plmn-domain|plmn-domain|session-id|ip-filter|ip-address|time-zone|mac-address-any-case|mac-address|base64|element)(?=\\s|$)",
           "name": "support.type.codec.dad"
         },
         {
-          "match": "(?<=\\s)(or|and|not|if|bit|in|at-most-one|at-least-one|exactly-one|set|clear|only)(?=\\s)",
+          "match": "(?<=\\s)(or|and|not|if|bit|in|at-most-one|at-least-one|exactly-one|set|clear|only|deep)(?=\\s|$)",
           "name": "keyword.operator.condition.dad"
         },
         {
@@ -317,9 +351,39 @@
           "name": "punctuation.separator.comma.dad"
         },
         {
+          "comment": "An instance selector's brackets on a path's step.",
+          "match": "(?<=[A-Za-z0-9_-])\\[|\\]",
+          "name": "punctuation.section.selector.dad"
+        },
+        {
+          "comment": "`count(`, the number of AVPs a path names.",
+          "match": "(?<=\\s|^)count(?=\\()",
+          "name": "keyword.operator.condition.dad"
+        },
+        {
+          "comment": "`total` after `members`: the count of every member.",
+          "match": "(?<=^    members )total(?=\\s)",
+          "name": "keyword.operator.condition.dad"
+        },
+        {
+          "comment": "The header flag a `flag` rule reads, after `flag`.",
+          "match": "(?<=^    flag )M(?=\\s)",
+          "name": "constant.language.avp-flag.dad"
+        },
+        {
           "comment": "A path's root: the request an answer answers.",
-          "match": "(?<=\\s)request(?=/)",
+          "match": "(?<=\\s|\\()request(?=/)",
           "name": "keyword.other.root.dad"
+        },
+        {
+          "comment": "A path's root on the checked message: its header, or its top level.",
+          "match": "(?<=\\s|\\()@(?:header|message)(?=/)",
+          "name": "keyword.other.root.dad"
+        },
+        {
+          "comment": "A header field, after `@header/`.",
+          "match": "(?<=@header/)(?:Application-ID|Command-Code|R|P|E|T)(?=\\s|,|$)",
+          "name": "constant.language.header-field.dad"
         },
         {
           "comment": "Between the names of a path.",
@@ -361,7 +425,8 @@
       "patterns": [
         { "include": "#comment" },
         { "include": "#directive-text" },
-        { "include": "#directive" },
+        { "include": "#directive-within" },
+    { "include": "#directive" },
         { "include": "#element-row" },
         { "include": "#element-avp-row" },
         { "include": "#table-row" }
@@ -374,7 +439,8 @@
       "patterns": [
         { "include": "#comment" },
         { "include": "#directive-text" },
-        { "include": "#directive" },
+        { "include": "#directive-within" },
+    { "include": "#directive" },
         {
           "match": "^(\"(?:[^\"\\\\]|\\\\[\"\\\\])*\"|[A-Za-z0-9][A-Za-z0-9_-]*)(\\s*;;.*)?$",
           "captures": {

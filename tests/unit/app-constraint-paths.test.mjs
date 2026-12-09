@@ -128,7 +128,7 @@ test('TS 29.272: rules reading the request, and names on a path', async t => {
 const STA_DEA = 148;
 const STA_DEA_WILDCARD = 197;
 const SWA_DEA_WILDCARD = 73;
-const S6B_BLOCK = 6816;
+const S6B_BLOCK = 6828;
 // STa's STA (5.2.2.2.1), printing Auth-Session-State, which clause 5.2.4 says is never sent in STa's other commands.
 const STA_AUTH_SESSION_STATE = 213;
 
@@ -311,7 +311,7 @@ test("TS 29.329: a rule's in list is folded in a popup after its first values, a
     await settle();
     absent(rule.querySelector('.constraint-more'), 'shown whole');
     assert.equal(rule.textContent.split(', ').length, 14);
-    assert.match(rule.textContent, /, "?DIAMETER_ERROR_TRANSPARENT_DATA OUT_OF_SYNC"?, /);
+    assert.match(rule.textContent, /, “DIAMETER_ERROR_TRANSPARENT_DATA OUT_OF_SYNC”, /);
     assert.match(rule.textContent, /DIAMETER_PRIOR_UPDATE_IN_PROGRESS$/);
   } finally {
     await page.close();

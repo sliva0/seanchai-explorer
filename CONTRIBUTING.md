@@ -194,7 +194,11 @@ fixture, which holds none of those documents.
 An `Interpreted Constraints` block, only in a corrected file, has `interpreted`, the AVP
 its `; AVP:` names as `name` with `avp_target`, its scope in `fields` (`Within` with
 `Application-ID`, `Command` with `Application-ID`, `Command-Section` and `Request-Section`,
-or `Messages`, `answers` or `requests`) and `Versions`,
+`Command` with `Within`, a path of grouped AVPs in that command, its steps `within_path`,
+`Application-ID` alone, or `Messages`, `answers` or `requests`, and `Holds: format`, wherever
+the AVP is carried, a `* [ AVP ]` too), which `scopeOf` reads as `within`, `withinPath`,
+`application` and `format`, `holdsIn` matching a path in a command by its last step and the
+command, and `scopeWords` and `scopeQualifier` saying them, and `Versions`,
 which an RFC's block has not and nothing reads, `quoted_from_pdf`, true for a hand
 transcription's block, which nothing reads either, its `;; interpreted` note saying so,
 `request_target`, where the request its rules read is printed, `command_target`, where the
@@ -231,9 +235,17 @@ rule's `filter`, an `ip-filter`'s further restrictions, its direction and each e
 and ports, is said in words by `filterParts`, a value of a shape the site does not know making
 the rule said as printed. A
 rule's `conditions` are alternatives, each a list of conditions that must all hold, each
-`{root, path, value, values, bit, negated}`, `value` a number, a name or a reference `{root, path}`,
-as an `equals` rule's `reference` is, `values` an `in` list of numbers, names and ranges
-`{low, high}`, empty for a test of another kind; `alternativesOf` reads them, an older export's flat
+`{root, path, value, values, bit, negated}`, `value` a number, a name, a literal `{text}` or
+`{hex}` (`starts` its own test) or a reference `{root, path}`, as an `equals` rule's or a
+relation's (`differs`, `at-most`, `at-least`, `below`) `reference` is, `values` an `in` list of
+numbers, names, literals and ranges `{low, high}`, `high` null for an open one (`5000..*`),
+empty for a test of another kind. A reference's `root` is `request`, `@message`, the message
+the rule is read in, or `@header`, whose one-step path is a header field or flag
+(`R`, `P`, `E`, `T`, `Application-ID`, `Command-Code`); `count` makes it the number of its
+instances, and `where`, `{step, tests}`, selects at a step the instances its tests hold for,
+printed `NAME[tests]`. `rulePaths` lists the paths a rule reads, `ruleReferences` those that
+name AVPs, the selectors' members among them, and `printedReference` finds one on the rule's
+line, each name of it, a selector's members too, with the path to it; `alternativesOf` reads them, an older export's flat
 list too, and a shape it does not know makes the rule said as its line prints it, never
 thrown on. `markConstraints`, one of `data.ts`'s readers, makes a block's `; AVP:` name the
 export left a plain link, as in a procedures document, the AVP's (`markSubjectLine`), every name of
@@ -281,8 +293,9 @@ the inspector draws, under the rule in a closed Checking, a source's document li
 edition read where the corpus holds it, else to its newest; a popup gives only what the
 check means for the value where that is short (`shortCheck`) and a tag where the depth is
 not `full`. A rule is said once, in words (`ruleWords`), its line as printed their title; where the
-words are the line as printed, a kind or shape the site does not know, it is shown as printed
-alone. A block's place carries its first quote's needle as `quote` in its position, and its last
+words are the line as printed, a kind or shape the site does not know, or a number past
+2^53 that JavaScript would read inexactly (`inexact`; the corpus has none), it is shown as
+printed alone. A block's place carries its first quote's needle as `quote` in its position, and its last
 words as `quoteEnd` where the needle does not reach them (`quotePosition`, `quoteTail`), which
 the route keeps as `sourceQuote` and `sourceQuoteEnd` and the readers take as `quote` and
 `quoteEnd`, the RFC reader marking it through to them (`quoteThrough`), the PDF viewer selecting

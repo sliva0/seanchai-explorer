@@ -82,7 +82,7 @@ export function useAt(file: DadFile, index: number, name: string, token?: ValueT
       ? 'subject'
       : text.startsWith('; Within:')
         ? 'scope'
-        : /^\s+members\s/.test(text)
+        : /^\s+members\s(?!total\b)/.test(text)
           ? 'member'
           : 'condition';
     const ref = role === 'condition' && token?.avp === name ? token.constraintRef : undefined;

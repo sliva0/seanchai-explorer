@@ -98,6 +98,10 @@ export type CommandFlag = 'REQ' | 'PXY' | 'ERR';
  * - `mac-address`: a 6-octet MAC address as text, each octet two
  *   upper-case hexadecimal digits, separated by dashes,
  *   `00-10-A4-23-19-C0` (TS 29.273 clauses 5.2.3.23 and 5.2.3.30).
+ * - `mac-address-any-case`: a `mac-address` whose hexadecimal digits may be
+ *   of either case, `00-10-a4-23-19-c0`: IEEE Std 802's canonical format,
+ *   which RFC 3580 clause 3.21 names as its verified erratum 1503 corrects
+ *   it (RFC 4006 and RFC 8506 clause 8.50).
  * - `ip-filter`: an IPFilterRule (RFC 6733 clause 4.3.1) as TS 29.212
  *   restricts it: the action `permit`, a direction `in` or `out`, a
  *   protocol number or `ip`, `from` a source and `to` a destination, each
@@ -131,6 +135,7 @@ export type Codec =
   | 'ip-address'
   | 'time-zone'
   | 'mac-address'
+  | 'mac-address-any-case'
   | 'ip-filter'
   | 'session-id'
   | 'base64'
@@ -479,6 +484,7 @@ export interface Block {
   value_kind?: ValueKind | null;
   value_rows?: ValueRow[];
   values?: EnumEntry[];
+  within_path?: string[];
 }
 /**
  * A row of a Registry block at `line`, `cells` as a `TableRow`'s. `code`
@@ -615,14 +621,21 @@ export interface ConstraintQuote {
  * `relation`, `members` and `conditions`, none where it always holds;
  * `values` its `values` and `conditions`;
  * `equals` its `reference`; `occurs` its `low`, `high` and `conditions`,
- * none where it always holds; `unique`, `absent`, `present` and
- * `text-only` nothing.
+ * none where it always holds; `members-total` its `low`, `high` (omitted
+ * for no bound) and `conditions`, as `occurs`; `flag` its `avp_flag`,
+ * `relation`, `deep` and `conditions`; `unique`, `absent`, `present` and
+ * `text-only` nothing. A `length`, `range`, `exclude`, `encoding`, `bits`
+ * or `equals` rule has `conditions` too, those after its `if`, omitted
+ * where it always holds; `differs`, `at-most`, `at-least` and `below`
+ * their `reference` and `conditions`, as `equals`.
  */
 export interface ConstraintRule {
+  avp_flag?: 'M' | null;
   bits?: number[];
   clause?: string | null;
   codec?: Codec | null;
   conditions?: ConstraintCondition[][];
+  deep?: boolean;
   document?: string | null;
   element?: string | null;
   element_entry?: ElementEntry | null;
@@ -640,12 +653,18 @@ export interface ConstraintRule {
     | 'default'
     | 'bits'
     | 'members'
+    | 'members-total'
     | 'unique'
     | 'values'
     | 'equals'
+    | 'differs'
+    | 'at-most'
+    | 'at-least'
+    | 'below'
     | 'absent'
     | 'present'
     | 'occurs'
+    | 'flag'
     | 'text-only';
   line: number;
   low?: number | null;
@@ -654,37 +673,67 @@ export interface ConstraintRule {
   relation?: BitsRelation | null;
   unit?: LengthUnit | null;
   value?: number | string | null;
-  values?: number[];
+  values?: (number | string | ConstraintValueRange | ConstraintLiteral)[];
 }
 /**
  * A predicate's condition: the AVP `root` and `path` name present,
- * holding `value` (a number, a name, or the value of the AVP a
- * `ConstraintReference` names), holding one of `values` (each a number, a
- * name or a `ConstraintValueRange`), or with `bit` set, a number or a name;
- * with `negated`, not so.
+ * holding `value` (a number, a name, a `ConstraintLiteral`, or the value
+ * of the AVP a `ConstraintReference` names), holding one of `values`
+ * (numbers, names and `ConstraintValueRange`s, or literals), or with `bit`
+ * set, a number or a name; with `negated`, not so.
  */
 export interface ConstraintCondition {
   bit?: number | string | null;
+  count?: boolean;
   negated?: boolean;
   path: string[];
-  root?: 'request' | null;
-  value?: number | string | ConstraintReference | null;
-  values?: (number | string | ConstraintValueRange)[];
+  root?: ('request' | '@header' | '@message') | null;
+  value?: number | string | ConstraintReference | ConstraintLiteral | null;
+  values?: (number | string | ConstraintValueRange | ConstraintLiteral)[];
+  where?: ConstraintStepTests[];
 }
 /**
  * An AVP a rule reads beside its own, by `path`, the names from the
  * block's scope down to it, or with `root` `request` from the request
- * its answer answers, the block's `request_target`.
+ * its answer answers, the block's `request_target`, or with `@message`
+ * from the checked message's top level; with `@header`, `path` is one
+ * field of the checked message's header (`R`, `P`, `E`, `T`,
+ * `Application-ID`, `Command-Code`). With `count` true, omitted
+ * otherwise, `count(PATH)`: how many AVPs the path names. `where`, its
+ * instance selectors, omitted where it has none.
  */
 export interface ConstraintReference {
+  count?: boolean;
   path: string[];
-  root?: 'request' | null;
+  root?: ('request' | '@header' | '@message') | null;
+  where?: ConstraintStepTests[];
 }
 /**
- * A range in a condition's `values`, `low` and `high` included.
+ * An instance selector on step `step` of a path: an instance of the
+ * step's AVP is kept where each of `tests`, a condition on one of its
+ * members, holds.
+ */
+export interface ConstraintStepTests {
+  step: number;
+  tests: ConstraintCondition[];
+}
+/**
+ * An octet string a rule compares a payload with: `text`, the UTF-8
+ * octets of its characters, or `hex`, its octets in lower-case
+ * hexadecimal; `starts`, true where a payload beginning with those octets
+ * meets it, omitted otherwise.
+ */
+export interface ConstraintLiteral {
+  hex?: string | null;
+  starts?: boolean;
+  text?: string | null;
+}
+/**
+ * A range in a list of items, `low` and `high` included, `high`
+ * omitted for no bound.
  */
 export interface ConstraintValueRange {
-  high: number;
+  high?: number | null;
   low: number;
 }
 /**

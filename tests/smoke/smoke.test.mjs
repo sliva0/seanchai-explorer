@@ -2526,13 +2526,13 @@ test(
     await page.waitForFunction(() => location.hash.startsWith('#29336-j10/8.4.26'));
     await page.goBack();
     await page.waitForFunction(() => location.hash.startsWith('#29272-j60'));
-    const rule = page.locator('.dad-line[data-line="6394"] [data-avp="Communication-Pattern-Set"]');
+    const rule = page.locator('.dad-line[data-line="6396"] [data-avp="Communication-Pattern-Set"]');
     await rule.scrollIntoViewIfNeeded();
     await rule.click({ modifiers: ['Alt'] });
     await page.waitForFunction(() => location.hash.startsWith('#29336-j10/8.4.26'));
     await page.goBack();
     await page.waitForFunction(() => location.hash.startsWith('#29272-j60'));
-    await page.locator('.dad-line[data-line="6394"]').waitFor();
+    await page.locator('.dad-line[data-line="6396"]').waitFor();
     await done();
   },
 );

@@ -241,7 +241,11 @@ there is no `Source`. The raw text has none.
 for every document; a move to a line among them shows them for that page. A block holds
 for its AVP wherever the document reads it, within a grouped AVP (`; Within:`), for one
 application's messages where `; Application-ID:` follows it, said in its scope line, "within
-Supported-Features, in 3GPP Sh/Ph messages", in a command (`; Command:`), or in every answer
+Supported-Features, in 3GPP Sh/Ph messages", in a command (`; Command:`), within a path of
+grouped AVPs in a command (`; Command:` and then `; Within: SIP-Auth-Data-Item/SIP-Digest-Authenticate`),
+"within SIP-Auth-Data-Item › SIP-Digest-Authenticate in MAA", in one application's messages
+(`; Application-ID:` alone), "in 3GPP Gx messages", wherever the AVP is carried, a `* [ AVP ]`
+among them (`; Holds: format`), its scope line ending "wherever carried, * [ AVP ] too", or in every answer
 or request (`; Messages: answers` or `requests`), said "in every answer": as RFC 6733's
 "The Destination-Realm AVP MUST NOT be present in answer messages", "never sent in an
 answer", in each answer of its own and of every document built on it, as its `; Bases:`
@@ -259,7 +263,7 @@ own, on a faint tint of the ¶'s hue behind a firmer rule than the text's, folde
 under a heading counting them and saying what they are, `Interpreted 5  2 on this AVP · 3
 reading it`, opened by a click and by nothing kept from one popup to the next; each rule once, in
 words, as the text prints it its title; a rule the words cannot say, of a kind or shape the site
-does not know, is shown as printed alone ("3 octets", "0 to 255", "always 3", "TBCD-encoded E.164 number",
+does not know, or holding a number past 2^53 that JavaScript reads inexactly (the corpus has none), is shown as printed alone ("3 octets", "0 to 255", "always 3", "TBCD-encoded E.164 number",
 "present only if DSR-Flags has bit … set", "defaults to FALSE when absent" for a `default`,
 "at most one of bits 3, 6 set", "bit 1 set", "bits 4, 5, 6, 7 clear" or "no bits set except 9"
 for `bits`, of an unsigned integer or an OctetString's octets read as one big-endian
@@ -271,8 +275,19 @@ TERMINATE", "at most 2" or "exactly one if Content-Version is present" for `occu
 instances its scope holds, a condition on the AVP it counts met by any instance of it, "at most one
 if any Specific-Action is INDICATION_OF_LOSS_OF_BEARER and any Specific-Action is one of …" (TS
 29.209's RAR, two values never sent together), "unique across APN-Configuration instances" for `unique` within one,
-"is 1 if Monitoring-Type is 1" for `values`, "holds the same value as the request's User-Name"
-for `equals`, "never sent in STR" for `absent`, "required in AA-Request" for `present`, an
+"is 1 if Monitoring-Type is 1" for `values`, and without `if` "is one of text starting with
+“PCEF”, text starting with “PCRF”", text in curly quotes and octets in hex with their text where
+it is printable, "octets starting with 0x75706c696e6b0a (“uplink\n”)", "holds the same value as the request's User-Name"
+or "… as the number of SIP-Auth-Data-Item instances" (`count(…)`)
+for `equals`, "differs from Called-Party-Address", "is at most the request's SIP-Number-Auth-Items",
+"is at least …" or "is below …" for `differs`, `at-most`, `at-least` and `below`, "holds exactly one
+member in all" or "holds at least one member in all" for `members total`, which counts the members
+a `* [ AVP ]` admits too, "M flag clear" for `flag`, with ", and on every AVP inside it" where `deep`,
+"at least 16 octets" for an open range (`16..*`), a condition on the header, "the message's
+Command-Code is 272 and the message's R (Request) flag is clear" (`@header/…`), on the message
+the rule is read in, "VCS-Information in the message's Service-Information" (`@message/…`), or on
+the instances a selector picks, "Subscription-Id (one where Subscription-Id-Type is END_USER_IMSI)
+is present" (`Subscription-Id[…]`), each name in it linked as a path's is, "never sent in STR" for `absent`, "required in AA-Request" for `present`, an
 AVP its scope always holds though its ABNF prints it optional, an APN Network Identifier as
 "APN Network Identifier (no Operator Identifier)", an IP filter in its codec's words and the
 restrictions its clause adds, "IP filter rule (permit, no options): out only; source an
@@ -570,7 +585,7 @@ themselves 0.2.0 and 2026.11.12:
   "seanchai": "0.2.0",
   "seanchai-corpus": "2026.11.12",
   "repository": "https://github.com/sliva0/seanchai",
-  "commit": "6a403edcf5cc4ff34ce09fbd37454c0de2b588ca"
+  "commit": "ab10ad6a9bc6765724f69b8232fada2dde171bac"
 }
 ```
 

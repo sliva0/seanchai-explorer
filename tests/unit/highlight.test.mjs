@@ -404,3 +404,57 @@ test('present and occurs are rule kinds, exactly-one and if words of a rule, and
     'its bytes kept',
   );
 });
+
+test("the later rule grammar's kinds and forms are scoped: literals, selectors, roots, counts, header fields, a Within path, a quoted value's name", () => {
+  const lines = highlight([
+    line('; Type: Enumerated AVP'),
+    line('RAT-Type ::= < Enumerated AVP header: 1032 10415 >'),
+    line('        EUTRAN-NB-IoT             = 1005'),
+    line('        "EUTRAN-NB-IoT(LEO)"      = 1021'),
+    line(''),
+    line('; Type: Interpreted Constraints'),
+    line('; Within: SIP-Auth-Data-Item/SIP-Digest-Authenticate'),
+    line('; Holds: format'),
+    line('    requires Supported-Features[Vendor-Id = 10415]/Feature-List bit F'),
+    line('    present-if count(Transfer-Policy) in 2..*'),
+    line('    absent-if @header/Command-Code = 272 and not @header/R'),
+    line('    excludes not SourceID = @message/Origin-Host'),
+    line('    values starts text "flus", hex "00ff"'),
+    line('    members total 1'),
+    line('    flag M clear deep if CC-Request-Type = INITIAL_REQUEST'),
+    line('    differs request/Origin-Host'),
+    line('    at-most request/X'),
+    line('    at-least request/X'),
+    line('    below request/X'),
+    line('    encoding mac-address-any-case'),
+  ]);
+  assert.equal(scopeFor(lines[2], 'EUTRAN-NB-IoT'), 'variable.other.enum.dad');
+  assert.equal(scopeFor(lines[3], '"EUTRAN-NB-IoT(LEO)"'), 'variable.other.enum.dad', 'quoted, the name whole');
+  assert.equal(scopeFor(lines[6], 'SIP-Auth-Data-Item'), scopeFor(lines[6], 'SIP-Digest-Authenticate'));
+  assert.equal(scopeFor(lines[6], '/'), 'punctuation.separator.path.dad');
+  assert.equal(scopeFor(lines[7], 'Holds'), 'keyword.other.directive.dad');
+  assert.equal(scopeFor(lines[8], '['), 'punctuation.section.selector.dad');
+  assert.equal(scopeFor(lines[8], 'Vendor-Id'), 'variable.other.avp.dad');
+  assert.equal(scopeFor(lines[9], 'count'), 'keyword.operator.condition.dad');
+  assert.equal(scopeFor(lines[9], 'Transfer-Policy'), 'variable.other.avp.dad');
+  assert.equal(scopeFor(lines[10], '@header'), 'keyword.other.root.dad');
+  assert.equal(scopeFor(lines[10], 'Command-Code'), 'constant.language.header-field.dad');
+  assert.equal(scopeFor(lines[10], 'R'), 'constant.language.header-field.dad');
+  assert.equal(scopeFor(lines[11], '@message'), 'keyword.other.root.dad');
+  assert.equal(scopeFor(lines[12], 'starts'), 'keyword.operator.condition.dad');
+  assert.equal(scopeFor(lines[12], 'text "flus"'), 'string.quoted.double.literal.dad');
+  assert.equal(scopeFor(lines[12], 'hex "00ff"'), 'string.quoted.double.literal.dad');
+  assert.equal(scopeFor(lines[13], 'total'), 'keyword.operator.condition.dad');
+  assert.equal(scopeFor(lines[14], 'M'), 'constant.language.avp-flag.dad');
+  assert.equal(scopeFor(lines[14], 'deep'), 'keyword.operator.condition.dad');
+  for (const [at, kind] of [
+    [13, 'members'],
+    [14, 'flag'],
+    [15, 'differs'],
+    [16, 'at-most'],
+    [17, 'at-least'],
+    [18, 'below'],
+  ])
+    assert.equal(scopeFor(lines[at], kind), 'keyword.control.constraint.dad', kind);
+  assert.equal(scopeFor(lines[19], 'mac-address-any-case'), 'support.type.codec.dad', 'not mac-address and a rest');
+});

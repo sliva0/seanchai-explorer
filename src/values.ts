@@ -1,6 +1,7 @@
 import { perFile } from './blocks.ts';
 import type { DadFile } from './blocks.ts';
 import type { CommandRef } from './commands.ts';
+import type { ConstraintRef } from './constraints.ts';
 import type { SourcePosition } from './navigation.ts';
 import type { Target, Token, ValueKind } from './types.ts';
 import { valueKindWords, valueTableWords } from './text/terms.ts';
@@ -49,7 +50,7 @@ export interface ValueToken extends Token {
    * On an Interpreted Constraints rule's line, the path a name ends, from the block's scope or the request (`root`),
    * through the grouped AVPs it names.
    */
-  constraintRef?: { root: 'request' | null; path: string[] };
+  constraintRef?: ConstraintRef;
   /** On an Interpreted Constraints rule's line, a value of this AVP that another document defines, its `target` the row there. */
   elsewhereOf?: string;
 }

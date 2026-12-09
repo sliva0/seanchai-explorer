@@ -33,20 +33,26 @@ export type MessageKind = 'answers' | 'requests';
  * Where a block's rules hold: wherever the document reads the AVP, as a member of the grouped AVP `within`, or in
  * command `command`, of application `application` where the block names one, printed at `commandSection` where the
  * document prints it more than once (`; Command-Section:`); or in every answer or request, `messages`, of the
- * document and every document built on it (`; Messages:`). `application` after `; Within:` is the application whose
- * messages carry the grouped AVP the rules hold in. `requestSection` is where the request its rules read is printed,
- * where the block says (`; Request-Section:`). `commandTarget` is where the command is printed for a block of a
- * procedures document on another document's command, one its Information Elements tables describe (the export's
+ * document and every document built on it (`; Messages:`). `application` after `; Within:`, or with no scope, is the
+ * application whose messages carry the AVP the rules hold on. `requestSection` is where the request its rules read is
+ * printed, where the block says (`; Request-Section:`). `commandTarget` is where the command is printed for a block of
+ * a procedures document on another document's command, one its Information Elements tables describe (the export's
  * `command_target`): TS 29.228's on TS 29.229's Cx commands, which hold on that print as its document's own do.
+ * `withinPath` is a block's on a path within its command (`; Command:` and `; Within: A/B`), the grouped AVPs from the
+ * command's top level down, `within` the last of them, where the rules hold on the AVP as its member in that command.
+ * `format` is a block marked `; Holds: format`, whose quote says what the AVP holds wherever it goes, held wherever it
+ * is carried, an AVP only `* [ AVP ]` admits too.
  */
 export interface ConstraintScope {
   within?: string;
+  withinPath?: string[];
   command?: string;
   application?: number;
   commandSection?: string;
   requestSection?: string;
   messages?: MessageKind;
   commandTarget?: Target;
+  format?: true;
 }
 
 /**
@@ -78,16 +84,23 @@ const same = (a: string | null | undefined, b: string | null | undefined) =>
   !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
 /** Where an Interpreted Constraints block's rules hold, as its scope lines say, and its command's print another's. */
-export function scopeOf(block: Pick<Block, 'fields'> & Partial<Pick<Block, 'command_target'>>): ConstraintScope {
-  const { Within: within, Command: command, Messages: messages } = block.fields;
+export function scopeOf(
+  block: Pick<Block, 'fields'> & Partial<Pick<Block, 'command_target' | 'within_path'>>,
+): ConstraintScope {
+  const { Within: written, Command: command, Messages: messages } = block.fields;
   const commandSection = block.fields['Command-Section'];
   const requestSection = block.fields['Request-Section'];
   const application = Number(block.fields['Application-ID']);
   const commandTarget = block.command_target;
+  // A path within the command, `; Within: A/B` after `; Command:`, as the export gives it or as the line prints it.
+  const withinPath = command && written ? (block.within_path?.length ? block.within_path : written.split('/')) : [];
+  const within = withinPath.length ? withinPath[withinPath.length - 1] : written;
   return {
     ...(within ? { within } : {}),
+    ...(withinPath.length ? { withinPath } : {}),
     ...(command ? { command } : {}),
-    ...((command || within) && block.fields['Application-ID'] && Number.isInteger(application) ? { application } : {}),
+    ...(!messages && block.fields['Application-ID'] && Number.isInteger(application) ? { application } : {}),
+    ...(block.fields.Holds === 'format' ? { format: true as const } : {}),
     ...(command && commandSection ? { commandSection } : {}),
     ...(command && requestSection ? { requestSection } : {}),
     ...(!command && !within && (messages === 'answers' || messages === 'requests') ? { messages } : {}),
@@ -126,7 +139,13 @@ export function holdsIn({ scope, block }: Pick<ConstraintBlock, 'scope' | 'block
       context.message === scope.messages &&
       !(context.anyAnswer && (block.readings ?? []).some(reading => reading.rules.some(readsRequest)))
     );
-  if (scope.within) return same(scope.within, context.within);
+  // On a path within a command, the AVP as a member of its last grouped AVP, which a member line reads in no command:
+  // there the scope line says which.
+  if (scope.within)
+    return (
+      same(scope.within, context.within) &&
+      (!scope.withinPath || !context.command || same(scope.command, context.command.name))
+    );
   if (scope.command) {
     const { command } = context;
     if (!command || !same(scope.command, command.name)) return false;
@@ -153,8 +172,11 @@ function reaches(
   name: string,
   context: ReadContext,
 ) {
-  if (path[path.length - 1] !== name) return false;
+  if (root === '@header' || path[path.length - 1] !== name) return false;
   if (path.length > 1) return same(context.within, path[path.length - 2]);
+  // A path from the checked message's top level reads it in any command the block holds in.
+  if (root === '@message')
+    return !!context.command && !context.within && (!item.scope.command || holdsIn(item, context));
   // A rule on every answer reading the request reads it in every request.
   if (root === 'request' && item.scope.messages) return context.message === 'requests';
   if (root === 'request') {
@@ -196,6 +218,11 @@ export function readersFor(
 export function referenceContext(file: DadFile, block: Block, { root, path }: ConstraintRef): ReadContext {
   if (path.length > 1) return { within: path[path.length - 2] };
   const { within, command, application, commandSection, commandTarget, messages } = scopeOf(block);
+  // The checked message's top level: the block's command where it names one, else any.
+  if (root === '@message')
+    return command
+      ? commandContext(file, command, application, commandSection ?? commandTarget?.section ?? undefined)
+      : {};
   if (root === 'request' && messages) return { message: 'requests' };
   if (root === 'request') {
     const request = requestMessage(file, block);
@@ -429,11 +456,14 @@ function boundsWords(low: number | null | undefined, high: number | null | undef
 }
 
 /**
- * A value as a rule names it: a number as it is, a name as its table spells it, one of digits only, which would read
- * as a number, quoted: “16”, Report-Amount's value 4.
+ * A value as a rule names it: a number as it is, a name as its table spells it, one the rule's line quotes quoted: one
+ * of digits only, which would read as a number, “16”, Report-Amount's value 4, and one of spaces or brackets, “TEMPORARILY
+ * INACTIVE”, “EUTRAN-NB-IoT(LEO)”.
  */
 const valueWords = (value: number | string) =>
-  typeof value === 'string' && /^\d+$/.test(value) ? ruleText.namedValue(value) : String(value);
+  typeof value === 'string' && (/^\d+$/.test(value) || !BARE_VALUE.test(value))
+    ? ruleText.namedValue(value)
+    : String(value);
 
 /** A bit as a rule names it: its number, or its bit table's name. */
 const bitWords = (bit: number | string) => (typeof bit === 'number' ? String(bit) : ruleText.namedBit(bit));
@@ -510,65 +540,136 @@ function occursPieces(
   rule: Pick<ConstraintRule, 'low' | 'high' | 'conditions'>,
   counted?: string,
 ): WordPiece[] | undefined {
-  const { low, high } = rule;
   const alternatives = conditionsIf(rule);
-  if (alternatives === null || !Number.isInteger(low) || (high != null && !Number.isInteger(high))) return undefined;
-  const from = low as number;
-  if (high != null && high < from) return undefined;
-  const count =
-    high === from
-      ? ruleText.occursExactly(from)
-      : high == null
-        ? ruleText.occursAtLeast(from)
-        : from === 0
-          ? ruleText.occursAtMost(high)
-          : ruleText.occursBetween(from, high);
+  const count = countWords(rule.low, rule.high);
+  if (alternatives === null || count === undefined) return undefined;
   return [count, ...ifPieces(alternatives, counted)];
 }
 
 /**
+ * Where a path starts: `request` the request an answer answers, `@message` the checked message's top level, `@header`
+ * a field of its header, which `path` names alone (`R`, `P`, `E`, `T`, `Application-ID`, `Command-Code`); null the
+ * block's scope.
+ */
+export type ConstraintRoot = 'request' | '@message' | '@header';
+
+/** The header fields `@header/` names: its flags, a condition on one taking no test, and its two numbers. */
+export const HEADER_FLAGS = ['R', 'P', 'E', 'T'];
+const HEADER_NUMBERS = ['Application-ID', 'Command-Code'];
+
+/**
  * An AVP a rule reads beside its own: `path` the names from the block's scope down to it, through the grouped AVPs it
- * names, `root` `request` for a member of the request an answer answers, else null.
+ * names, `root` where it starts, else null; `count` where it is `count(PATH)`, how many AVPs the path names, and
+ * `where` its steps' instance selectors, `step` an index into `path`, the instances kept where each of `tests`, a
+ * condition on a member of that instance, holds.
  */
 export interface ConstraintRef {
-  root: 'request' | null;
+  root: ConstraintRoot | null;
   path: string[];
+  count?: boolean;
+  where?: { step: number; tests: Condition[] }[];
 }
 
-/** A value an `in` list holds: a number, a name, or a range of numbers, both ends included. */
-export type ListedValue = number | string | { low: number; high: number };
+/**
+ * An octet string a rule compares a payload with: `text`, the UTF-8 octets of its characters, or `hex`, its octets;
+ * with `starts`, a payload beginning with those octets meets it.
+ */
+export interface Literal {
+  text?: string;
+  hex?: string;
+  starts: boolean;
+}
+
+/** A value a list holds: a number, a name, a range of numbers, both ends included, `high` null for no bound, or octets. */
+export type ListedValue = number | string | { low: number; high: number | null } | Literal;
 
 /**
  * A condition of a rule as the site reads it: the AVP its reference names present, holding `value`, holding one of
- * `values` (an `in` list), or with `bit`.
+ * `values` (an `in` list), or with `bit`; a header flag set.
  */
 export interface Condition extends ConstraintRef {
-  value?: number | string | ConstraintRef;
+  value?: number | string | ConstraintRef | Literal;
   values?: ListedValue[];
   bit?: number | string;
   negated: boolean;
 }
 
+const isLiteral = (value: unknown): value is Literal => isObject(value) && ('text' in value || 'hex' in value);
+const isRange = (value: unknown): value is { low: number; high: number | null } => isObject(value) && 'low' in value;
+const isReference = (value: unknown): value is ConstraintRef => isObject(value) && 'path' in value;
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 const isScalar = (value: unknown): value is number | string => typeof value === 'number' || typeof value === 'string';
 
-/** A reference as the export gives one, `{root, path}`; none for a shape the site does not know. */
+/**
+ * A reference as the export gives one, `{root, path, count, where}`; none for a shape the site does not know. A header
+ * field is one name of those the grammar has, and is no count; a selector's step is one of the path's, its tests
+ * conditions on a member of it, with no root.
+ */
 export function referenceOf(value: unknown): ConstraintRef | undefined {
   if (!isObject(value)) return undefined;
   const root = value.root ?? null;
-  const { path } = value;
-  if (root !== null && root !== 'request') return undefined;
+  const { path, count, where } = value;
+  if (root !== null && root !== 'request' && root !== '@message' && root !== '@header') return undefined;
   if (!Array.isArray(path) || !path.length || !path.every(name => typeof name === 'string' && name)) return undefined;
-  return { root, path: path as string[] };
+  if (count != null && typeof count !== 'boolean') return undefined;
+  if (
+    root === '@header' &&
+    (path.length !== 1 || count || where != null || ![...HEADER_FLAGS, ...HEADER_NUMBERS].includes(path[0]))
+  )
+    return undefined;
+  const selectors: NonNullable<ConstraintRef['where']> = [];
+  if (where != null) {
+    if (!Array.isArray(where)) return undefined;
+    for (const selector of where as unknown[]) {
+      if (!isObject(selector) || !Number.isInteger(selector.step) || !Array.isArray(selector.tests)) return undefined;
+      const step = selector.step as number;
+      const tests = (selector.tests as unknown[]).map(conditionOf);
+      if (step < 0 || step >= path.length || !tests.length || tests.some(test => !test || test.root)) return undefined;
+      selectors.push({ step, tests: tests as Condition[] });
+    }
+  }
+  return {
+    root: root as ConstraintRoot | null,
+    path: path as string[],
+    ...(count ? { count: true } : {}),
+    ...(selectors.length ? { where: selectors } : {}),
+  };
 }
 
-/** An `in` list's value as the export gives one; none for a shape the site does not know. */
+/** An octet literal as the export gives one, `{text}` or `{hex}` and `starts`; none for another shape. */
+function literalOf(value: unknown): Literal | undefined {
+  if (!isObject(value) || Object.keys(value).some(key => !['text', 'hex', 'starts'].includes(key))) return undefined;
+  const text = value.text ?? undefined;
+  const hex = value.hex ?? undefined;
+  if ((text === undefined) === (hex === undefined)) return undefined;
+  if ((text !== undefined && typeof text !== 'string') || (hex !== undefined && typeof hex !== 'string'))
+    return undefined;
+  if (value.starts != null && typeof value.starts !== 'boolean') return undefined;
+  return {
+    ...(text === undefined ? {} : { text }),
+    ...(hex === undefined ? {} : { hex }),
+    starts: value.starts === true,
+  };
+}
+
+/** A list's value as the export gives one: a number, a name, a range, `high` none for an open one, or octets. */
 function listedOf(value: unknown): ListedValue | undefined {
   if (isScalar(value)) return value;
+  if (isLiteral(value)) return literalOf(value);
   if (!isObject(value) || Object.keys(value).some(key => key !== 'low' && key !== 'high')) return undefined;
   const { low, high } = value;
-  return Number.isInteger(low) && Number.isInteger(high) ? { low: low as number, high: high as number } : undefined;
+  if (!Number.isInteger(low) || (high != null && !Number.isInteger(high))) return undefined;
+  return { low: low as number, high: (high ?? null) as number | null };
+}
+
+/** A rule's list, of `values` or `exclude`, as the site reads it; none where an item is of a shape it does not know. */
+export function itemsOf(rule: Pick<ConstraintRule, 'values'>): ListedValue[] | undefined {
+  const raw = (rule.values ?? []) as unknown[];
+  if (!Array.isArray(raw)) return undefined;
+  const items = raw.map(listedOf);
+  return items.some(item => item === undefined) ? undefined : (items as ListedValue[]);
 }
 
 /**
@@ -588,9 +689,13 @@ function conditionOf(raw: unknown): Condition | undefined {
   const values = ((raw.values ?? []) as unknown[]).map(listedOf);
   if (values.some(item => item === undefined)) return undefined;
   if ([value != null, bit != null, values.length > 0].filter(Boolean).length > 1) return undefined;
-  const read = value == null ? undefined : isScalar(value) ? value : referenceOf(value);
+  const read =
+    value == null ? undefined : isScalar(value) ? value : isLiteral(value) ? literalOf(value) : referenceOf(value);
   if (value != null && read === undefined) return undefined;
   if (bit != null && !isScalar(bit)) return undefined;
+  // A header flag takes no test; a header number, a count, an integer or integers and ranges.
+  if (ref.root === '@header' && HEADER_FLAGS.includes(ref.path[0]) && (value != null || bit != null || values.length))
+    return undefined;
   return {
     ...ref,
     ...(read === undefined ? {} : { value: read }),
@@ -614,20 +719,41 @@ export function alternativesOf(rule: Pick<ConstraintRule, 'conditions'>): Condit
   return alternatives as Condition[][];
 }
 
-/** Every AVP a rule reads beside its own, in the order its line prints them: its conditions and values, an `equals`'s. */
-export function ruleReferences(rule: ConstraintRule): ConstraintRef[] {
+/** The kinds comparing the AVP's value with another's their `reference` names. */
+const RELATIONS = new Set(['equals', 'differs', 'at-most', 'at-least', 'below']);
+
+/**
+ * Every path a rule reads beside its own AVP, in the order its line prints them: an `equals`'s or another relation's
+ * target, then its conditions and the values they read, a header field among them. A selector's tests are on members
+ * of its step's AVP: `selectorReferences` gives those.
+ */
+export function rulePaths(rule: ConstraintRule): ConstraintRef[] {
   const found: ConstraintRef[] = [];
-  for (const alternative of alternativesOf(rule) ?? [])
-    for (const { root, path, value } of alternative) {
-      found.push({ root, path });
-      if (isObject(value)) found.push(value as ConstraintRef);
-    }
-  if (rule.kind === 'equals') {
+  if (RELATIONS.has(rule.kind)) {
     const reference = referenceOf(rule.reference);
     if (reference) found.push(reference);
   }
+  for (const alternative of alternativesOf(rule) ?? [])
+    for (const condition of alternative) {
+      const { root, path, count, where, value } = condition;
+      found.push({ root, path, ...(count ? { count } : {}), ...(where ? { where } : {}) });
+      if (isReference(value)) found.push(value);
+    }
   return found;
 }
+
+/** The members a path's selectors test, each a path of its own through the step it selects on. */
+export const selectorReferences = ({ root, path, where }: ConstraintRef): ConstraintRef[] =>
+  (where ?? []).flatMap(({ step, tests }) =>
+    tests.map(test => ({ root, path: [...path.slice(0, step + 1), ...test.path] })),
+  );
+
+/**
+ * Every AVP a rule reads beside its own: its paths' as `rulePaths` gives them, a header field none, and the members
+ * their selectors test.
+ */
+export const ruleReferences = (rule: ConstraintRule): ConstraintRef[] =>
+  rulePaths(rule).flatMap(ref => (ref.root === '@header' ? [] : [ref, ...selectorReferences(ref)]));
 
 /** Whether a rule reads the request its answer answers, which the Wireshark plugin checks only with that request. */
 export const readsRequest = (rule: ConstraintRule) => ruleReferences(rule).some(ref => ref.root === 'request');
@@ -636,11 +762,17 @@ export const readsRequest = (rule: ConstraintRule) => ruleReferences(rule).some(
  * An AVP a rule reads, in words: "Result-Code", "the request's IDR-Flags", "MIP-Home-Agent-Host in MIP6-Agent-Info",
  * "Monitoring-Event-Configuration in the request's Subscription-Data".
  */
-export function referenceWords({ root, path }: ConstraintRef): string {
-  const name = path[path.length - 1];
-  const parents = path.slice(0, -1).join(ruleText.pathJoin);
-  if (!parents) return root ? ruleText.requests(name) : name;
-  return ruleText.memberIn(name, root ? ruleText.requests(parents) : parents);
+export function referenceWords({ root, path, count, where }: ConstraintRef): string {
+  if (root === '@header') return ruleText.headerField[path[0]] ?? path[0];
+  const steps = path.map((name, index) => {
+    const tests = (where ?? []).filter(selector => selector.step === index).flatMap(selector => selector.tests);
+    return tests.length ? ruleText.selected(name, tests.map(test => conditionWords(test)).join(ruleText.and)) : name;
+  });
+  const rooted = root === 'request' ? ruleText.requests : root === '@message' ? ruleText.messages : String;
+  const name = steps[steps.length - 1];
+  const parents = steps.slice(0, -1).join(ruleText.pathJoin);
+  const said = parents ? ruleText.memberIn(name, rooted(parents)) : rooted(name);
+  return count ? ruleText.countOf(said) : said;
 }
 
 /**
@@ -669,9 +801,46 @@ export const listWords = (values: string[]) =>
 export const piecesText = (pieces: WordPiece[]) =>
   pieces.map(piece => (typeof piece === 'string' ? piece : listWords(piece.values))).join('');
 
-/** A value of an `in` list in words: a number or a name as a rule names it, a range "5000 to 5999". */
-const listedWords = (value: ListedValue) =>
-  isObject(value) ? ruleText.between(value.low, String(value.high)) : valueWords(value);
+/**
+ * Octets as the text they spell, where they are UTF-8 of printable characters and line ends, a line end as `\n` or
+ * `\r`: "uplink\ndescription\n" for TS 29.214's Codec-Data lines. None for any other.
+ */
+function hexText(hex: string): string | undefined {
+  if (!/^(?:[0-9a-f]{2})+$/.test(hex)) return undefined;
+  const octets = new Uint8Array(hex.match(/../g)!.map(pair => Number.parseInt(pair, 16)));
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(octets);
+  } catch {
+    return undefined;
+  }
+  const control = (code: number) => (code < 0x20 && code !== 0x0a && code !== 0x0d) || (code >= 0x7f && code <= 0x9f);
+  if ([...text].some(char => control(char.codePointAt(0)!))) return undefined;
+  return text.replace(/\r/g, '\\r').replace(/\n/g, '\\n');
+}
+
+/** An octet literal in words: “EAP-AKA”, 0x0001, "text starting with “flus”". */
+export function literalWords({ text, hex, starts }: Literal): string {
+  const read = hex === undefined ? undefined : hexText(hex);
+  const said =
+    text !== undefined
+      ? ruleText.text(text)
+      : read === undefined
+        ? ruleText.hex(hex ?? '')
+        : ruleText.hexReading(ruleText.hex(hex ?? ''), read);
+  if (!starts) return said;
+  return text !== undefined ? ruleText.textStarting(said) : ruleText.octetsStarting(said);
+}
+
+/** A value of a list in words: a number or a name as a rule names it, a range "5000 to 5999", "5000 or more", octets. */
+const listedWords = (value: ListedValue): string =>
+  isLiteral(value)
+    ? literalWords(value)
+    : isRange(value)
+      ? value.high == null
+        ? ruleText.orMore(value.low)
+        : ruleText.between(value.low, String(value.high))
+      : valueWords(value as number | string);
 
 /**
  * A condition in words: "DSR-Flags has bit “Trace Data Withdrawal” set", "Result-Code is DIAMETER_SUCCESS", "the
@@ -709,12 +878,17 @@ export function conditionWords(condition: Condition, counted?: string): string {
   const { bit, value, values, negated } = condition;
   if (values?.length) return piecesText(conditionPieces(condition, counted));
   const avp = subjectWords(condition, counted);
+  // A header flag, which a condition reads set.
+  if (condition.root === '@header' && HEADER_FLAGS.includes(condition.path[0]) && value == null)
+    return negated ? ruleText.flagIsClear(avp) : ruleText.flagIsSet(avp);
+  if (isLiteral(value))
+    return negated ? ruleText.isNot(avp, literalWords(value)) : ruleText.is(avp, literalWords(value));
   // A Feature-List's bit named by its features table: a feature.
   if (typeof bit === 'string' && condition.path[condition.path.length - 1] === 'Feature-List')
     return negated ? ruleText.lacksFeature(avp, bitWords(bit)) : ruleText.hasFeature(avp, bitWords(bit));
   if (bit != null) return negated ? ruleText.lacksBit(avp, bitWords(bit)) : ruleText.hasBit(avp, bitWords(bit));
-  if (isObject(value)) {
-    const other = referenceWords(value as ConstraintRef);
+  if (isReference(value)) {
+    const other = referenceWords(value);
     return negated ? ruleText.differsFrom(avp, other) : ruleText.equalsOther(avp, other);
   }
   if (value != null)
@@ -848,35 +1022,128 @@ export function rulePieces(rule: ConstraintRule, printed: string, where: RuleWhe
   return Array.isArray(said) ? said : [said];
 }
 
-function sayRule(rule: ConstraintRule, printed: string, where: RuleWhere): string | WordPiece[] {
-  const { within } = where;
-  const kind = rule.kind as string;
-  if (!KNOWN_KINDS.has(kind)) return printed.trim();
+/**
+ * Whether a rule holds a number JavaScript cannot hold exactly, beyond 2^53: the export writes every integer exactly, up
+ * to 2^64 - 1, which `JSON.parse` rounds, so such a rule is said as its line prints it.
+ */
+function inexact(value: unknown): boolean {
+  if (typeof value === 'number') return Number.isInteger(value) && !Number.isSafeInteger(value);
+  if (Array.isArray(value)) return value.some(inexact);
+  return isObject(value) && Object.values(value).some(inexact);
+}
+
+/**
+ * A count in words, as an `occurs` or a `members total` rule bounds one: "exactly one", "at most 2", "1 to 3", "at
+ * least one"; none for bounds of a shape the site does not know.
+ */
+function countWords(low: unknown, high: unknown): string | undefined {
+  if (!Number.isInteger(low) || (high != null && !Number.isInteger(high))) return undefined;
+  const from = low as number;
+  if (high != null && (high as number) < from) return undefined;
+  return high === from
+    ? ruleText.occursExactly(from)
+    : high == null
+      ? ruleText.occursAtLeast(from)
+      : from === 0
+        ? ruleText.occursAtMost(high as number)
+        : ruleText.occursBetween(from, high as number);
+}
+
+/** A `members total` rule in words: "holds exactly one member in all", "holds no members", then "if" and its conditions. */
+function membersTotalPieces(rule: Pick<ConstraintRule, 'low' | 'high' | 'conditions'>): WordPiece[] | undefined {
+  const alternatives = conditionsIf(rule);
+  const count = countWords(rule.low, rule.high);
+  if (alternatives === null || count === undefined) return undefined;
+  const said =
+    rule.low === 0 && rule.high === 0
+      ? ruleText.membersNone
+      : ruleText.membersTotal(count, rule.high === 1 || (rule.high == null && rule.low === 1));
+  return [said, ...ifPieces(alternatives)];
+}
+
+/** What a rule's value is said to be, without its conditions; none where the site cannot say it. */
+function valueRuleWords(rule: ConstraintRule, where: RuleWhere): string | WordPiece[] | undefined {
   switch (rule.kind) {
     case 'length':
       return boundsWords(rule.low, rule.high, rule.unit ?? ruleText.octets);
     case 'range':
       return boundsWords(rule.low, rule.high);
-    case 'exclude':
-      return (rule.values ?? []).length > 1
-        ? ruleText.noneOf(rule.values!.map(valueWords).join(', '))
-        : ruleText.not(rule.values?.length ? valueWords(rule.values[0]) : '');
+    case 'exclude': {
+      const items = itemsOf(rule);
+      if (!items?.length) return undefined;
+      const said = items.map(listedWords);
+      return said.length > 1 ? ruleText.noneOf(said.join(ruleText.listJoin)) : ruleText.not(said[0]);
+    }
     case 'encoding':
-      return encodingWords(rule) ?? printed.trim();
-    case 'default':
-      return ruleText.readAs(rule.value == null ? ruleText.aDefault : valueWords(rule.value));
+      return encodingWords(rule);
     case 'bits': {
       const bits = (rule.bits ?? []) as (number | string)[];
       const list = bits.map(bitWords).join(', ');
       const say = bitsRelations[rule.relation ?? ''];
-      return say ? say(ruleText.bits(bits.length, list), list) : printed.trim();
+      return say ? say(ruleText.bits(bits.length, list), list) : undefined;
     }
+    case 'equals':
+    case 'differs':
+    case 'at-most':
+    case 'at-least':
+    case 'below': {
+      const reference = referenceOf(rule.reference);
+      if (!reference) return undefined;
+      const other = referenceWords(reference);
+      return rule.kind === 'equals' ? ruleText.sameValueAs(other) : ruleText.relations[rule.kind](other);
+    }
+    case 'flag': {
+      if (rule.avp_flag !== 'M' || (rule.relation !== 'set' && rule.relation !== 'clear')) return undefined;
+      const said = ruleText.flag(rule.avp_flag, rule.relation === 'set');
+      return rule.deep ? ruleText.flagDeep(said) : said;
+    }
+    case 'values': {
+      const items = itemsOf(rule);
+      if (!items?.length) return undefined;
+      const said = items.map(listedWords);
+      return said.length > 1 ? ruleText.oneOf(said.join(ruleText.listJoin)) : said[0];
+    }
+    default:
+      return void where;
+  }
+}
+
+/** The kinds whose value or relation may hold only where conditions after `if` do. */
+const CONDITIONED = new Set([
+  'length',
+  'range',
+  'exclude',
+  'encoding',
+  'bits',
+  'equals',
+  'differs',
+  'at-most',
+  'at-least',
+  'below',
+  'flag',
+]);
+
+function sayRule(rule: ConstraintRule, printed: string, where: RuleWhere): string | WordPiece[] {
+  const { within } = where;
+  const kind = rule.kind as string;
+  if (!KNOWN_KINDS.has(kind) || inexact(rule)) return printed.trim();
+  if (CONDITIONED.has(kind)) {
+    const said = valueRuleWords(rule, where);
+    const alternatives = conditionsIf(rule);
+    if (said === undefined || alternatives === null) return printed.trim();
+    return [...(Array.isArray(said) ? said : [said]), ...ifPieces(alternatives)];
+  }
+  switch (rule.kind) {
+    case 'default':
+      return ruleText.readAs(rule.value == null ? ruleText.aDefault : valueWords(rule.value));
     case 'members': {
       const parts = membersParts(rule);
       return parts
         ? [[parts.before, parts.names.join(', '), parts.after].filter(Boolean).join(' '), ...parts.conditions]
         : printed.trim();
     }
+    case 'members-total':
+      return membersTotalPieces(rule) ?? printed.trim();
     case 'occurs':
       return occursPieces(rule, where.on) ?? printed.trim();
     case 'present': {
@@ -887,15 +1154,11 @@ function sayRule(rule: ConstraintRule, printed: string, where: RuleWhere): strin
     case 'unique':
       return ruleText.differs(within ?? ruleText.groupedAvp);
     case 'values': {
-      const values = rule.values ?? [];
-      const alternatives = alternativesOf(rule);
-      if (!alternatives || !values.length) return printed.trim();
-      const said = values.length > 1 ? ruleText.oneOf(values.map(valueWords).join(', ')) : valueWords(values[0]);
-      return around(slot => ruleText.values(said, slot), alternativesPieces(alternatives));
-    }
-    case 'equals': {
-      const reference = referenceOf(rule.reference);
-      return reference ? ruleText.sameValueAs(referenceWords(reference)) : printed.trim();
+      const said = valueRuleWords(rule, where);
+      const alternatives = conditionsIf(rule);
+      if (said === undefined || alternatives === null) return printed.trim();
+      if (!alternatives) return ruleText.valuesAlways(said as string);
+      return around(slot => ruleText.values(said as string, slot), alternativesPieces(alternatives));
     }
     case 'absent': {
       if (!where.within && !where.command && where.messages) return ruleText.neverSentInMessages(where.messages);
@@ -928,13 +1191,19 @@ export function scopeWords(
   short: (command: string) => string = String,
   application: (id: number) => string = String,
 ) {
+  const format = (words: string) => (scope.format ? `${words}, ${scopeText.format}` : words);
+  if (scope.withinPath && scope.command)
+    return scopeText.withinIn(scope.withinPath.join(ruleText.pathJoin), short(scope.command));
   if (scope.within)
-    return scope.application === undefined
-      ? scopeText.within(scope.within)
-      : scopeText.withinFor(scope.within, application(scope.application));
+    return format(
+      scope.application === undefined
+        ? scopeText.within(scope.within)
+        : scopeText.withinFor(scope.within, application(scope.application)),
+    );
   if (scope.command) return scopeText.in(short(scope.command));
   if (scope.messages) return scopeText.every(scope.messages);
-  return scopeText.wherever;
+  if (scope.application !== undefined) return format(scopeText.messagesOf(application(scope.application)));
+  return scope.format ? scopeText.format : scopeText.wherever;
 }
 
 /**
@@ -944,10 +1213,15 @@ export function scopeWords(
 export function scopeQualifier(
   { scope }: Pick<ConstraintBlock, 'scope'>,
   application: (id: number) => string = String,
+  short: (command: string) => string = String,
 ): string | undefined {
   if (scope.messages) return scopeText.every(scope.messages);
-  if (scope.within && scope.application !== undefined) return scopeText.messagesOf(application(scope.application));
-  return undefined;
+  if (scope.withinPath && scope.command) return scopeText.in(short(scope.command));
+  const said = [
+    !scope.command && scope.application !== undefined && scopeText.messagesOf(application(scope.application)),
+    !scope.command && scope.format && scopeText.format,
+  ].filter(Boolean);
+  return said.length ? said.join(', ') : undefined;
 }
 
 /**
@@ -1061,7 +1335,8 @@ function markHeading(file: DadFile, line: number, item: ConstraintBlock, names: 
   const from = item.home
     ? markText.fromDocument(names.label(item.home.id), item.block.section)
     : readFrom(file, line, item);
-  const qualifier = scopeQualifier(item, names.application);
+  const printer = isCompanion(item) ? file : (item.home ?? file);
+  const qualifier = scopeQualifier(item, names.application, command => commandShort(printer, command));
   return qualifier ? markText.qualified(from, qualifier) : from;
 }
 
@@ -1314,13 +1589,17 @@ function referenceTarget(file: DadFile, item: ConstraintBlock, { root, path }: C
   const name = path[path.length - 1];
   const parent = path.length > 1 ? path[path.length - 2] : undefined;
   const { scope } = item;
+  // The checked message's top level is the block's command's where it names one; a block on a path within it reads
+  // its names in the last grouped AVP of the path.
   const holder = parent
     ? groupedBlock(file, parent)
     : root === 'request'
       ? requestMessage(file, item.block)
-      : scope.command
+      : scope.command && (root === '@message' || !scope.withinPath)
         ? scopeMessage(file, item)
-        : groupedBlock(file, scope.within ?? item.avp);
+        : root === '@message'
+          ? undefined
+          : groupedBlock(file, scope.within ?? item.avp);
   return memberTarget(file, holder, name) ?? firstTargets(file).get(name);
 }
 
@@ -1367,11 +1646,14 @@ interface NamedValue {
   featureListId?: number;
 }
 
-/** The Feature-List-ID conditions that must all hold set beside a feature's, to read the feature in that list. */
-const featureListOf = (alternative: Condition[]) => {
-  const id = alternative.find(
-    condition => condition.path[condition.path.length - 1] === 'Feature-List-ID' && !condition.negated,
-  )?.value;
+/**
+ * The Feature-List-ID conditions that must all hold set beside a feature's, to read the feature in that list: the
+ * alternative's, or the test of a selector the feature's path goes through (`Supported-Features[Feature-List-ID =
+ * 1]/Feature-List bit X`).
+ */
+const featureListOf = (alternative: Condition[], condition?: Condition) => {
+  const tests = [...alternative, ...(condition?.where ?? []).flatMap(selector => selector.tests)];
+  const id = tests.find(test => test.path[test.path.length - 1] === 'Feature-List-ID' && !test.negated)?.value;
   return typeof id === 'number' ? { featureListId: id } : {};
 };
 
@@ -1389,12 +1671,29 @@ export function namedValues(rule: ConstraintRule, own: string): NamedValue[] {
   if (rule.kind === 'values' || rule.kind === 'exclude')
     for (const value of (rule.values ?? []) as unknown[])
       if (typeof value === 'string') found.push({ avp: own, name: value, bit: false });
+  const tested = ({ path, value, values }: Condition) => {
+    const avp = path[path.length - 1];
+    if (typeof value === 'string') found.push({ avp, name: value, bit: false });
+    for (const listed of values ?? []) if (typeof listed === 'string') found.push({ avp, name: listed, bit: false });
+  };
   for (const alternative of alternativesOf(rule) ?? [])
-    for (const { path, value, values, bit } of alternative) {
-      const avp = path[path.length - 1];
-      if (typeof value === 'string') found.push({ avp, name: value, bit: false });
-      for (const listed of values ?? []) if (typeof listed === 'string') found.push({ avp, name: listed, bit: false });
-      if (typeof bit === 'string') found.push({ avp, name: bit, bit: true, ...featureListOf(alternative) });
+    for (const condition of alternative) {
+      // A selector's tests print inside its path, before the condition's own test.
+      for (const selector of condition.where ?? [])
+        for (const test of selector.tests) {
+          tested(test);
+          if (typeof test.bit === 'string')
+            found.push({
+              avp: test.path[test.path.length - 1],
+              name: test.bit,
+              bit: true,
+              ...featureListOf(selector.tests),
+            });
+        }
+      tested(condition);
+      const { path, bit } = condition;
+      if (typeof bit === 'string')
+        found.push({ avp: path[path.length - 1], name: bit, bit: true, ...featureListOf(alternative, condition) });
     }
   return found;
 }
@@ -1534,6 +1833,61 @@ function printedPath(text: string, printed: string, from: number): [number, numb
   return start < 0 ? undefined : [start, start + printed.length];
 }
 
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** A name a line prints on a rule's path, where it starts, and the path to it from the rule's scope or root. */
+interface PrintedName {
+  name: string;
+  start: number;
+  ref: ConstraintRef;
+}
+
+/**
+ * Where a line prints a rule's path at or past `from`, as a whole: its root, each step's name and selector, `count(`
+ * around it; and each name it prints there, its steps' and those its selectors' tests read, each with the path to it.
+ * None where the line does not print it so.
+ */
+function printedReference(
+  text: string,
+  { root, path, count, where }: ConstraintRef,
+  from: number,
+): { span: [number, number]; names: PrintedName[] } | undefined {
+  const selected = (step: number) => (where ?? []).some(selector => selector.step === step);
+  const steps = path.map((name, step) => `(${escaped(name)})${selected(step) ? '(\\[[^\\]]*\\])' : '()'}`);
+  const body = `${root ? `${escaped(root)}/` : ''}${steps.join('/')}`;
+  const pattern = new RegExp(
+    count ? `count\\(${body}\\)` : `(?<![A-Za-z0-9_\\-/@])${body}(?![A-Za-z0-9_\\-/\\[])`,
+    'dg',
+  );
+  pattern.lastIndex = from;
+  const match = pattern.exec(text);
+  if (!match?.indices) return undefined;
+  const names: PrintedName[] = [];
+  path.forEach((name, step) => {
+    const start = match.indices![1 + step * 2]![0];
+    names.push({ name, start, ref: { root, path: path.slice(0, step + 1) } });
+    const bracket = match.indices![2 + step * 2];
+    if (!bracket || bracket[0] === bracket[1]) return;
+    // Each test of the selector is on a member of this step's AVP, printed inside its brackets in order.
+    let at = bracket[0] + 1;
+    for (const test of (where ?? []).filter(selector => selector.step === step).flatMap(selector => selector.tests)) {
+      const found = printedPath(text.slice(0, bracket[1] - 1), test.path.join('/'), at);
+      if (!found) continue;
+      let start = found[0];
+      test.path.forEach((member, index) => {
+        names.push({
+          name: member,
+          start,
+          ref: { root, path: [...path.slice(0, step + 1), ...test.path.slice(0, index + 1)] },
+        });
+        start += member.length + 1;
+      });
+      at = found[1];
+    }
+  });
+  return { span: [match.index, match.index + match[0].length], names };
+}
+
 /**
  * Makes a block's `; Command:` name a link to the print of the command it is scoped to: where the export left it text,
  * as where the document prints the command for several applications and only `; Application-ID:` says which (TS
@@ -1622,16 +1976,16 @@ export const markConstraints = perFile(file => {
       for (const rule of reading.rules) {
         if (!file.lines[rule.line]) continue;
         const find = ruleWalk(file, rule);
-        for (const ref of ruleReferences(rule)) {
-          const printed = [...(ref.root ? [ref.root] : []), ...ref.path].join('/');
-          const found = find((text, from) => printedPath(text, printed, from));
+        for (const ref of rulePaths(rule)) {
+          // A header field is no AVP: the walk goes past it.
+          if (ref.root === '@header') {
+            find((text, from) => printedPath(text, `${ref.root}/${ref.path[0]}`, from));
+            continue;
+          }
+          const found = find((text, from) => printedReference(text, ref, from)?.span);
           if (!found) continue;
-          let at = found.span[0] + (ref.root ? ref.root.length + 1 : 0);
-          ref.path.forEach((name, index) => {
-            const prefix = { root: ref.root, path: ref.path.slice(0, index + 1) };
-            markReference(found.line, at, at + name.length, name, prefix, referenceTarget(file, item, prefix));
-            at += name.length + 1;
-          });
+          for (const { name, start, ref: prefix } of printedReference(found.text, ref, found.span[0])?.names ?? [])
+            markReference(found.line, start, start + name.length, name, prefix, referenceTarget(file, item, prefix));
         }
         markValues(file, rule, item);
       }

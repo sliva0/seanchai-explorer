@@ -281,12 +281,14 @@ test("a block's ; Command: the export links to another print of the command goes
   }
 });
 
-test('a value of digits only is quoted in words, as it would read as a number; a number is not', () => {
+test('a value of digits only is quoted in words, as it would read as a number, and one the line quotes; a number is not', () => {
   const said = value => words({ kind: 'present-if', conditions: [[{ path: ['Report-Amount'], value }]] });
   assert.equal(said('16'), 'present if Report-Amount is “16”');
   assert.equal(said(16), 'present if Report-Amount is 16');
   assert.equal(said('3GPP_PS_DATA_OFF_CHANGE'), 'present if Report-Amount is 3GPP_PS_DATA_OFF_CHANGE');
-  assert.equal(said('H(E)NB_LOCAL_IP_ADDRESS_CHANGE'), 'present if Report-Amount is H(E)NB_LOCAL_IP_ADDRESS_CHANGE');
+  // A name the line prints in quotes, of brackets or spaces, as TS 29.212's RAT-Type "EUTRAN-NB-IoT(LEO)".
+  assert.equal(said('H(E)NB_LOCAL_IP_ADDRESS_CHANGE'), 'present if Report-Amount is “H(E)NB_LOCAL_IP_ADDRESS_CHANGE”');
+  assert.equal(said('TEMPORARILY INACTIVE'), 'present if Report-Amount is “TEMPORARILY INACTIVE”');
   assert.equal(words({ kind: 'default', value: '16' }), 'defaults to “16” when absent');
   assert.equal(words({ kind: 'default', value: 0 }), 'defaults to 0 when absent');
   assert.equal(

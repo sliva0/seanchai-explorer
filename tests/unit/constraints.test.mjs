@@ -182,7 +182,9 @@ test('every rule kind the schema has is said in words and in the help', async ()
   const schema = await readFixture('schema.json');
   const kinds = schema.$defs.ConstraintRule.properties.kind.enum;
   assert.deepEqual(Object.keys(ruleKinds).toSorted(), kinds.toSorted());
-  for (const kind of kinds) assert.match(ruleKinds[kind].printed, new RegExp(`^${kind}\\b`));
+  // `members-total` prints as `members total`.
+  for (const kind of kinds)
+    assert.match(ruleKinds[kind].printed, new RegExp(`^${kind.replace('-total', ' total')}\\b`));
 });
 
 test("TS 29.272's default, bits, members, unique and values rules are read with the rest of their blocks", async () => {
@@ -527,9 +529,9 @@ test("TS 29.273's blocks hold in the print their Command-Section names, and an a
   );
   // ; Command-Section: and ; Request-Section: of an Interpreted Constraints block link to their clauses.
   const linked = (line, section) => doc.lines[line].tokens.find(token => token.text === section)?.target;
-  assert.deepEqual(linked(6820, '9.2.2.2.2'), { document: '29273-j20', section: '9.2.2.2.2' });
-  assert.deepEqual(linked(6821, '9.2.2.2.1'), { document: '29273-j20', section: '9.2.2.2.1' });
-  const block = constraintBlocks(doc).find(item => item.block.line === 6816);
+  assert.deepEqual(linked(6832, '9.2.2.2.2'), { document: '29273-j20', section: '9.2.2.2.2' });
+  assert.deepEqual(linked(6833, '9.2.2.2.1'), { document: '29273-j20', section: '9.2.2.2.1' });
+  const block = constraintBlocks(doc).find(item => item.block.line === 6828);
   assert.equal(block.scope.commandSection, '9.2.2.2.2');
   assert.equal(block.scope.requestSection, '9.2.2.2.1');
   assert.equal(requestMessage(doc, block.block).section, '9.2.2.2.1');
