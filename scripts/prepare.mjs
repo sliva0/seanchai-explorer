@@ -5,7 +5,14 @@ import path from 'node:path';
 import { baseRuleIndex } from '../src/base-rules.ts';
 import { elementIndex } from '../src/elements.ts';
 import { tableIndex } from '../src/tables.ts';
-import { PLUGIN_PATH, explorerAddresses, explorerOf, explorerProblem, withExplorer } from '../src/plugin-file.ts';
+import {
+  PLUGIN_PATH,
+  explorerAddresses,
+  explorerOf,
+  explorerProblem,
+  pluginMismatch,
+  withExplorer,
+} from '../src/plugin-file.ts';
 import { SCHEMA_VERSION } from '../src/types.ts';
 import {
   hasCommand,
@@ -157,6 +164,17 @@ async function makePlugin() {
   console.warn(`Building without the Wireshark plugin: ${problem}`);
 }
 await makePlugin();
+
+// The page says what the plugin's fields hold and lists its reasons a rule is not checked: a plugin of another release,
+// as SEANCHAI_PLUGIN may give, would be shipped beside words not its own.
+if (existsSync(plugin)) {
+  const mismatch = pluginMismatch(await readFile(plugin, 'utf8'));
+  if (mismatch)
+    throw new Error(
+      `The Wireshark plugin is not the one the Wireshark page describes: ${mismatch}. Make it with the seanchai the ` +
+        'export came from.',
+    );
+}
 
 // The plugin's links go to the address asked for, which seanchai wrote, and a plugin SEANCHAI_PLUGIN gives is set to.
 // Asked for none, every build ships seanchai's default, the public site, a SEANCHAI_UNLINKED=1 one too: its page never

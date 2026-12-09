@@ -283,6 +283,26 @@ test('a build refuses SEANCHAI_PLUGIN made by another seanchai or corpus than th
   }
 });
 
+test('a build refuses SEANCHAI_PLUGIN whose fields or reasons a rule is not checked are not those the page lists', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'seanchai-plugin-'));
+  try {
+    const text = await readFile(standIn, 'utf8');
+    const older = path.join(directory, 'older.lua');
+    await writeFile(older, text.replace(/ "codec",/, ''));
+    const failed = run({ SEANCHAI_EXPORT: fixture, SEANCHAI_PLUGIN: older });
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.stderr, /The Wireshark plugin is not the one the Wireshark page describes: its reasons are /);
+    const fieldless = path.join(directory, 'fieldless.lua');
+    await writeFile(fieldless, text.replace(/^local reason = .*\n/m, ''));
+    const none = run({ SEANCHAI_EXPORT: fixture, SEANCHAI_PLUGIN: fieldless });
+    assert.notEqual(none.status, 0);
+    assert.match(none.stderr, /it has no seanchai\.unchecked\.reason field/);
+    prepare(fixture);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 const ALIASES = '["http://abcdef:9001/seanchai", "http://172.28.2.3:9001/seanchai"]';
 const markedLine = text => text.match(/^local EXPLORER = "([^"\\]*)" -- seanchai:explorer$/m)?.[1];
 

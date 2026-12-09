@@ -20,8 +20,10 @@ import {
   quotable,
   resolveInstallShell,
   sameAddress,
+  pluginMismatch,
   withExplorer,
 } from '../../src/plugin-file.ts';
+import { wiresharkPage } from '../../src/text/wireshark.ts';
 import { absent, boot, click, pluginFixture, present, press, same } from './helpers.mjs';
 
 const MARKED = 'local EXPLORER = "https://sliva0.github.io/seanchai-explorer/" -- seanchai:explorer';
@@ -90,6 +92,27 @@ test('the address is the page as served, without its route or query, wherever it
       name: 'AA-Answer',
     });
   }
+});
+
+test("a plugin is the page's where it has the fields and the reasons the page lists, in its order", () => {
+  const order = Object.keys(wiresharkPage.reasons);
+  const lua = (reasons, fields = ['seanchai.unchecked', 'seanchai.unchecked.reason']) =>
+    [
+      `local REASON_ORDER = { ${reasons.map(name => `"${name}"`).join(', ')} }`,
+      ...fields.map(field => `local f = ProtoField.string("${field}", "x")`),
+    ].join('\n');
+  assert.equal(pluginMismatch(lua(order)), null);
+  assert.equal(
+    pluginMismatch(lua(order.slice(1))),
+    `its reasons are ${order.slice(1).join(', ')}, where the page lists ${order.join(', ')}`,
+  );
+  assert.match(pluginMismatch(lua(order.toReversed())), /^its reasons are flag-scope, /, 'in its order');
+  assert.equal(pluginMismatch(lua(order, ['seanchai.unchecked'])), 'it has no seanchai.unchecked.reason field');
+  assert.equal(pluginMismatch('return {}'), 'it has no seanchai.unchecked field');
+  assert.equal(
+    pluginMismatch(lua(order).replace(/^local REASON_ORDER.*$/m, '')),
+    'it lists no reasons in REASON_ORDER',
+  );
 });
 
 test('the versions line is read, and its absence is null', () => {
@@ -168,14 +191,14 @@ test('the page shows its versions, the script for the chosen shell and the downl
         'A rule that rests on what the plugin could not read makes no finding: seanchai.unchecked counts those rules and flags, and each seanchai.unchecked.reason line gives a reason and its count, as untyped: 2.',
         'ReasonNot read',
         'truncatedBeyond the octets the capture holds of the message.',
-        'unframedInside a grouped AVP whose payload does not frame as AVPs.',
+        "unframedInside a grouped AVP whose payload does not frame as AVPs, or among the message's own AVPs where they do not frame.",
         'deepBeyond 32 nested grouped AVPs.',
         'failedInside a Failed-AVP, which holds the AVP as received.',
         'untypedA value whose type is not known for certain.',
-        "unreadableA value whose octets are not its type's.",
+        "unreadableA value whose octets are not its type's, or the members asked of an AVP of a scalar type, whatever its octets.",
         'codecA digit count where no one digit encoding applies.',
         'request-unavailableThe request, not in the capture or not kept.',
-        'request-incompleteWhat the capture lacks of the request.',
+        'request-incompleteWhat the capture lacks of the request, or what lies past where its AVPs do not frame.',
         "flag-scopeAn M or P bit the command's document leaves undecided there.",
         'Requires Wireshark 4.2 or later; works with tshark too: tshark -r capture.pcap -X lua_script:seanchai_diameter.lua -Y "seanchai.errors > 0".',
         'The plugin links to https://sliva0.github.io/seanchai-explorer/; the commands and download below link it here.',

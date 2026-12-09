@@ -578,7 +578,10 @@ only if it is of the site's schema and in a shape the site knows; a page that ca
 its data says so.
 
 A plugin passed in `SEANCHAI_PLUGIN` must name the export's `seanchai` and corpus
-versions on its `-- seanchai:versions` line, or the build fails.
+versions on its `-- seanchai:versions` line, or the build fails. Any plugin the build ships,
+made or passed, must have the fields the Wireshark page says it has, `seanchai.unchecked`
+and `seanchai.unchecked.reason`, and the reasons a rule is not checked the page lists, in its
+`REASON_ORDER`'s order, or the build fails, saying what differs (`pluginMismatch`).
 
 ### The plugin's address
 

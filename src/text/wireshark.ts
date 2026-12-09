@@ -46,14 +46,16 @@ export const wiresharkPage = {
   /** Each reason, by its name in the field, which is not words, and what was not read. */
   reasons: {
     truncated: 'Beyond the octets the capture holds of the message.',
-    unframed: 'Inside a grouped AVP whose payload does not frame as AVPs.',
+    unframed:
+      "Inside a grouped AVP whose payload does not frame as AVPs, or among the message's own AVPs where they do not frame.",
     deep: 'Beyond 32 nested grouped AVPs.',
     failed: 'Inside a Failed-AVP, which holds the AVP as received.',
     untyped: 'A value whose type is not known for certain.',
-    unreadable: "A value whose octets are not its type's.",
+    unreadable:
+      "A value whose octets are not its type's, or the members asked of an AVP of a scalar type, whatever its octets.",
     codec: 'A digit count where no one digit encoding applies.',
     'request-unavailable': 'The request, not in the capture or not kept.',
-    'request-incomplete': 'What the capture lacks of the request.',
+    'request-incomplete': 'What the capture lacks of the request, or what lies past where its AVPs do not frame.',
     'flag-scope': "An M or P bit the command's document leaves undecided there.",
   },
   /** Under the table, before the tshark command, which follows this; a full stop closes it. */
