@@ -126,6 +126,42 @@ const CASES = [
     { kind: 'differs', reference: { root: null, path: ['Experimental-Result', 'Vendor-Id'] } },
     'differs from each Vendor-Id in this Experimental-Result (holds where there is none)',
   ],
+  // A count is of its last step's instances, where its path puts them: the request's, a grouped AVP's (TS 29.328's PUA
+  // Data-Reference, `count(request/Data-Reference) in 2..*`; TS 29.273's `equals count(SIP-Auth-Data-Item)`).
+  [
+    "a count of the request's AVPs in a range",
+    {
+      kind: 'present-if',
+      conditions: [[{ root: 'request', path: ['User-Data'], count: true, values: [{ low: 2, high: null }] }]],
+    },
+    'present if the number of User-Data instances in the request is 2 or more',
+  ],
+  [
+    "a count of a grouped AVP's members",
+    { kind: 'at-most', reference: { root: 'request', path: ['Supported-Features', 'Feature-List'], count: true } },
+    "is at most the number of Feature-List instances in the request's Supported-Features",
+  ],
+  [
+    'a count of members of the instance checked',
+    { kind: 'equals', reference: { root: null, path: ['Experimental-Result', 'Vendor-Id'], count: true } },
+    'holds the same value as the number of Vendor-Id instances in this Experimental-Result',
+  ],
+  // A header field compared with, under a guard on the header (RFC 6733 sections 6.8 and 6.9's application ids).
+  [
+    "the header's Application-ID under a guard on the header",
+    {
+      kind: 'equals',
+      reference: { root: '@header', path: ['Application-ID'] },
+      conditions: [
+        [
+          { root: '@header', path: ['Command-Code'], values: [257, 258], negated: true },
+          { root: '@header', path: ['Application-ID'], value: 4294967295, negated: true },
+        ],
+      ],
+    },
+    "holds the same value as the message's Application-ID if the message's Command-Code is none of 257, 258 and " +
+      "the message's Application-ID is not 4294967295",
+  ],
   [
     'a relation under a guard',
     { kind: 'equals', reference: { root: 'request', path: ['User-Data'] }, conditions: [[when(['Wildcarded-IMPU'])]] },
@@ -174,6 +210,18 @@ const CASES = [
     'holds no members if any Vendor-Id in this Experimental-Result is 0',
   ],
   [
+    'occurs, under the instances a selector keeps where a member is absent',
+    {
+      kind: 'occurs',
+      low: 0,
+      high: 1,
+      conditions: [
+        [{ path: ['Experimental-Result'], where: [{ step: 0, tests: [when(['Vendor-Id'], { negated: true })] }] }],
+      ],
+    },
+    'at most one if Experimental-Result (those where Vendor-Id is absent) is present',
+  ],
+  [
     'occurs, a condition on what it counts met by any instance',
     { kind: 'occurs', low: 0, high: 1, conditions: [[when(['Experimental-Result', 'Vendor-Id'], { value: 10415 })]] },
     'at most one if any Vendor-Id in Experimental-Result is 10415',
@@ -186,6 +234,9 @@ const CASES = [
     'M flag clear, here and on each AVP framed inside it, down through members typed Grouped (not into Failed-AVP, ' +
       'a group that does not frame, or past 32 levels)',
   ],
+  // Bits of a vector wider than 32 (TS 29.273's MIP6-Feature-Vector).
+  ['bits clear', { kind: 'bits', relation: 'clear', bits: [40, 44] }, 'bits 40, 44 clear'],
+  ['a bit set', { kind: 'bits', relation: 'set', bits: [44] }, 'bit 44 set'],
   // Literals, octet for octet: spaces as written, non-ASCII text with its UTF-8 octets, a byte order mark kept, a
   // prefix the octets a payload starts with.
   ['text with two spaces', { kind: 'values', values: [{ text: 'a  b' }] }, 'is “a  b”'],

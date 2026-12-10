@@ -946,6 +946,7 @@ const ownStart = ({ root, path }: Pick<ConstraintRef, 'root' | 'path'>, { own, c
  * "each Origin-Host at the message's top level", "MIP-Home-Agent-Host in MIP6-Agent-Info", "Requested-Service-Unit in
  * this Multiple-Services-Credit-Control" for a path from the instance checked, "Feature-List in Supported-Features
  * (those where any Vendor-Id is 10415)" through a selector, "the number of SIP-Auth-Data-Item instances" for a count,
+ * "the number of Data-Reference instances in the request" for one of the request's,
  * "the message's R (Request) flag" for a header field.
  */
 export function referenceWords(ref: ConstraintRef, quantifier: Quantifier = '', subject: Subject = {}): string {
@@ -960,20 +961,24 @@ export function referenceWords(ref: ConstraintRef, quantifier: Quantifier = '', 
   if (own) steps[0] = ruleText.thisInstance(steps[0]);
   const last = steps[steps.length - 1];
   const parents = steps.slice(0, -1).join(ruleText.pathJoin);
-  const name = count || !quantifier || (own && steps.length === 1) ? last : ruleText.quantified(quantifier, last);
-  const said =
-    root === 'request'
+  // A count is of the instances the last step names, where its path puts them: "the number of Data-Reference
+  // instances in the request".
+  const name = count
+    ? ruleText.countOf(last)
+    : !quantifier || (own && steps.length === 1)
+      ? last
+      : ruleText.quantified(quantifier, last);
+  return root === 'request'
+    ? parents
+      ? ruleText.memberIn(name, ruleText.requests(parents))
+      : ruleText.inRequest(name)
+    : root === '@message'
       ? parents
-        ? ruleText.memberIn(name, ruleText.requests(parents))
-        : ruleText.inRequest(name)
-      : root === '@message'
-        ? parents
-          ? ruleText.memberIn(name, ruleText.messages(parents))
-          : ruleText.topLevel(name)
-        : parents
-          ? ruleText.memberIn(name, parents)
-          : name;
-  return count ? ruleText.countOf(said) : said;
+        ? ruleText.memberIn(name, ruleText.messages(parents))
+        : ruleText.topLevel(name)
+      : parents
+        ? ruleText.memberIn(name, parents)
+        : name;
 }
 
 /**

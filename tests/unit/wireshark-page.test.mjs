@@ -94,14 +94,30 @@ test('the address is the page as served, without its route or query, wherever it
   }
 });
 
-test("a plugin is the page's where it has the fields and the reasons the page lists, in its order", () => {
+test("a plugin is the page's where it has the fields, the expert info fields and the reasons the page lists, in its order", () => {
   const order = Object.keys(wiresharkPage.reasons);
-  const lua = (reasons, fields = ['seanchai.unchecked', 'seanchai.unchecked.reason']) =>
+  const experts = Object.keys(wiresharkPage.rows).map(row => `seanchai.${row}`);
+  assert.ok(experts.includes('seanchai.flag_preferred'), 'the note of a flag cell held by precedence');
+  const lua = (reasons, fields = ['seanchai.unchecked', 'seanchai.unchecked.reason'], kept = experts) =>
     [
       `local REASON_ORDER = { ${reasons.map(name => `"${name}"`).join(', ')} }`,
       ...fields.map(field => `local f = ProtoField.string("${field}", "x")`),
+      ...kept.map(
+        field => `local e = ProtoExpert.new("${field}",\n  "x", expert.group.PROTOCOL, expert.severity.NOTE)`,
+      ),
     ].join('\n');
   assert.equal(pluginMismatch(lua(order)), null);
+  assert.equal(
+    pluginMismatch(
+      lua(
+        order,
+        undefined,
+        experts.filter(field => field !== 'seanchai.flag_preferred'),
+      ),
+    ),
+    'it has no seanchai.flag_preferred field',
+    "a plugin older than the page's preferred flag notes",
+  );
   assert.equal(
     pluginMismatch(lua(order.slice(1))),
     `its reasons are ${order.slice(1).join(', ')}, where the page lists ${order.join(', ')}`,
@@ -187,6 +203,7 @@ test('the page shows its versions, the script for the chosen shell and the downl
         'Warningseanchai.warningseanchai.warnings > 0"Should not" rules broken, undefined values, a wrong E bit.',
         'Noteseanchai.noteseanchai.notes > 0Incomplete corpus data, or an unknown AVP or command without the M bit.',
         'Noteseanchai.interpretedseanchai.interpretedBroken interpreted constraints.',
+        'Noteseanchai.flag_preferredseanchai.flag_preferredM and P bit rules broken where no text says which document governs, held to the one defining the interface.',
         'Chatseanchai.other_interpretedseanchai.other_readingInterpreted constraints broken in another print of the command, under "Also read as"; not counted.',
         'A rule that rests on what the plugin could not read makes no finding: seanchai.unchecked counts those rules and flags, and each seanchai.unchecked.reason line gives a reason and its count, as untyped: 2.',
         'ReasonNot read',

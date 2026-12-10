@@ -933,8 +933,9 @@ test(
       );
       const rule = clause =>
         page
+          // The `requires` line: TS 29.328's PUA Data-Reference rule in 6.1.2 names the same path after an `and`.
           .locator(`.dad-line.interpreted-rule[data-section="${clause}"]`, {
-            hasText: 'Experimental-Result/Vendor-Id = 10415',
+            hasText: 'requires Experimental-Result/Vendor-Id = 10415',
           })
           .locator('button[data-avp="Vendor-Id"]');
       for (const clause of ['6.1.2', '6.1.3']) {

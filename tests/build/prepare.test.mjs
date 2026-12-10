@@ -67,7 +67,7 @@ test("prepare keeps the export's command index, and derives the element index fr
   );
   const fixture = await read(exported, 'documents/29329-j10.json');
   const named = [...new Set(fixture.blocks.flatMap(block => (block.constrained_by ?? []).map(held => held.line)))];
-  assert.equal(named.length, 49);
+  assert.equal(named.length, 50);
   assert.deepEqual(
     companions,
     { '29329-j10': [{ document: '29328-j20', blocks: named }] },
@@ -283,7 +283,7 @@ test('a build refuses SEANCHAI_PLUGIN made by another seanchai or corpus than th
   }
 });
 
-test('a build refuses SEANCHAI_PLUGIN whose fields or reasons a rule is not checked are not those the page lists', async () => {
+test('a build refuses SEANCHAI_PLUGIN whose fields, expert info fields or reasons a rule is not checked are not those the page lists', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'seanchai-plugin-'));
   try {
     const text = await readFile(standIn, 'utf8');
@@ -297,6 +297,12 @@ test('a build refuses SEANCHAI_PLUGIN whose fields or reasons a rule is not chec
     const none = run({ SEANCHAI_EXPORT: fixture, SEANCHAI_PLUGIN: fieldless });
     assert.notEqual(none.status, 0);
     assert.match(none.stderr, /it has no seanchai\.unchecked\.reason field/);
+    // As the plugin of seanchai 984b6f8, before its notes on flag cells held by precedence.
+    const unpreferred = path.join(directory, 'unpreferred.lua');
+    await writeFile(unpreferred, text.replace(/^ {2}ProtoExpert\.new\("seanchai\.flag_preferred".*\n/m, ''));
+    const refused = run({ SEANCHAI_EXPORT: fixture, SEANCHAI_PLUGIN: unpreferred });
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /it has no seanchai\.flag_preferred field/);
     prepare(fixture);
   } finally {
     await rm(directory, { recursive: true, force: true });

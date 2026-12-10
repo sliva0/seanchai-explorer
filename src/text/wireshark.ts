@@ -26,6 +26,11 @@ export const wiresharkPage = {
     warning: { severity: 'Warning', reports: '"Should not" rules broken, undefined values, a wrong E bit.' },
     note: { severity: 'Note', reports: 'Incomplete corpus data, or an unknown AVP or command without the M bit.' },
     interpreted: { severity: 'Note', reports: 'Broken interpreted constraints.' },
+    flag_preferred: {
+      severity: 'Note',
+      reports:
+        'M and P bit rules broken where no text says which document governs, held to the one defining the interface.',
+    },
     other_interpreted: {
       severity: 'Chat',
       reports: 'Interpreted constraints broken in another print of the command, under "Also read as"; not counted.',

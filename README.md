@@ -46,7 +46,9 @@ site's address in the file as its download and install commands fetch it, saying
 why. It says what a finding's line is, `Severity:
 place: problem [source]`, and which expert info field and filter each severity has: an
 error `seanchai.violation`, a warning `seanchai.warning`, a note `seanchai.note`, an
-interpreted constraint broken a note too, under `seanchai.interpreted`, and one broken in
+interpreted constraint broken a note too, under `seanchai.interpreted`, an M or P bit rule
+broken where no text says which document governs, held to the one defining the interface,
+a note under `seanchai.flag_preferred`, and one broken in
 another print of the command that reads the message as well, which the plugin shows after the
 findings under "Also read as" and does not count, a Chat under `seanchai.other_interpreted`,
 the messages with one `seanchai.other_reading`, each in a line of its own. Under the findings
@@ -580,8 +582,10 @@ its data says so.
 A plugin passed in `SEANCHAI_PLUGIN` must name the export's `seanchai` and corpus
 versions on its `-- seanchai:versions` line, or the build fails. Any plugin the build ships,
 made or passed, must have the fields the Wireshark page says it has, `seanchai.unchecked`
-and `seanchai.unchecked.reason`, and the reasons a rule is not checked the page lists, in its
-`REASON_ORDER`'s order, or the build fails, saying what differs (`pluginMismatch`).
+and `seanchai.unchecked.reason`, the expert info field of each row of its findings table,
+`seanchai.flag_preferred` among them, which no seanchai before 2388290 writes, and the
+reasons a rule is not checked the page lists, in its `REASON_ORDER`'s order, or the build
+fails, saying what differs (`pluginMismatch`).
 
 ### The plugin's address
 
@@ -617,7 +621,7 @@ themselves 0.2.0 and 2026.11.12:
   "seanchai": "0.2.0",
   "seanchai-corpus": "2026.11.12",
   "repository": "https://github.com/sliva0/seanchai",
-  "commit": "984b6f815e4d2a04b7d563d4d073ef5089cb94f4"
+  "commit": "9491ee48546d0c057898b317729754339cf8564f"
 }
 ```
 

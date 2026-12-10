@@ -159,13 +159,18 @@ test("a block on every answer holds in an answer of its document and of those bu
   assert.equal(scopeWords({ scope: { messages: 'requests' } }), every.replace('every answer', 'every request'));
 });
 
-test("RFC 6733's blocks on every answer hold in TS 29.272's answers, nearest first, and its own blocks on the command set them aside", async () => {
+test("RFC 6733's blocks on every answer or request hold in TS 29.272's, nearest first, and its own blocks on the command set them aside", async () => {
   const doc = { ...(await readFixture('documents/29272-j60.json')), id: '29272-j60' };
   const index = await readFixture('../base-rules.json');
   const bases = baseConstraints(index, doc.id);
   const messages = bases.filter(item => !!item.scope.messages);
-  assert.ok(messages.length >= 9, 'RFC 6733 section 6 to 8 blocks on every answer');
-  assert.ok(messages.every(item => item.home.id === 'rfc6733' && item.scope.messages === 'answers'));
+  assert.ok(messages.length >= 9, 'RFC 6733 section 6 to 8 blocks on every answer or request');
+  assert.ok(messages.every(item => item.home.id === 'rfc6733'));
+  assert.deepEqual(
+    messages.filter(item => item.scope.messages === 'requests').map(item => `${item.avp} ${item.block.section}`),
+    ['Auth-Application-Id 6.8', 'Acct-Application-Id 6.9'],
+    "sections 6.8's and 6.9's application ids, the header's, on every request as on every answer",
+  );
   assert.deepEqual(
     [...new Set(bases.filter(item => !item.scope.messages).map(item => `${item.home.id} ${item.scope.within}`))],
     ['rfc5447 MIP6-Agent-Info', '29336-j10 Communication-Pattern-Set', '29336-j10 Supported-Services'],
@@ -190,7 +195,8 @@ test("RFC 6733's blocks on every answer hold in TS 29.272's answers, nearest fir
     resultCode.length > 0 && resultCode.every(item => !item.home),
     resultCode.map(item => item.block.section),
   );
-  // Nor the AVPs ULA's body leaves to its * [ AVP ]: never sent in an answer, the redirect's, the re-auth's.
+  // Nor the AVPs ULA's body leaves to its * [ AVP ]: never sent in an answer, the application ids the header's, the
+  // redirect's, the re-auth's.
   const members = new Set(ula.rule.members.map(member => member.name));
   const hidden = commandConstraints(doc, answer, members, bases);
   assert.deepEqual(
@@ -198,6 +204,8 @@ test("RFC 6733's blocks on every answer hold in TS 29.272's answers, nearest fir
     [
       ['Destination-Host', '6.5'],
       ['Destination-Realm', '6.6'],
+      ['Auth-Application-Id', '6.8'],
+      ['Acct-Application-Id', '6.9'],
       ['Redirect-Host', '6.12'],
       ['Redirect-Max-Cache-Time', '6.14'],
       ['Re-Auth-Request-Type', '8.12'],
