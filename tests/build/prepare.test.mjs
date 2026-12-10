@@ -303,6 +303,12 @@ test('a build refuses SEANCHAI_PLUGIN whose fields, expert info fields or reason
     const refused = run({ SEANCHAI_EXPORT: fixture, SEANCHAI_PLUGIN: unpreferred });
     assert.notEqual(refused.status, 0);
     assert.match(refused.stderr, /it has no seanchai\.flag_preferred field/);
+    // The fields the findings table's filters read, which the page lists folded as the rest.
+    const unfiltered = path.join(directory, 'unfiltered.lua');
+    await writeFile(unfiltered, text.replace(/^local other_reading = .*\n/m, ''));
+    const unread = run({ SEANCHAI_EXPORT: fixture, SEANCHAI_PLUGIN: unfiltered });
+    assert.notEqual(unread.status, 0);
+    assert.match(unread.stderr, /it has no seanchai\.other_reading field/);
     prepare(fixture);
   } finally {
     await rm(directory, { recursive: true, force: true });

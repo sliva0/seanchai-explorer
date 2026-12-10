@@ -235,19 +235,30 @@ export function pluginVersions(text: string): string | null {
   return text.match(VERSIONS_LINE)?.[1].trim() || null;
 }
 
+/** Each row's filter for the messages with one, by its expert info field, `seanchai.` and the key. */
+export const FINDING_FILTERS: Record<keyof typeof wiresharkPage.rows, string> = {
+  violation: 'seanchai.errors > 0',
+  warning: 'seanchai.warnings > 0',
+  note: 'seanchai.notes > 0',
+  interpreted: 'seanchai.interpreted',
+  flag_preferred: 'seanchai.flag_preferred',
+  other_interpreted: 'seanchai.other_reading',
+};
+
 /**
  * Where a plugin is not the one the Wireshark page describes, why: the page says what its two fields counting the
  * rules not checked hold, `seanchai.unchecked` and `seanchai.unchecked.reason`, names the expert info field of each row
- * of its findings table, `seanchai.flag_preferred` among them, and lists the reasons in the plugin's `REASON_ORDER`, in
- * that order. A plugin `SEANCHAI_PLUGIN` gives can be older or newer than the page. Null where it has them as the page
- * says.
+ * of its findings table, `seanchai.flag_preferred` among them, and the field each row's filter reads, and lists the
+ * reasons in the plugin's `REASON_ORDER`, in that order, all of it in blocks folded until opened. A plugin
+ * `SEANCHAI_PLUGIN` gives can be older or newer than the page. Null where it has them as the page says.
  */
 export function pluginMismatch(text: string): string | null {
-  const fields = [
+  const fields = new Set([
     'seanchai.unchecked',
     'seanchai.unchecked.reason',
     ...Object.keys(wiresharkPage.rows).map(row => `seanchai.${row}`),
-  ];
+    ...Object.values(FINDING_FILTERS).map(filter => filter.split(' ')[0]),
+  ]);
   for (const field of fields) if (!text.includes(`("${field}",`)) return `it has no ${field} field`;
   const order = text.match(/^local REASON_ORDER = \{([^}]*)\}/m);
   if (!order) return 'it lists no reasons in REASON_ORDER';

@@ -98,7 +98,8 @@ test("a plugin is the page's where it has the fields, the expert info fields and
   const order = Object.keys(wiresharkPage.reasons);
   const experts = Object.keys(wiresharkPage.rows).map(row => `seanchai.${row}`);
   assert.ok(experts.includes('seanchai.flag_preferred'), 'the note of a flag cell held by precedence');
-  const lua = (reasons, fields = ['seanchai.unchecked', 'seanchai.unchecked.reason'], kept = experts) =>
+  const filtered = ['seanchai.errors', 'seanchai.warnings', 'seanchai.notes', 'seanchai.other_reading'];
+  const lua = (reasons, fields = ['seanchai.unchecked', 'seanchai.unchecked.reason', ...filtered], kept = experts) =>
     [
       `local REASON_ORDER = { ${reasons.map(name => `"${name}"`).join(', ')} }`,
       ...fields.map(field => `local f = ProtoField.string("${field}", "x")`),
@@ -124,6 +125,11 @@ test("a plugin is the page's where it has the fields, the expert info fields and
   );
   assert.match(pluginMismatch(lua(order.toReversed())), /^its reasons are flag-scope, /, 'in its order');
   assert.equal(pluginMismatch(lua(order, ['seanchai.unchecked'])), 'it has no seanchai.unchecked.reason field');
+  assert.equal(
+    pluginMismatch(lua(order, ['seanchai.unchecked', 'seanchai.unchecked.reason', ...filtered.slice(1)])),
+    'it has no seanchai.errors field',
+    'nor without a field a filter of the findings table reads',
+  );
   assert.equal(pluginMismatch('return {}'), 'it has no seanchai.unchecked field');
   assert.equal(
     pluginMismatch(lua(order).replace(/^local REASON_ORDER.*$/m, '')),
@@ -164,7 +170,7 @@ function downloads(page) {
 const downloadButton = document =>
   [...document.querySelectorAll('main button')].find(button => button.textContent.startsWith('Download'));
 
-test('the page shows its versions, the script for the chosen shell and the download, and next to no text', async () => {
+test('the page shows a line, the script for the chosen shell and the download, and the rest folded', async () => {
   const page = await boot({ hash: '#search' });
   try {
     const { document, window } = page;
@@ -175,11 +181,21 @@ test('the page shows its versions, the script for the chosen shell and the downl
     assert.equal(document.title, 'Wireshark plugin — Seanchaí');
     assert.equal(document.querySelector('main h1').textContent, 'Wireshark plugin');
     same(document.activeElement, document.querySelector('main h1'));
-    assert.equal(document.querySelector('.plugin-title .versions').textContent, 'seanchai 0.2.0, corpus 2026.11.12');
+    assert.equal(
+      document.querySelector('.plugin-version .plugin-versions').textContent,
+      'Built from seanchai 0.2.0, corpus 2026.11.12.',
+    );
     assert.ok(page.fetched.includes('plugin/seanchai_diameter.lua'));
     assert.deepEqual(
       [...document.querySelectorAll('main h2')].map(node => node.textContent),
-      ['Install from a terminal (Linux and macOS)', 'Manual install (any system)'],
+      [
+        'Install from a terminal (Linux and macOS)',
+        'Manual install (any system)',
+        'Findings and filters',
+        'Rules not checked',
+        'Limits',
+        'Version and links',
+      ],
     );
     assert.deepEqual(
       [...document.querySelectorAll('main a')].map(a => a.href),
@@ -194,31 +210,7 @@ test('the page shows its versions, the script for the chosen shell and the downl
       document.querySelector('main').textContent,
       [
         'Wireshark plugin',
-        'seanchai 0.2.0, corpus 2026.11.12',
-        "Checks every Diameter message in a capture against the corpus: AVPs, flags, lengths, values and what its command requires. Each finding cites its section, table and page, with links to the publisher's copy and to this site.",
-        'Each finding is a line on the AVP it is about: Severity: place: problem [source], as:',
-        'Note: … > MIP-Home-Agent-Host > Destination-Realm: not epc.mnc<MNC>.mcc<MCC>.3gppnetwork.org [TS 29.272 7.3.43, interpreted]',
-        'SeverityExpert infoMessages with oneReports',
-        'Errorseanchai.violationseanchai.errors > 0Broken specification rules.',
-        'Warningseanchai.warningseanchai.warnings > 0"Should not" rules broken, undefined values, a wrong E bit.',
-        'Noteseanchai.noteseanchai.notes > 0Incomplete corpus data, or an unknown AVP or command without the M bit.',
-        'Noteseanchai.interpretedseanchai.interpretedBroken interpreted constraints.',
-        'Noteseanchai.flag_preferredseanchai.flag_preferredM and P bit rules broken where no text says which document governs, held to the one defining the interface.',
-        'Chatseanchai.other_interpretedseanchai.other_readingInterpreted constraints broken in another print of the command, under "Also read as"; not counted.',
-        'A rule that rests on what the plugin could not read makes no finding: seanchai.unchecked counts those rules and flags, and each seanchai.unchecked.reason line gives a reason and its count, as untyped: 2.',
-        'ReasonNot read',
-        'truncatedBeyond the octets the capture holds of the message.',
-        "unframedInside a grouped AVP whose payload does not frame as AVPs, or among the message's own AVPs where they do not frame.",
-        'deepBeyond 32 nested grouped AVPs.',
-        'failedInside a Failed-AVP, which holds the AVP as received.',
-        'untypedA value whose type is not known for certain.',
-        "unreadableA value whose octets are not its type's, or the members asked of an AVP of a scalar type, whatever its octets.",
-        'codecA digit count where no one digit encoding applies.',
-        'request-unavailableThe request, not in the capture or not kept.',
-        'request-incompleteWhat the capture lacks of the request, or what lies past where its AVPs do not frame.',
-        "flag-scopeAn M or P bit the command's document leaves undecided there.",
-        'Requires Wireshark 4.2 or later; works with tshark too: tshark -r capture.pcap -X lua_script:seanchai_diameter.lua -Y "seanchai.errors > 0".',
-        'The plugin links to https://sliva0.github.io/seanchai-explorer/; the commands and download below link it here.',
+        'Checks Diameter messages against the specifications in Wireshark 4.2 or later, and in tshark.',
         'Install from a terminal (Linux and macOS)',
         'bash / zsh / sh',
         'fish',
@@ -230,7 +222,57 @@ test('the page shows its versions, the script for the chosen shell and the downl
         'Linux and macOS~/.local/lib/wireshark/plugins/',
         'Windows%APPDATA%\\Wireshark\\plugins\\',
         'Restart Wireshark, or press Ctrl+Shift+L to reload Lua plugins.',
+        'Findings and filters',
+        'SeverityExpert infoMessages with oneReports',
+        'Errorseanchai.violationseanchai.errors > 0A specification rule broken.',
+        'Warningseanchai.warningseanchai.warnings > 0A "should not" broken, an undefined value, a wrong E bit.',
+        'Noteseanchai.noteseanchai.notes > 0An unknown AVP or command without the M bit, or an incomplete definition.',
+        'Noteseanchai.interpretedseanchai.interpretedA rule read from prose broken; its source ends in "interpreted".',
+        "Noteseanchai.flag_preferredseanchai.flag_preferredAn M or P bit held to the interface's own document, where no text says which governs.",
+        'Chatseanchai.other_interpretedseanchai.other_readingA prose rule of another print, under "Also read as"; not counted.',
+        'In tshark: tshark -r capture.pcap -X lua_script:seanchai_diameter.lua -Y "seanchai.errors > 0".',
+        'Rules not checked',
+        'Rules resting on what was not read make no finding: seanchai.unchecked counts them, seanchai.unchecked.reason says why, as untyped: 2.',
+        'ReasonNot read',
+        'truncatedPast the octets captured.',
+        'unframedAVPs that do not frame, grouped or at the top.',
+        'deepPast 32 nested grouped AVPs.',
+        'failedInside a Failed-AVP.',
+        'untypedA value of uncertain type.',
+        "unreadableOctets not of the value's type, or members of an AVP not grouped.",
+        'codecDigits with no single encoding.',
+        'request-unavailableThe request: not captured, or not kept.',
+        'request-incompleteThe rest of a request cut short or not framing.',
+        "flag-scopeAn M or P bit the command's document leaves undecided.",
+        'Limits',
+        "Findings sit in the plugin's own subtree, not under the AVP; select one to mark the AVP's bytes.",
+        "Wireshark's Diameter dictionary plays no part.",
+        'Each document is checked at its newest version.',
+        'Prose no one has read as a rule, negotiated features and more than a request and its answer go unchecked.',
+        'Version and links',
+        'Built from seanchai 0.2.0, corpus 2026.11.12.',
+        "Findings link to this site, or where the plugin's Explorer address preference says.",
+        'The served file links to https://sliva0.github.io/seanchai-explorer/; the install sets this site.',
       ].join(''),
+    );
+    // Open only what a reader needs before installing: the rest folded under its heading, a summary to click or press.
+    const folds = [...document.querySelectorAll('main details')];
+    assert.deepEqual(
+      folds.map(fold => [fold.className, fold.open, fold.querySelector(':scope > summary > h2')?.textContent]),
+      [
+        ['plugin-more plugin-findings-fold', false, 'Findings and filters'],
+        ['plugin-more plugin-unchecked-fold', false, 'Rules not checked'],
+        ['plugin-more plugin-limits', false, 'Limits'],
+        ['plugin-more plugin-version', false, 'Version and links'],
+      ],
+    );
+    for (const selector of ['.plugin-findings', '.plugin-unchecked', '.plugin-versions', '.plugin-elsewhere'])
+      assert.ok(document.querySelector(selector).closest('details'), `${selector} folded`);
+    for (const selector of ['.plugin-about', '.plugin-ways', '.plugin-then'])
+      assert.equal(document.querySelector(selector).closest('details'), null, `${selector} open`);
+    assert.ok(
+      folds.every(fold => !fold.querySelector('a, button, input')),
+      'nothing to reach inside a closed fold but its summary',
     );
 
     const group = document.querySelector('.shell-choice');
@@ -341,8 +383,8 @@ test("a plugin without its versions line shows the index's, and one without its 
     const { document } = page;
     const index = JSON.parse(await readFile(new URL('../fixtures/export/index.json', import.meta.url), 'utf8'));
     assert.equal(
-      document.querySelector('.versions').textContent,
-      `seanchai ${index.seanchai_version}, corpus ${index.corpus_version}`,
+      document.querySelector('.plugin-versions').textContent,
+      `Built from seanchai ${index.seanchai_version}, corpus ${index.corpus_version}.`,
     );
     const saved = downloads(page);
     click(page, downloadButton(document));
@@ -380,7 +422,7 @@ test('a build without the plugin gives the command making one, with its links se
     );
     present(document.querySelector('.plugin-folders'));
     absent(document.querySelector('.plugin-command'));
-    absent(document.querySelector('main h2'));
+    absent(document.querySelector('.plugin-ways h2'));
   } finally {
     await page.close();
   }
@@ -677,7 +719,14 @@ test('a plugin built for the site showing the page is offered as served: one com
     absent(downloadButton(document) ?? null, 'no rewriting download');
     assert.deepEqual(
       [...document.querySelectorAll('main h2')].map(node => node.textContent),
-      ['Install from a terminal (Linux and macOS)', 'Manual install (any system)'],
+      [
+        'Install from a terminal (Linux and macOS)',
+        'Manual install (any system)',
+        'Findings and filters',
+        'Rules not checked',
+        'Limits',
+        'Version and links',
+      ],
     );
     present(document.querySelector('.plugin-folders'));
   } finally {
@@ -710,7 +759,7 @@ test('viewed at a later one of its addresses, a build offers the plugin as serve
     present(downloadButton(document), 'at none of them, the address set as before');
     assert.equal(
       document.querySelector('.plugin-elsewhere').textContent,
-      'The plugin links to http://abcdef:9001/seanchai/; the commands and download below link it here.',
+      'The served file links to http://abcdef:9001/seanchai/; the install sets this site.',
     );
   } finally {
     await other.close();
@@ -745,8 +794,8 @@ test('where the build and the served file disagree on the site, or either is ano
         said === null
           ? null
           : said
-            ? `The plugin links to ${said}; the commands and download below link it here.`
-            : 'The plugin links to no site; the commands and download below link it here.',
+            ? `The served file links to ${said}; the install sets this site.`
+            : 'The served file links to no site; the install sets this site.',
         what,
       );
     } finally {

@@ -1,9 +1,11 @@
 import { Fragment } from 'preact';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { siteURL } from './data.ts';
 import type { Site } from './data.ts';
 import { attempt } from './notice.ts';
 import {
+  FINDING_FILTERS,
   PLUGIN_NAME,
   PLUGIN_PATH,
   directInstall,
@@ -26,23 +28,6 @@ const FOLDERS = [
   [words.linuxMac, '~/.local/lib/wireshark/plugins/'],
   [words.windows, '%APPDATA%\\Wireshark\\plugins\\'],
 ];
-
-/**
- * A finding's line as the plugin writes it, `Severity: place: problem [source]`: an interpreted constraint broken deep in
- * a ULR, the place cut to its last two names.
- */
-const EXAMPLE_FINDING =
-  'Note: … > MIP-Home-Agent-Host > Destination-Realm: not epc.mnc<MNC>.mcc<MCC>.3gppnetwork.org [TS 29.272 7.3.43, interpreted]';
-
-/** Each severity's filter for the messages with one, by its expert info field, `seanchai.` and the key. */
-const FINDING_FILTERS: Record<keyof typeof words.rows, string> = {
-  violation: 'seanchai.errors > 0',
-  warning: 'seanchai.warnings > 0',
-  note: 'seanchai.notes > 0',
-  interpreted: 'seanchai.interpreted',
-  flag_preferred: 'seanchai.flag_preferred',
-  other_interpreted: 'seanchai.other_reading',
-};
 
 /** The head of the file, which holds its versions line: the page is shown without fetching all 1.5 MB. */
 const HEAD_BYTES = 16384;
@@ -186,6 +171,21 @@ function TerminalInstall({ scripts }: { scripts: Map<InstallShell, string> | str
   );
 }
 
+/**
+ * A block of what the page says beyond the install, folded under its heading until opened: a click or Enter or Space on
+ * the heading opens it, as every `<details>` does.
+ */
+function Fold({ heading, className, children }: { heading: string; className: string; children: ComponentChildren }) {
+  return (
+    <details class={`plugin-more ${className}`}>
+      <summary>
+        <h2>{heading}</h2>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 function FolderTable() {
   return (
     <div class="plugin-table">
@@ -214,7 +214,11 @@ function FolderTable() {
 /** What the download says: nothing yet, under way, done, or saved as built with why. */
 type Status = { text: string; warning?: boolean };
 
-/** The Wireshark plugin's page: its versions, its install commands and download set to link to this site. */
+/**
+ * The Wireshark plugin's page: a line on what it does, its install commands and download set to link to this site, and
+ * the rest, what its findings and filters are, what it leaves unchecked, its limits and its versions, folded until
+ * opened, as what a reader needs before installing is not.
+ */
 export function WiresharkView({ site }: { site: Site }) {
   // Read once: the page's address does not change under it.
   const [address] = useState(() => explorerAddress(location.href));
@@ -290,22 +294,50 @@ export function WiresharkView({ site }: { site: Site }) {
 
   return (
     <>
-      <div class="plugin-title">
-        <h1 tabIndex={-1}>{words.heading}</h1>
-        <span class="versions">
-          {said ?? [seanchai && `seanchai ${seanchai}`, corpus && `corpus ${corpus}`].filter(Boolean).join(', ')}
-        </span>
-      </div>
-      <div class="plugin-about">
-        <p>{words.about}</p>
-        <p>
-          {words.findingLine}
-          <code>{words.findingForm}</code>
-          {words.findingExample}
-        </p>
-        <pre class="plugin-finding">
-          <code>{EXAMPLE_FINDING}</code>
-        </pre>
+      <h1 tabIndex={-1}>{words.heading}</h1>
+      <p class="plugin-about">{words.about}</p>
+      <section class="plugin-ways" aria-label={words.install}>
+        {missing ? (
+          <>
+            {SEANCHAI_UNLINKED ? (
+              <p>{words.missing}</p>
+            ) : (
+              <>
+                <p>{missingGenerate}</p>
+                <pre>
+                  <code>{generateCommand(address)}</code>
+                </pre>
+              </>
+            )}
+            <FolderTable />
+          </>
+        ) : pending ? null : direct ? (
+          <DirectInstall />
+        ) : (
+          <>
+            {scripts && <TerminalInstall scripts={scripts} />}
+            <h2>{scripts ? words.byHandAnySystem : words.byHand}</h2>
+            <div class="plugin-download">
+              <button
+                type="button"
+                class="control"
+                aria-disabled={busy ? 'true' : undefined}
+                onClick={() => {
+                  if (!busy) attempt(words.fetchFailed, download);
+                }}
+              >
+                {words.download(PLUGIN_NAME)}
+              </button>
+              <span class={status.warning ? 'plugin-status plugin-warning' : 'plugin-status'} role="status">
+                {status.text}
+              </span>
+            </div>
+            <FolderTable />
+          </>
+        )}
+      </section>
+      <p class="plugin-then">{words.restart}</p>
+      <Fold heading={words.findingsHeading} className="plugin-findings-fold">
         <div class="plugin-table">
           <table class="plugin-findings" aria-label={words.findings}>
             <thead>
@@ -332,6 +364,13 @@ export function WiresharkView({ site }: { site: Site }) {
             </tbody>
           </table>
         </div>
+        <p>
+          {words.runs}
+          <code>tshark -r capture.pcap -X lua_script:seanchai_diameter.lua -Y "seanchai.errors {'>'} 0"</code>
+          {'.'}
+        </p>
+      </Fold>
+      <Fold heading={words.uncheckedHeading} className="plugin-unchecked-fold">
         <p>
           {words.unchecked}
           <code>seanchai.unchecked</code>
@@ -361,61 +400,30 @@ export function WiresharkView({ site }: { site: Site }) {
             </tbody>
           </table>
         </div>
-        <p>
-          {words.runs}
-          <code>tshark -r capture.pcap -X lua_script:seanchai_diameter.lua -Y "seanchai.errors {'>'} 0"</code>
-          {'.'}
+      </Fold>
+      <Fold heading={words.limitsHeading} className="plugin-limits">
+        <ul>
+          {words.limits.map(limit => (
+            <li key={limit}>{limit}</li>
+          ))}
+        </ul>
+      </Fold>
+      <Fold heading={words.versionHeading} className="plugin-version">
+        <p class="plugin-versions">
+          {words.builtFrom(
+            said ?? [seanchai && `seanchai ${seanchai}`, corpus && `corpus ${corpus}`].filter(Boolean).join(', '),
+          )}
         </p>
-      </div>
-      <section class="plugin-ways" aria-label={words.install}>
-        {missing ? (
-          <>
-            {SEANCHAI_UNLINKED ? (
-              <p>{words.missing}</p>
-            ) : (
-              <>
-                <p>{missingGenerate}</p>
-                <pre>
-                  <code>{generateCommand(address)}</code>
-                </pre>
-              </>
-            )}
-            <FolderTable />
-          </>
-        ) : pending ? null : direct ? (
-          <DirectInstall />
-        ) : (
-          <>
-            <ElsewhereNote built={built ?? null} address={address} />
-            {scripts && <TerminalInstall scripts={scripts} />}
-            <h2>{scripts ? words.byHandAnySystem : words.byHand}</h2>
-            <div class="plugin-download">
-              <button
-                type="button"
-                class="control"
-                aria-disabled={busy ? 'true' : undefined}
-                onClick={() => {
-                  if (!busy) attempt(words.fetchFailed, download);
-                }}
-              >
-                {words.download(PLUGIN_NAME)}
-              </button>
-              <span class={status.warning ? 'plugin-status plugin-warning' : 'plugin-status'} role="status">
-                {status.text}
-              </span>
-            </div>
-            <FolderTable />
-          </>
-        )}
-      </section>
-      <p class="plugin-then">{words.restart}</p>
+        <p>{words.links}</p>
+        {!missing && !direct && !pending && <ElsewhereNote built={built ?? null} address={address} />}
+      </Fold>
     </>
   );
 }
 
 /**
- * Why the install below sets this site's address in the plugin: the site the served file links to, or none, where
- * that is not this one. A build naming nothing of the project names only a site of its own there, never the public
+ * Why the install sets this site's address in the plugin: the site the served file links to, or none, where that is
+ * not this one. A build naming nothing of the project names only a site of its own there, never the public
  * one its plugin links to by default. Nothing where the file names no site the page can tell, as one without its
  * marked line, or until it is read.
  */

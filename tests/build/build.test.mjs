@@ -9,6 +9,7 @@ import test from 'node:test';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { rfcPages } from '../../src/rfc-text.ts';
 import { SCHEMA_VERSION } from '../../src/types.ts';
+import { pluginMismatch } from '../../src/plugin-file.ts';
 import { wiresharkPage } from '../../src/text/wireshark.ts';
 import { hasCommand } from '../../scripts/seanchai.mjs';
 
@@ -150,6 +151,8 @@ async function checkPlugin() {
     [...order[1].matchAll(/"([^"]+)"/g)].map(match => match[1]),
     Object.keys(wiresharkPage.reasons),
   );
+  // Every field the page lists, folded or not, the findings table's filters' among them.
+  assert.equal(pluginMismatch(text), null);
 }
 
 test('the public build ships the Wireshark plugin', { skip: pluginSkip }, async () => {

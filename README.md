@@ -42,23 +42,25 @@ own (`SEANCHAI_EXPLORER_URLS`, below), where the served file's line says the fir
 offers the file as served, a plain download and one command for every POSIX shell and fish,
 a `curl` to a `.part` file beside the plugin and a `mv` over it once whole, so a dropped
 connection leaves the plugin as it was; anywhere else it sets this
-site's address in the file as its download and install commands fetch it, saying in a sentence
-why. It says what a finding's line is, `Severity:
-place: problem [source]`, and which expert info field and filter each severity has: an
-error `seanchai.violation`, a warning `seanchai.warning`, a note `seanchai.note`, an
-interpreted constraint broken a note too, under `seanchai.interpreted`, an M or P bit rule
-broken where no text says which document governs, held to the one defining the interface,
-a note under `seanchai.flag_preferred`, and one broken in
-another print of the command that reads the message as well, which the plugin shows after the
-findings under "Also read as" and does not count, a Chat under `seanchai.other_interpreted`,
-the messages with one `seanchai.other_reading`, each in a line of its own. Under the findings
-it says what the plugin could not check: `seanchai.unchecked` counts the rules and flags
-resting on what it could not read, which make no finding, and `seanchai.unchecked.reason` gives each reason with its count, `untyped: 2`, the
-reasons in a table, from `truncated`, beyond the octets the capture holds, to `flag-scope`, an
-M or P bit the command's document leaves undecided there, the build test holding its rows to
-the plugin's own list. Which print a
-message several read is held to, and the plugin's counters, are left to Seanchaí's own
-documentation.
+site's address in the file as its download and install commands fetch it. Every build shows
+the page as a `SEANCHAI_UNLINKED=1` one shows the index, with no introduction: a line on
+what the plugin does and the Wireshark it needs, the install commands, the download, the
+folders and the restart, and nothing else open. The rest is in four blocks folded under
+their headings until a click, Enter or Space opens one, nothing keeping them open from one
+visit to the next: "Findings and filters", each severity's expert info field, the filter for
+messages with one and what it reports in a line (an error `seanchai.violation`, a warning
+`seanchai.warning`, a note `seanchai.note`, `seanchai.interpreted` for a rule read from
+the prose, `seanchai.flag_preferred` for an M or P bit held to the document defining the
+interface where no text says which governs, and a Chat `seanchai.other_interpreted`, filtered
+by `seanchai.other_reading`, for another print's rules, not counted), and the tshark command;
+"Rules not checked", what `seanchai.unchecked` and `seanchai.unchecked.reason` hold and each
+reason in a line, the build test holding them to the plugin's own list; "Limits", what would
+otherwise look like the plugin's mistakes, as its findings sitting in its own subtree rather
+than under each AVP; and "Version and links", what the plugin was built from, that its
+findings link to this site, which its Explorer address preference changes, and, where the
+install sets this site's address, the site the served file links to instead. What a
+finding's line looks like, which print a message several read is held to, and the plugin's
+other counters are left to the plugin itself and Seanchaí's own documentation.
 
 ## Mouse
 
@@ -579,9 +581,11 @@ its data says so.
 
 A plugin passed in `SEANCHAI_PLUGIN` must name the export's `seanchai` and corpus
 versions on its `-- seanchai:versions` line, or the build fails. Any plugin the build ships,
-made or passed, must have the fields the Wireshark page says it has, `seanchai.unchecked`
-and `seanchai.unchecked.reason`, the expert info field of each row of its findings table,
-`seanchai.flag_preferred` among them, which no seanchai before 2388290 writes, and the
+made or passed, must have the fields the Wireshark page says it has, folded or not,
+`seanchai.unchecked` and `seanchai.unchecked.reason`, the expert info field of each row of
+its findings table, `seanchai.flag_preferred` among them, which no seanchai before 2388290
+writes, the field each row's filter reads (`seanchai.errors`, `seanchai.warnings`,
+`seanchai.notes`, `seanchai.other_reading`), and the
 reasons a rule is not checked the page lists, in its `REASON_ORDER`'s order, or the build
 fails, saying what differs (`pluginMismatch`).
 

@@ -1950,6 +1950,76 @@ test(
   },
 );
 
+/** Opens each of the Wireshark page's folded blocks with a click on its heading. */
+async function openFolds(page) {
+  for (const summary of await page.locator('details.plugin-more > summary').all()) await summary.click();
+}
+
+test(
+  "the Wireshark page's blocks beyond the install are folded, and open and close by click, Enter and Space on their heading",
+  { skip },
+  async () => {
+    const { page, done } = await open('#wireshark', { viewport: { width: 1366, height: 768 } });
+    await page.waitForSelector('table.plugin-folders');
+    const folds = page.locator('details.plugin-more');
+    assert.deepEqual(
+      await folds.evaluateAll(nodes => nodes.map(node => [node.querySelector('summary h2').textContent, node.open])),
+      [
+        ['Findings and filters', false],
+        ['Rules not checked', false],
+        ['Limits', false],
+        ['Version and links', false],
+      ],
+    );
+    for (const hidden of [
+      'table.plugin-findings:not(.plugin-unchecked)',
+      'table.plugin-unchecked',
+      '.plugin-limits ul',
+      '.plugin-versions',
+    ])
+      assert.equal(await page.locator(hidden).isVisible(), false, `${hidden} out of view`);
+    assert.ok(await page.locator('pre.plugin-command').isVisible(), 'the install in view');
+
+    // By keyboard: Tab reaches each heading after the install's controls, Enter and Space open and close it.
+    const findings = folds.nth(0);
+    await page.locator('.plugin-download button, .plugin-download a').first().focus();
+    await page.keyboard.press('Tab');
+    assert.ok(await findings.locator('summary').evaluate(node => node === document.activeElement), 'its heading next');
+    await page.keyboard.press('Enter');
+    assert.equal(await findings.evaluate(node => node.open), true, 'Enter opens it');
+    assert.ok(await page.locator('table.plugin-findings:not(.plugin-unchecked)').isVisible());
+    await page.keyboard.press('Enter');
+    assert.equal(await findings.evaluate(node => node.open), false, 'and closes it');
+    await page.keyboard.press('Tab');
+    assert.ok(
+      await folds
+        .nth(1)
+        .locator('summary')
+        .evaluate(node => node === document.activeElement),
+      'the next heading',
+    );
+    await page.keyboard.press('Space');
+    assert.equal(await folds.nth(1).evaluate(node => node.open), true, 'Space opens it');
+    assert.ok(await page.locator('table.plugin-unchecked').isVisible());
+
+    // By click on the heading, which toggles it.
+    const limits = folds.nth(2);
+    await limits.locator('summary').click();
+    assert.equal(await limits.evaluate(node => node.open), true, 'a click opens it');
+    assert.ok(await page.locator('.plugin-limits ul').isVisible());
+    await limits.locator('summary').click();
+    assert.equal(await limits.evaluate(node => node.open), false, 'and closes it');
+    await folds.nth(3).locator('summary h2').click();
+    assert.equal(await folds.nth(3).evaluate(node => node.open), true, "a click on its heading's words too");
+    assert.match(await page.locator('.plugin-versions').textContent(), /^Built from seanchai \S+, corpus \S+\.$/);
+    // Nothing kept: a new visit has them folded again.
+    await page.reload();
+    await page.waitForSelector('table.plugin-folders');
+    assert.deepEqual(await folds.evaluateAll(nodes => nodes.map(node => node.open)), [false, false, false, false]);
+    await done();
+  },
+);
+
 /**
  * The page's column, the content box of #content, and how each of `selectors`' first match sits in it, as
  * [left, width] rounded, beside the column's, and what scrolls: #content's box in the window, the page and #content
@@ -1985,8 +2055,8 @@ test(
   { skip },
   async () => {
     const wireshark = [
-      '.plugin-title',
-      'pre.plugin-finding',
+      'main h1',
+      'details.plugin-more',
       'table.plugin-findings',
       '.plugin-ways h2',
       '.plugin-command-bar',
@@ -2008,6 +2078,7 @@ test(
       for (const [hash, selectors] of pages) {
         const { page, done } = await open(hash, { viewport });
         await page.waitForSelector(selectors.at(-1));
+        if (hash === '#wireshark') await openFolds(page);
         const layout = await pageColumn(page, selectors);
         const what = `${hash || '#'} at ${viewport.width}`;
         // The scroll container spans the window, so its scrollbar is at the window's right edge.
@@ -2149,6 +2220,7 @@ test("the Wireshark page's tables: no column narrower than its heading", { skip 
   ]) {
     const { page, done } = await open('#wireshark', { viewport });
     await page.waitForSelector('table.plugin-folders');
+    await openFolds(page);
     const tables = ['table.plugin-folders'];
     // Under 760 pixels the findings' rows, and the reasons a rule is not checked, stack under no headings.
     if (viewport.width > 760) tables.push('table.plugin-findings:not(.plugin-unchecked)', 'table.plugin-unchecked');
@@ -2666,10 +2738,14 @@ test(
     assert.deepEqual(errors, []);
 
     const { page: elsewhere, done } = await open('#wireshark');
-    await elsewhere.locator('.plugin-elsewhere').waitFor();
+    // Said in the folded "Version and links", out of view until opened.
+    await elsewhere.locator('.plugin-elsewhere').waitFor({ state: 'attached' });
+    assert.equal(await elsewhere.locator('.plugin-elsewhere').isVisible(), false);
+    await elsewhere.locator('.plugin-version > summary').click();
+    assert.ok(await elsewhere.locator('.plugin-elsewhere').isVisible());
     assert.equal(
       await elsewhere.locator('.plugin-elsewhere').textContent(),
-      'The plugin links to http://smoke.invalid/; the commands and download below link it here.',
+      'The served file links to http://smoke.invalid/; the install sets this site.',
     );
     assert.equal(await elsewhere.locator('.plugin-download a[download]').count(), 0);
     await done();
