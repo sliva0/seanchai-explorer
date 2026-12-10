@@ -58,10 +58,12 @@ test("it lists every control of controls.ts but the PDF viewer's, the README's k
       "a public build's help says nothing of the PDF viewer",
     );
     assert.deepEqual(
-      [...help.querySelectorAll('h3')].map(node => node.textContent).at(-1),
-      'Interpreted constraints',
-      'then what interpreted constraints are',
+      [...help.querySelectorAll('h3')].map(node => node.textContent),
+      listed.map(group => group.title),
+      'the controls alone, no section on interpreted constraints after them',
     );
+    absent(help.querySelector('.help-constraints, .help-rule-kinds, .help-codecs'));
+    assert.doesNotMatch(help.textContent, /Rule kinds|Encodings|read from a specification's prose/);
     assert.doesNotMatch(help.textContent, /self-hosted|public build/i, 'nor names a build');
     const terms = [...help.querySelectorAll('.help-group:not(.help-marks) dt')].map(node =>
       [...node.querySelectorAll('kbd')].map(key => key.textContent),
@@ -113,23 +115,6 @@ test("it lists every control of controls.ts but the PDF viewer's, the README's k
     ])
       assert.ok(terms.flat().includes(key), key);
     assert.match(help.querySelector('dt').nextElementSibling.textContent, /source pane/);
-    const kinds = [...help.querySelectorAll('.help-rule-kinds dt')].map(node => node.textContent);
-    assert.ok(kinds.includes('default FALSE') && kinds.includes('bits at-most-one 3 6'), kinds.join('\n'));
-    const said = [...help.querySelectorAll('.help-rule-kinds dd')].map(node => node.textContent);
-    assert.ok(said.includes('What an absent AVP is read as.'));
-    const constraints = help.querySelector('.help-constraints');
-    assert.deepEqual(
-      [...constraints.children].map(node => node.className || node.tagName),
-      ['H3', 'help-note', 'help-note', 'help-note', 'help-list help-rule-kinds', 'help-note', 'help-list help-codecs'],
-      'a line on what they are, one on how the text shows them, then the rule kinds and the codecs, each after its line',
-    );
-    for (const note of constraints.querySelectorAll('.help-note'))
-      assert.ok(note.textContent.length <= 200, `a line, not a paragraph: ${note.textContent}`);
-    assert.match(constraints.children[2].textContent, /"Interpreted" in the toolbar shows or hides them/);
-    assert.ok(kinds.includes('equals request/User-Name') && kinds.includes('absent'), kinds.join('\n'));
-    const codecs = [...help.querySelectorAll('.help-codecs dt')].map(node => node.textContent);
-    assert.ok(codecs.includes('mac-address') && codecs.includes('base64'), codecs.join('\n'));
-    assert.ok(!codecs.some(codec => codec.startsWith('ip-filter-')), 'the parametrised ip-filter alone');
     const mouse = help.querySelector('.help-group');
     assert.equal(mouse.querySelectorAll('.help-note').length, 1);
     assert.equal(mouse.querySelector('.help-note').textContent.split('. ').length, 1, 'one sentence of note');
@@ -138,10 +123,6 @@ test("it lists every control of controls.ts but the PDF viewer's, the README's k
       ['; Section: or ; Page: or ; Table:', '; Command-Section: or ; Request-Section:', 'Table link'],
       "a block header's links and a popup's table as rows of their own",
     );
-    const codec = [...help.querySelectorAll('.help-codecs dt')].findIndex(node => node.textContent === 'element');
-    assert.match(help.querySelectorAll('.help-codecs dd')[codec].textContent, /by its document, section and name/);
-    for (const text of [...help.querySelectorAll('.help-rule-kinds dd, .help-codecs dd')].map(node => node.textContent))
-      assert.ok(text.length <= 140, `a line each: ${text}`);
   } finally {
     await page.close();
   }

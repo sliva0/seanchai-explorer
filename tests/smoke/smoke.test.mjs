@@ -2360,10 +2360,6 @@ test(
     assert.ok(folded < 32, `a line high, ${folded}`);
     await section.locator('.constraints-title').click();
     assert.equal(await fold.evaluate(node => node.open), true);
-    assert.ok(await section.locator('.constraints-about').isVisible(), 'the help on the heading line');
-    const heading = await section.locator('.constraints-title').boundingBox();
-    const about = await section.locator('.constraints-about').boundingBox();
-    assert.ok(Math.abs(about.y - heading.y) < 4 && about.x > heading.x + 100, 'at its right');
 
     // A quote longer than its line is a line, ending in an ellipsis, its title the whole; a click opens it whole.
     const quote = section.locator('.constraint-reading:not(.constraint-text-only) q[role="button"]').first();

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { membersParts, ruleNote, rulePieces, ruleWords } from '../../src/constraints.ts';
-import { codecs, ruleKinds } from '../../src/text/rules.ts';
+import { codecs } from '../../src/text/rules.ts';
 
 const words = (rule, printed = 'AS PRINTED', where = {}) => ruleWords({ line: 0, ...rule }, printed, where);
 const terminate = [[{ path: ['QoS-Final-Unit-Indication', 'Final-Unit-Action'], value: 'TERMINATE' }]];
@@ -18,7 +18,6 @@ test('a present rule says the AVP is required where its block holds, as absent s
   assert.equal(words({ kind: 'present' }, 'present', { messages: 'answers' }), 'required in these answers');
   assert.equal(words({ kind: 'present' }, 'present', { messages: 'requests' }), 'required in these requests');
   assert.equal(words({ kind: 'present' }, 'present'), 'required', 'with no scope, which the corpus refuses');
-  assert.match(ruleKinds.present.says, /though its ABNF says optional/);
 });
 
 test('an occurs rule says how many instances its scope holds, and where its conditions say', () => {
@@ -152,8 +151,6 @@ test('a members rule counts instances, at most or exactly one, and holds only wh
     'conditions of a shape the site does not know: as printed',
   );
   assert.equal(words({ kind: 'members', relation: 'all', members: ['A'] }, 'members all A'), 'members all A');
-  assert.match(ruleKinds.members.says, /grouped AVP's members/);
-  assert.match(ruleKinds.occurs.printed, /^occurs\b/);
 });
 
 test("TS 23.003's APN Network Identifier is a codec of its own, in words and with its layout for a title", () => {

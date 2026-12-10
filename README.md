@@ -31,8 +31,8 @@ over its text selects it. The tab shown is in the address, `#index/ietf`,
 `#index/3gpp/18` or `#index/3gpp/older`, the first publisher's newest release plain `#`,
 so a link or Back and Forward come back to it, and the header's Index goes to the tab last
 shown in the browser. Pressing `?` in the site shows the help: the same list of mouse and
-keyboard controls and line marks as below, the PDF viewer's keys in a self-hosted build only,
-and what interpreted constraints are. The index, search and the Wireshark page are one column
+keyboard controls and line marks as below, and the PDF viewer's keys in a self-hosted build
+only. The index, search and the Wireshark page are one column
 centred in the window, 64rem at most, and scroll at the window's edge; a narrow window gives
 the column its whole width but a 1rem gutter.
 
@@ -456,12 +456,10 @@ no Data-Reference is one of InitialFilterCriteria, DSAI", its popup's scope line
 document's request. In the procedures document, such a block's `; AVP:` name, which the export
 leaves a plain link, is the AVP's name, its popup saying under "Here:" the print it holds on,
 `Holds on TS 29.329 · UDR · 6.1.1`, a link to that command's block with `Show in source`, and a
-popup listing the block there names that print as `Command`, beside `From` and `Request`. The help says what each kind of rule says,
-as the text prints one, and what each encoding's codec is, a line each, and above them, in two
-lines, what they are and how the text shows them, which the section's "What is this?"
-opens it at;
+popup listing the block there names that print as `Command`, beside `From` and `Request`.
 [docs/constraints.md](https://github.com/sliva0/seanchai/blob/main/docs/constraints.md)
-says more, but the site links to no documentation. Search has no entries of its own for them, as the export
+says what they are, but the site links to no documentation, and its help says nothing of them
+past the `¶` line mark. Search has no entries of its own for them, as the export
 gives none: their lines are found as any line of text is.
 
 ## Keyboard

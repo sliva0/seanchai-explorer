@@ -188,12 +188,7 @@ test('the corrected text of TS 29.272', async t => {
         // Nothing to toggle: each rule is said in words, as printed only in their tooltip.
         absent(section.querySelector('input'));
         fold.open = true;
-        const about = section.querySelector('.constraints-about');
-        assert.equal(about.tagName, 'BUTTON', 'no link out: the help says what they are');
-        about.click();
-        assert.equal(document.getElementById('help').hidden, false, 'it opens the help');
-        assert.ok(document.getElementById('help').querySelector('.help-constraints'));
-        document.querySelector('.help-toggle').click();
+        absent(fold.querySelector(':scope > button'), 'no button sending the reader to the help');
         assert.deepEqual(texts(section, '.constraint-scope'), [
           'within APN-Configuration, where it and every step down to it are listed, not where only * [ AVP ] admits one · 7.3.35',
         ]);
@@ -206,10 +201,6 @@ test('the corrected text of TS 29.272', async t => {
         const first = section.querySelector('.constraint-rule');
         assert.equal(first.querySelector('.constraint-words').title, 'As written: exclude 0');
         assert.equal(window.localStorage.getItem('seanchai-rules-as-written'), null, 'nothing kept');
-        assert.equal(
-          section.querySelector('.constraints-about').title,
-          'Rules read from the prose, each with its quote',
-        );
         assert.match(section.querySelector('.constraint-reading q').textContent, /shall not have a value of zero/);
         const textOnly = texts(section, '.constraint-text-only');
         assert.equal(textOnly.length, 1);

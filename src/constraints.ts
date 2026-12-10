@@ -2,7 +2,7 @@ import { allAvpRows, blockAt, perFile } from './blocks.ts';
 import type { DadFile } from './blocks.ts';
 import { baseFile, basesHolding, companionsHolding, kinHolding } from './base-rules.ts';
 import type { BaseFile, BaseRuleIndex, KinBlocks } from './base-rules.ts';
-import { codecs, elementText, filterText, markText, ruleKinds, ruleText, scopeText } from './text/rules.ts';
+import { codecs, elementText, filterText, markText, ruleText, scopeText } from './text/rules.ts';
 import { blockRowKey, commandDocument, markSectionLine } from './elements.ts';
 import type {
   Block,
@@ -589,9 +589,39 @@ export function elementRowContext(block: Block, row: ElementRow, context: ReadCo
   };
 }
 
-export { codecs, ruleKinds };
+export { codecs };
 
-const KNOWN_KINDS = new Set<string>(Object.keys(ruleKinds));
+/** Every rule kind the schema has, each said in words: a kind the export adds later is said as the file prints it. */
+const RULE_KINDS: Record<ConstraintRule['kind'], true> = {
+  length: true,
+  range: true,
+  exclude: true,
+  encoding: true,
+  'present-if': true,
+  'absent-if': true,
+  requires: true,
+  excludes: true,
+  default: true,
+  bits: true,
+  members: true,
+  'members-total': true,
+  occurs: true,
+  unique: true,
+  values: true,
+  equals: true,
+  differs: true,
+  'at-most': true,
+  'at-least': true,
+  below: true,
+  flag: true,
+  absent: true,
+  present: true,
+  'text-only': true,
+};
+
+export const ruleKinds = Object.keys(RULE_KINDS);
+
+const KNOWN_KINDS = new Set<string>(ruleKinds);
 
 /** A reading's rules are all `text-only`: the quote is the whole of it. */
 export const textOnly = (rules: Pick<ConstraintRule, 'kind'>[]) =>

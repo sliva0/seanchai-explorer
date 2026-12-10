@@ -459,16 +459,6 @@ function ElementRows({ site, entry }: { site: Site; entry: ElementEntry }) {
   );
 }
 
-/** The help, open at its section on interpreted constraints, which says what they are and how they are read. */
-function showConstraintsHelp() {
-  const help = document.getElementById('help');
-  if (help?.hidden) document.querySelector<HTMLButtonElement>('.help-toggle')?.click();
-  document.querySelector('#help .help-constraints')?.scrollIntoView({ block: 'start' });
-}
-
-/** What the section is, in two sentences: the title of its button opening the help there. */
-export const INTERPRETED_NOTE = constraintsSection.aboutTitle;
-
 /** How long a few words of an element's check are, at most, beside its rule. */
 const SHORT_CHECK = 40;
 
@@ -897,8 +887,8 @@ function ConstraintGroup({
 
 /**
  * The section of a popup listing blocks, folded under its heading as Uses is, the heading counting them and saying in
- * `gist` what they are, with its button opening the help at them. A ¶ or anything else sending the reader to them opens
- * it (`unfoldConstraints`); nothing keeps it open from one popup to the next.
+ * `gist` what they are. A ¶ or anything else sending the reader to them opens it (`unfoldConstraints`); nothing keeps
+ * it open from one popup to the next.
  */
 function ConstraintSection({
   count,
@@ -918,9 +908,6 @@ function ConstraintSection({
           <Counted title={constraintsSection.heading} count={count} />
           {gist && <span class="constraints-gist"> {gist}</span>}
         </summary>
-        <button type="button" class="constraints-about" title={INTERPRETED_NOTE} onClick={showConstraintsHelp}>
-          {constraintsSection.about}
-        </button>
         {children}
       </details>
     </section>

@@ -1,93 +1,10 @@
-// The words the site says interpreted constraints in: what each kind of rule says, each codec, a rule in plain
-// words, the ¶ mark's title, and the Interpreted section of a popup. Each entry's comment says where it shows; see
-// site.ts for the marks. A rule's printed form, "length 3", is the corpus's syntax, not words to rewrite.
-import type { Codec, ConstraintRule } from '../types.ts';
-
-/**
- * Each rule kind as the text prints one (`printed`, the corpus's syntax, an example) and what it says (`says`), listed
- * by the help. A kind the export adds later is said as the file prints it.
- */
-export const ruleKinds: Record<ConstraintRule['kind'], { printed: string; says: string }> = {
-  length: { printed: 'length 3', says: 'Length in octets, digits or characters.' },
-  range: { printed: 'range 0 255', says: 'Values an integer may take.' },
-  exclude: { printed: 'exclude 0', says: 'Values it may not take.' },
-  encoding: {
-    printed: 'encoding e164-tbcd',
-    says: "How the payload is laid out: an encoding below, or another document's element.",
-  },
-  'present-if': {
-    printed: 'present-if Other-AVP',
-    says: 'Present when a condition holds: a test any AVP its path names meets, with not one none meets.',
-  },
-  'absent-if': { printed: 'absent-if Other-AVP', says: 'Absent when a condition holds.' },
-  requires: { printed: 'requires Flags bit 3', says: 'Present only if a condition holds.' },
-  excludes: { printed: 'excludes Other-AVP', says: 'Never present if a condition holds.' },
-  default: { printed: 'default FALSE', says: 'What an absent AVP is read as.' },
-  bits: {
-    printed: 'bits at-most-one 3 6',
-    says: "Which of the value's bits may or must be set.",
-  },
-  members: {
-    printed: 'members at-least-one A B',
-    says: "Which of a grouped AVP's members must or may be present; at-most-one and exactly-one count instances.",
-  },
-  'members-total': {
-    printed: 'members total 1',
-    says: 'How many members a grouped AVP holds in all, whatever their names.',
-  },
-  occurs: {
-    printed: 'occurs 0..2',
-    says: 'How many times it occurs, beyond what its ABNF says.',
-  },
-  unique: {
-    printed: 'unique',
-    says: 'Differs across instances of the grouped AVP it is in.',
-  },
-  values: {
-    printed: 'values 1 if Other-AVP = 1',
-    says: 'Values it takes, or takes when a condition holds.',
-  },
-  equals: {
-    printed: 'equals request/User-Name',
-    says: "Same value as each AVP the path names, usually the request's; holds where it names none.",
-  },
-  differs: {
-    printed: 'differs request/Origin-Host',
-    says: 'A value other than each AVP named; holds where there is none.',
-  },
-  'at-most': {
-    printed: 'at-most request/X',
-    says: 'Not above each value named; holds where there is none.',
-  },
-  'at-least': {
-    printed: 'at-least request/X',
-    says: 'Not below each value named; holds where there is none.',
-  },
-  below: {
-    printed: 'below request/X',
-    says: 'Below each value named; holds where there is none.',
-  },
-  flag: {
-    printed: 'flag M clear',
-    says: "Its header's M flag set or clear; deep: also each AVP framed inside, through Grouped members, not Failed-AVP, 32 levels at most.",
-  },
-  absent: {
-    printed: 'absent',
-    says: 'Never sent where the block holds.',
-  },
-  present: {
-    printed: 'present',
-    says: 'Always sent where the block holds, though its ABNF says optional.',
-  },
-  'text-only': {
-    printed: 'text-only',
-    says: 'Not checkable on a message: the quote says it.',
-  },
-};
+// The words the site says interpreted constraints in: each codec, a rule in plain words, the ¶ mark's title, and the
+// Interpreted section of a popup. Each entry's comment says where it shows; see site.ts for the marks. A rule's printed form, "length 3", is the corpus's syntax, not words to rewrite.
+import type { Codec } from '../types.ts';
 
 /**
  * Each codec's name in a few words (`words`, a rule's words in popups and titles), and its layout (`layout`, in a rule's
- * tooltip and the help). A codec the export adds later is said by its own name. An `element` has no words of its own:
+ * tooltip). A codec the export adds later is said by its own name. An `element` has no words of its own:
  * a rule naming one is said by its document, section and name, with `ruleText`'s words around them.
  */
 export const codecs: Record<Exclude<Codec, 'element'>, { words: string; layout: string }> &
@@ -514,9 +431,6 @@ export const constraintsSection = {
     ]
       .filter(Boolean)
       .join(' · '),
-  /** [limit] Its button opening the help at what they are, at the heading's right, and the button's tooltip. */
-  about: 'What is this?',
-  aboutTitle: 'Rules read from the prose, each with its quote',
   /** [limit] Beside a quote, where the pane shows its document: its button showing that sentence there, and its tooltip. */
   quoteSource: 'Source',
   quoteSourceTitle: 'Show this sentence in the source pane',

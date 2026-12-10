@@ -178,13 +178,10 @@ test('every element rule of TS 29.272 carries its registry entry, said by how fa
   );
 });
 
-test('every rule kind the schema has is said in words and in the help', async () => {
+test('every rule kind the schema has is said in words', async () => {
   const schema = await readFixture('schema.json');
   const kinds = schema.$defs.ConstraintRule.properties.kind.enum;
-  assert.deepEqual(Object.keys(ruleKinds).toSorted(), kinds.toSorted());
-  // `members-total` prints as `members total`.
-  for (const kind of kinds)
-    assert.match(ruleKinds[kind].printed, new RegExp(`^${kind.replace('-total', ' total')}\\b`));
+  assert.deepEqual(ruleKinds.toSorted(), kinds.toSorted());
 });
 
 test("TS 29.272's default, bits, members, unique and values rules are read with the rest of their blocks", async () => {

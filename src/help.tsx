@@ -1,6 +1,5 @@
 import { Fragment } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { codecs, ruleKinds } from './constraints.ts';
 import { controlGroups } from './text/controls.ts';
 import type { ControlGroup } from './text/controls.ts';
 import { takesTyping } from './keys.ts';
@@ -26,42 +25,6 @@ function Group({ title, note, controls, marks }: ControlGroup) {
               ))}
             </dt>
             <dd>{does}</dd>
-          </Fragment>
-        ))}
-      </dl>
-    </section>
-  );
-}
-
-/**
- * What interpreted constraints are, said once for every popup naming one: what they are, how the text and the toolbar
- * show them, then each kind of rule as the text prints it and each codec's layout.
- */
-function ConstraintsHelp() {
-  return (
-    <section class="help-section help-constraints">
-      <h3>{helpText.constraints}</h3>
-      <p class="help-note">{helpText.constraintsIntro}</p>
-      <p class="help-note">{helpText.constraintsShown}</p>
-      <p class="help-note">{helpText.ruleKinds}</p>
-      <dl class="help-list help-rule-kinds">
-        {Object.entries(ruleKinds).map(([kind, { printed, says }]) => (
-          <Fragment key={kind}>
-            <dt>
-              <code>{printed}</code>
-            </dt>
-            <dd>{says}</dd>
-          </Fragment>
-        ))}
-      </dl>
-      <p class="help-note">{helpText.codecs}</p>
-      <dl class="help-list help-codecs">
-        {Object.entries(codecs).map(([codec, { layout }]) => (
-          <Fragment key={codec}>
-            <dt>
-              <code>{codec}</code>
-            </dt>
-            <dd>{layout}</dd>
           </Fragment>
         ))}
       </dl>
@@ -206,7 +169,6 @@ export function HelpDialog({ help: { open, close, dialog: ref }, selfHosted }: {
         .map(group => (
           <Group key={group.title} {...group} />
         ))}
-      <ConstraintsHelp />
     </section>
   );
 }

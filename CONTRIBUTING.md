@@ -289,8 +289,7 @@ command's own, and whose print `companionCommand` names from `commands.json`, th
 gives an AVP's popup the blocks saying it is never sent in commands other than where it is
 read, one line of links, which `ConstraintFacts` shows only where it is read in no command,
 message or grouped AVP (`useContext` empty): read in one, they are other commands' facts. `ruleKinds` there lists every
-kind the schema has, each as the text prints one and what it says, for `ruleWords` and the
-help, and a test holds it to the schema's list; a kind the export adds later, or a `bits`
+kind the schema has, which `ruleWords` says in words, and a test holds it to the schema's list; a kind the export adds later, or a `bits`
 or `members` relation, is said as its line prints it, never refused. A `unique` rule is
 said of its block's `Within`, as `absent` and `present` of its scope, a `members` rule's
 `members` link in a popup to their AVPs by the tokens naming them on its line, and a `members`

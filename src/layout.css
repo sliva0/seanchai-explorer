@@ -1538,22 +1538,6 @@ mark {
   margin-left: var(--space-2);
   color: var(--ui-muted);
 }
-/* Open, on the heading's line at its right. */
-.constraints-about {
-  position: absolute;
-  top: var(--space-1);
-  right: var(--space-2);
-  padding: 0;
-  border: 0;
-  color: var(--ui-link);
-  background: none;
-  font: inherit;
-  cursor: pointer;
-}
-.constraints-about:hover {
-  color: var(--ui-link-hover);
-  text-decoration: underline;
-}
 .constraint-scope {
   color: var(--ui-muted);
 }
@@ -1970,18 +1954,6 @@ mark {
 }
 .help-list dd {
   margin: 0;
-}
-.help-rule-kinds {
-  margin-bottom: var(--space-2);
-}
-.help-codecs code,
-.help-rule-kinds code {
-  font: var(--text-xs)/1.5 var(--mono);
-  white-space: nowrap;
-}
-/* A rule kind as printed is wider than a key: its column takes the longest, rather than it running into its words. */
-.help-rule-kinds dt {
-  max-width: none;
 }
 .help-list kbd {
   padding: 0 var(--space-1);
