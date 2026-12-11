@@ -1838,6 +1838,7 @@ test(
     assert.equal(served.match(marked)?.length, 1);
     const expected = served.replace(marked, `local EXPLORER = "${base}" -- seanchai:explorer`);
 
+    await openFolds(page);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.locator('.plugin-download > button').click(),
@@ -1950,72 +1951,67 @@ test(
   },
 );
 
-/** Opens each of the Wireshark page's folded blocks with a click on its heading. */
+/** Opens the Wireshark page's folded manual install with a click on its heading. */
 async function openFolds(page) {
   for (const summary of await page.locator('details.plugin-more > summary').all()) await summary.click();
 }
 
 test(
-  "the Wireshark page's blocks beyond the install are folded, and open and close by click, Enter and Space on their heading",
+  "the Wireshark page's findings table is in view under the install, and its manual install folded, opened and closed by click, Enter and Space on its heading",
   { skip },
   async () => {
     const { page, done } = await open('#wireshark', { viewport: { width: 1366, height: 768 } });
-    await page.waitForSelector('table.plugin-folders');
+    await page.waitForSelector('table.plugin-folders', { state: 'attached' });
     const folds = page.locator('details.plugin-more');
     assert.deepEqual(
       await folds.evaluateAll(nodes => nodes.map(node => [node.querySelector('summary h2').textContent, node.open])),
-      [
-        ['Findings and filters', false],
-        ['Rules not checked', false],
-        ['Limits', false],
-        ['Version and links', false],
-      ],
+      [['Manual install (any system)', false]],
     );
-    for (const hidden of [
-      'table.plugin-findings:not(.plugin-unchecked)',
-      'table.plugin-unchecked',
-      '.plugin-limits ul',
-      '.plugin-versions',
-    ])
+    assert.deepEqual(
+      await page.locator('main h2').allTextContents(),
+      ['Install from a terminal (Linux and macOS)', 'Findings and filters', 'Manual install (any system)'],
+      'the install, the findings, then the manual install',
+    );
+    for (const hidden of ['.plugin-download', 'table.plugin-folders'])
       assert.equal(await page.locator(hidden).isVisible(), false, `${hidden} out of view`);
-    assert.ok(await page.locator('pre.plugin-command').isVisible(), 'the install in view');
+    for (const shown of ['pre.plugin-command', '.plugin-then', 'table.plugin-findings'])
+      assert.ok(await page.locator(shown).isVisible(), `${shown} in view`);
 
-    // By keyboard: Tab reaches each heading after the install's controls, Enter and Space open and close it.
-    const findings = folds.nth(0);
-    await page.locator('.plugin-download button, .plugin-download a').first().focus();
+    // By keyboard: Tab reaches its heading after the install's Copy, Enter and Space open and close it.
+    const manual = folds.nth(0);
+    const summary = manual.locator('summary');
+    await page.locator('.plugin-command-bar button').focus();
     await page.keyboard.press('Tab');
-    assert.ok(await findings.locator('summary').evaluate(node => node === document.activeElement), 'its heading next');
+    assert.ok(await summary.evaluate(node => node === document.activeElement), 'its heading next');
     await page.keyboard.press('Enter');
-    assert.equal(await findings.evaluate(node => node.open), true, 'Enter opens it');
-    assert.ok(await page.locator('table.plugin-findings:not(.plugin-unchecked)').isVisible());
-    await page.keyboard.press('Enter');
-    assert.equal(await findings.evaluate(node => node.open), false, 'and closes it');
+    assert.equal(await manual.evaluate(node => node.open), true, 'Enter opens it');
+    assert.ok(await page.locator('.plugin-download').isVisible());
+    assert.ok(await page.locator('table.plugin-folders').isVisible());
     await page.keyboard.press('Tab');
     assert.ok(
-      await folds
-        .nth(1)
-        .locator('summary')
-        .evaluate(node => node === document.activeElement),
-      'the next heading',
+      await page.locator('.plugin-download button').evaluate(node => node === document.activeElement),
+      'its download next',
     );
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Enter');
+    assert.equal(await manual.evaluate(node => node.open), false, 'and closes it');
+    assert.equal(await page.locator('.plugin-download').isVisible(), false);
     await page.keyboard.press('Space');
-    assert.equal(await folds.nth(1).evaluate(node => node.open), true, 'Space opens it');
-    assert.ok(await page.locator('table.plugin-unchecked').isVisible());
+    assert.equal(await manual.evaluate(node => node.open), true, 'Space opens it');
+    await page.keyboard.press('Space');
+    assert.equal(await manual.evaluate(node => node.open), false, 'and closes it');
 
     // By click on the heading, which toggles it.
-    const limits = folds.nth(2);
-    await limits.locator('summary').click();
-    assert.equal(await limits.evaluate(node => node.open), true, 'a click opens it');
-    assert.ok(await page.locator('.plugin-limits ul').isVisible());
-    await limits.locator('summary').click();
-    assert.equal(await limits.evaluate(node => node.open), false, 'and closes it');
-    await folds.nth(3).locator('summary h2').click();
-    assert.equal(await folds.nth(3).evaluate(node => node.open), true, "a click on its heading's words too");
-    assert.match(await page.locator('.plugin-versions').textContent(), /^Built from seanchai \S+, corpus \S+\.$/);
-    // Nothing kept: a new visit has them folded again.
+    await summary.click();
+    assert.equal(await manual.evaluate(node => node.open), true, 'a click opens it');
+    await summary.click();
+    assert.equal(await manual.evaluate(node => node.open), false, 'and closes it');
+    await summary.locator('h2').click();
+    assert.equal(await manual.evaluate(node => node.open), true, "a click on its heading's words too");
+    // Nothing kept: a new visit has it folded again.
     await page.reload();
-    await page.waitForSelector('table.plugin-folders');
-    assert.deepEqual(await folds.evaluateAll(nodes => nodes.map(node => node.open)), [false, false, false, false]);
+    await page.waitForSelector('table.plugin-folders', { state: 'attached' });
+    assert.deepEqual(await folds.evaluateAll(nodes => nodes.map(node => node.open)), [false]);
     await done();
   },
 );
@@ -2077,7 +2073,7 @@ test(
     ]) {
       for (const [hash, selectors] of pages) {
         const { page, done } = await open(hash, { viewport });
-        await page.waitForSelector(selectors.at(-1));
+        await page.waitForSelector(selectors.at(-1), { state: 'attached' });
         if (hash === '#wireshark') await openFolds(page);
         const layout = await pageColumn(page, selectors);
         const what = `${hash || '#'} at ${viewport.width}`;
@@ -2094,8 +2090,10 @@ test(
         for (const selector of selectors)
           assert.deepEqual(layout.blocks[selector], layout.column, `${what}: ${selector}`);
         if (hash === '#wireshark') {
-          assert.ok(layout.scrolls, `${what}: the page is taller than the window, scrolled by #content`);
-          assert.deepEqual(layout.tablesWider, [0, 0, 0], `${what}: no table scrolls sideways`);
+          // On a phone the page is taller than the window, and it is #content that scrolls.
+          if (viewport.width < 760)
+            assert.ok(layout.scrolls, `${what}: the page is taller than the window, scrolled by #content`);
+          assert.deepEqual(layout.tablesWider, [0, 0], `${what}: no table scrolls sideways`);
         }
         await done();
       }
@@ -2219,11 +2217,11 @@ test("the Wireshark page's tables: no column narrower than its heading", { skip 
     { width: 390, height: 844 },
   ]) {
     const { page, done } = await open('#wireshark', { viewport });
-    await page.waitForSelector('table.plugin-folders');
+    await page.waitForSelector('table.plugin-folders', { state: 'attached' });
     await openFolds(page);
     const tables = ['table.plugin-folders'];
-    // Under 760 pixels the findings' rows, and the reasons a rule is not checked, stack under no headings.
-    if (viewport.width > 760) tables.push('table.plugin-findings:not(.plugin-unchecked)', 'table.plugin-unchecked');
+    // Under 760 pixels the findings' rows stack under no headings.
+    if (viewport.width > 760) tables.push('table.plugin-findings');
     for (const table of tables) assertHeadingsApart(await tableHeadings(page, table), `${table} at ${viewport.width}`);
     await done();
   }
@@ -2699,7 +2697,7 @@ test(
 );
 
 test(
-  "viewed at one of the build's addresses, the plugin page offers the file as served; elsewhere it says why it sets this one",
+  "viewed at one of the build's addresses, the plugin page offers the file as served; elsewhere it sets this one",
   { skip },
   async () => {
     const served = await readFile(path.join(dist, 'plugin/seanchai_diameter.lua'), 'utf8');
@@ -2711,8 +2709,9 @@ test(
     page.on('console', message => message.type() === 'error' && errors.push(message.text()));
     await page.goto(`${own[1]}#wireshark`);
     const link = page.locator('.plugin-download a[download]');
-    await link.waitFor();
-    assert.equal(await page.locator('.plugin-elsewhere').count(), 0);
+    await link.waitFor({ state: 'attached' });
+    assert.equal(await link.isVisible(), false, 'folded in the manual install');
+    await openFolds(page);
     assert.equal(await page.locator('.shell-choice input').count(), 0, 'one command for every shell');
     const command = await page.locator('.plugin-command code').textContent();
     assert.equal(
@@ -2738,16 +2737,14 @@ test(
     assert.deepEqual(errors, []);
 
     const { page: elsewhere, done } = await open('#wireshark');
-    // Said in the folded "Version and links", out of view until opened.
-    await elsewhere.locator('.plugin-elsewhere').waitFor({ state: 'attached' });
-    assert.equal(await elsewhere.locator('.plugin-elsewhere').isVisible(), false);
-    await elsewhere.locator('.plugin-version > summary').click();
-    assert.ok(await elsewhere.locator('.plugin-elsewhere').isVisible());
-    assert.equal(
-      await elsewhere.locator('.plugin-elsewhere').textContent(),
-      'The served file links to http://smoke.invalid/; the install sets this site.',
-    );
+    await elsewhere.locator('.plugin-download > button').waitFor({ state: 'attached' });
     assert.equal(await elsewhere.locator('.plugin-download a[download]').count(), 0);
+    assert.ok(
+      (await elsewhere.locator('.plugin-command code').textContent()).includes(
+        `'local EXPLORER = "${base}" -- seanchai:explorer'`,
+      ),
+      'the install sets this site',
+    );
     await done();
   },
 );

@@ -2,7 +2,6 @@ import { Fragment } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { siteURL } from './data.ts';
-import type { Site } from './data.ts';
 import { attempt } from './notice.ts';
 import {
   FINDING_FILTERS,
@@ -14,7 +13,6 @@ import {
   fishInstall,
   isOwnAddress,
   generateCommand,
-  pluginVersions,
   posixInstall,
   resolveInstallShell,
   sameAddress,
@@ -29,7 +27,7 @@ const FOLDERS = [
   [words.windows, '%APPDATA%\\Wireshark\\plugins\\'],
 ];
 
-/** The head of the file, which holds its versions line: the page is shown without fetching all 1.5 MB. */
+/** The head of the file, which holds its marked line: the page is shown without fetching all 1.5 MB. */
 const HEAD_BYTES = 16384;
 
 /** The plugin as the build serves it, or null where the build has none. `head` asks for its first bytes only. */
@@ -171,21 +169,6 @@ function TerminalInstall({ scripts }: { scripts: Map<InstallShell, string> | str
   );
 }
 
-/**
- * A block of what the page says beyond the install, folded under its heading until opened: a click or Enter or Space on
- * the heading opens it, as every `<details>` does.
- */
-function Fold({ heading, className, children }: { heading: string; className: string; children: ComponentChildren }) {
-  return (
-    <details class={`plugin-more ${className}`}>
-      <summary>
-        <h2>{heading}</h2>
-      </summary>
-      {children}
-    </details>
-  );
-}
-
 function FolderTable() {
   return (
     <div class="plugin-table">
@@ -211,20 +194,65 @@ function FolderTable() {
   );
 }
 
+/** Each severity's expert info field, the filter for messages with one and what it reports. */
+function FindingsTable() {
+  return (
+    <div class="plugin-table">
+      <table class="plugin-findings" aria-label={words.findings}>
+        <thead>
+          <tr>
+            <th>{words.severity}</th>
+            <th>{words.expertInfo}</th>
+            <th>{words.messages}</th>
+            <th>{words.reports}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(Object.keys(FINDING_FILTERS) as (keyof typeof FINDING_FILTERS)[]).map(field => (
+            <tr key={field}>
+              <th>{words.rows[field].severity}</th>
+              <td>
+                <code>seanchai.{field}</code>
+              </td>
+              <td>
+                <code>{FINDING_FILTERS[field]}</code>
+              </td>
+              <td>{words.rows[field].reports}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * The manual install, folded under its heading until opened: a click or Enter or Space on the heading opens it, as
+ * every `<details>` does, and nothing keeps it open from one visit to the next.
+ */
+function ManualInstall({ heading, children }: { heading: string; children?: ComponentChildren }) {
+  return (
+    <details class="plugin-more plugin-manual">
+      <summary>
+        <h2>{heading}</h2>
+      </summary>
+      {children}
+      <FolderTable />
+    </details>
+  );
+}
+
 /** What the download says: nothing yet, under way, done, or saved as built with why. */
 type Status = { text: string; warning?: boolean };
 
 /**
- * The Wireshark plugin's page: a line on what it does, its install commands and download set to link to this site, and
- * the rest, what its findings and filters are, what it leaves unchecked, its limits and its versions, folded until
- * opened, as what a reader needs before installing is not.
+ * The Wireshark plugin's page: a line on what it does, its install command set to link to this site, the restart, the
+ * table of its findings and their filters, and the manual install, its download and folders, folded until opened.
  */
-export function WiresharkView({ site }: { site: Site }) {
+export function WiresharkView() {
   // Read once: the page's address does not change under it.
   const [address] = useState(() => explorerAddress(location.href));
   const [scripts] = useState(() => installScripts(address));
-  const { corpus_version: corpus, seanchai_version: seanchai } = site.index;
-  const [said, setSaid] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
   const [status, setStatus] = useState<Status>({ text: '' });
   const [busy, setBusy] = useState(false);
@@ -232,15 +260,15 @@ export function WiresharkView({ site }: { site: Site }) {
   const live = useRef(true);
 
   // Viewed at one of the build's own addresses, the plain download waits for the served file to say it links to the
-  // first, as the build wrote it: the install section is empty until then. Anywhere else, or where the file says
-  // another, the rewriting one is right whatever the file says.
+  // first, as the build wrote it: the install is empty until then. Anywhere else, or where the file says another, the
+  // rewriting one is right whatever the file says.
   const expected = isOwnAddress(address, SEANCHAI_EXPLORER_ADDRESSES);
   // The address on the served file's marked line: undefined until read, null where it has none or could not be read.
   const [built, setBuilt] = useState<string | null | undefined>(undefined);
   const direct = expected && sameAddress(built, SEANCHAI_EXPLORER_ADDRESSES[0]);
   const pending = expected && built === undefined && !missing;
 
-  // Whether the build has the plugin, what it was generated from and the site it links to are in its first lines.
+  // Whether the build has the plugin and the site it links to are in its first lines.
   useEffect(() => {
     live.current = true;
     void fetchPlugin(true).then(
@@ -249,7 +277,6 @@ export function WiresharkView({ site }: { site: Site }) {
         if (!found) setMissing(true);
         else {
           if (found.whole) held.current = found.text;
-          setSaid(pluginVersions(found.text));
           setBuilt(explorerOf(found.text));
         }
       },
@@ -292,168 +319,64 @@ export function WiresharkView({ site }: { site: Site }) {
     }
   }
 
+  // Where the plugin links to this site already, one command for every shell and the file as served, neither
+  // rewriting the line that names the site; anywhere else each shell's commands and a download setting this site.
+  const served = siteURL(PLUGIN_PATH).href;
+  const command = direct ? directInstall(served) : scripts;
+  const manual = command ? words.byHandAnySystem : words.byHand;
+
   return (
     <>
       <h1 tabIndex={-1}>{words.heading}</h1>
       <p class="plugin-about">{words.about}</p>
       <section class="plugin-ways" aria-label={words.install}>
         {missing ? (
-          <>
-            {SEANCHAI_UNLINKED ? (
-              <p>{words.missing}</p>
-            ) : (
-              <>
-                <p>{missingGenerate}</p>
-                <pre>
-                  <code>{generateCommand(address)}</code>
-                </pre>
-              </>
-            )}
-            <FolderTable />
-          </>
-        ) : pending ? null : direct ? (
-          <DirectInstall />
+          SEANCHAI_UNLINKED ? (
+            <p>{words.missing}</p>
+          ) : (
+            <>
+              <p>{missingGenerate}</p>
+              <pre>
+                <code>{generateCommand(address)}</code>
+              </pre>
+            </>
+          )
         ) : (
-          <>
-            {scripts && <TerminalInstall scripts={scripts} />}
-            <h2>{scripts ? words.byHandAnySystem : words.byHand}</h2>
-            <div class="plugin-download">
-              <button
-                type="button"
-                class="control"
-                aria-disabled={busy ? 'true' : undefined}
-                onClick={() => {
-                  if (!busy) attempt(words.fetchFailed, download);
-                }}
-              >
-                {words.download(PLUGIN_NAME)}
-              </button>
-              <span class={status.warning ? 'plugin-status plugin-warning' : 'plugin-status'} role="status">
-                {status.text}
-              </span>
-            </div>
-            <FolderTable />
-          </>
+          !pending && command && <TerminalInstall scripts={command} />
         )}
       </section>
       <p class="plugin-then">{words.restart}</p>
-      <Fold heading={words.findingsHeading} className="plugin-findings-fold">
-        <div class="plugin-table">
-          <table class="plugin-findings" aria-label={words.findings}>
-            <thead>
-              <tr>
-                <th>{words.severity}</th>
-                <th>{words.expertInfo}</th>
-                <th>{words.messages}</th>
-                <th>{words.reports}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(Object.keys(FINDING_FILTERS) as (keyof typeof FINDING_FILTERS)[]).map(field => (
-                <tr key={field}>
-                  <th>{words.rows[field].severity}</th>
-                  <td>
-                    <code>seanchai.{field}</code>
-                  </td>
-                  <td>
-                    <code>{FINDING_FILTERS[field]}</code>
-                  </td>
-                  <td>{words.rows[field].reports}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p>
-          {words.runs}
-          <code>tshark -r capture.pcap -X lua_script:seanchai_diameter.lua -Y "seanchai.errors {'>'} 0"</code>
-          {'.'}
-        </p>
-      </Fold>
-      <Fold heading={words.uncheckedHeading} className="plugin-unchecked-fold">
-        <p>
-          {words.unchecked}
-          <code>seanchai.unchecked</code>
-          {words.uncheckedCount}
-          <code>seanchai.unchecked.reason</code>
-          {words.uncheckedReason}
-          <code>untyped: 2</code>
-          {words.uncheckedEnd}
-        </p>
-        <div class="plugin-table">
-          <table class="plugin-findings plugin-unchecked" aria-label={words.uncheckedReasons}>
-            <thead>
-              <tr>
-                <th>{words.reason}</th>
-                <th>{words.meaning}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(words.reasons).map(([reason, meaning]) => (
-                <tr key={reason}>
-                  <th>
-                    <code>{reason}</code>
-                  </th>
-                  <td>{meaning}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Fold>
-      <Fold heading={words.limitsHeading} className="plugin-limits">
-        <ul>
-          {words.limits.map(limit => (
-            <li key={limit}>{limit}</li>
-          ))}
-        </ul>
-      </Fold>
-      <Fold heading={words.versionHeading} className="plugin-version">
-        <p class="plugin-versions">
-          {words.builtFrom(
-            said ?? [seanchai && `seanchai ${seanchai}`, corpus && `corpus ${corpus}`].filter(Boolean).join(', '),
-          )}
-        </p>
-        <p>{words.links}</p>
-        {!missing && !direct && !pending && <ElsewhereNote built={built ?? null} address={address} />}
-      </Fold>
-    </>
-  );
-}
-
-/**
- * Why the install sets this site's address in the plugin: the site the served file links to, or none, where that is
- * not this one. A build naming nothing of the project names only a site of its own there, never the public
- * one its plugin links to by default. Nothing where the file names no site the page can tell, as one without its
- * marked line, or until it is read.
- */
-function ElsewhereNote({ built, address }: { built: string | null; address: string }) {
-  if (built === null || sameAddress(built, address)) return null;
-  const said = !built
-    ? words.noSite
-    : SEANCHAI_UNLINKED && !isOwnAddress(built, SEANCHAI_EXPLORER_ADDRESSES)
-      ? words.anotherSite
-      : words.otherSite(built);
-  return <p class="plugin-elsewhere">{said}</p>;
-}
-
-/**
- * The install where the plugin links to this site already: one command for every shell, and the file as served,
- * neither rewriting the line that names the site.
- */
-function DirectInstall() {
-  const plugin = siteURL(PLUGIN_PATH).href;
-  const command = directInstall(plugin);
-  return (
-    <>
-      {command && <TerminalInstall scripts={command} />}
-      <h2>{command ? words.byHandAnySystem : words.byHand}</h2>
-      <div class="plugin-download">
-        <a class="control" href={plugin} download={PLUGIN_NAME}>
-          {words.download(PLUGIN_NAME)}
-        </a>
-      </div>
-      <FolderTable />
+      <h2>{words.findingsHeading}</h2>
+      <FindingsTable />
+      {missing ? (
+        <ManualInstall heading={words.byHand} />
+      ) : pending ? null : direct ? (
+        <ManualInstall heading={manual}>
+          <div class="plugin-download">
+            <a class="control" href={served} download={PLUGIN_NAME}>
+              {words.download(PLUGIN_NAME)}
+            </a>
+          </div>
+        </ManualInstall>
+      ) : (
+        <ManualInstall heading={manual}>
+          <div class="plugin-download">
+            <button
+              type="button"
+              class="control"
+              aria-disabled={busy ? 'true' : undefined}
+              onClick={() => {
+                if (!busy) attempt(words.fetchFailed, download);
+              }}
+            >
+              {words.download(PLUGIN_NAME)}
+            </button>
+            <span class={status.warning ? 'plugin-status plugin-warning' : 'plugin-status'} role="status">
+              {status.text}
+            </span>
+          </div>
+        </ManualInstall>
+      )}
     </>
   );
 }

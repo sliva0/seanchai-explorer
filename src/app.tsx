@@ -100,7 +100,7 @@ function Content({
         <SearchView key={page.key} site={site!} query={page.query} returning={page.returning} onReady={page.onReady} />
       );
     case 'wireshark':
-      return <WiresharkView site={site!} />;
+      return <WiresharkView />;
     case 'failure':
       return <FailurePanel failure={page.failure} indexHref={indexHref} />;
     case 'loading':

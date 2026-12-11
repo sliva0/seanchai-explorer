@@ -3,13 +3,7 @@
 local EXPLORER = "https://sliva0.github.io/seanchai-explorer/" -- seanchai:explorer
 
 local seanchai = Proto("seanchai", "Seanchaí")
--- The fields, the fields its filters read, the expert info fields and the reasons the Wireshark page says the plugin
--- has, in its order.
-local REASON_ORDER = { "truncated", "unframed", "deep", "failed", "untyped",
-  "unreadable", "codec", "request-unavailable", "request-incomplete",
-  "flag-scope" }
-local unchecked = ProtoField.uint32("seanchai.unchecked", "Not checked")
-local reason = ProtoField.string("seanchai.unchecked.reason", "Reason")
+-- The expert info fields and the fields their filters read that the Wireshark page says the plugin has.
 local errors = ProtoField.uint32("seanchai.errors", "Errors")
 local warnings = ProtoField.uint32("seanchai.warnings", "Warnings")
 local notes = ProtoField.uint32("seanchai.notes", "Notes")

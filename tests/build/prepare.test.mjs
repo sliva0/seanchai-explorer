@@ -283,27 +283,25 @@ test('a build refuses SEANCHAI_PLUGIN made by another seanchai or corpus than th
   }
 });
 
-test('a build refuses SEANCHAI_PLUGIN whose fields, expert info fields or reasons a rule is not checked are not those the page lists', async () => {
+test("a build refuses SEANCHAI_PLUGIN without the expert info fields or the filters' fields the page's findings table lists", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'seanchai-plugin-'));
   try {
     const text = await readFile(standIn, 'utf8');
-    const older = path.join(directory, 'older.lua');
-    await writeFile(older, text.replace(/ "codec",/, ''));
-    const failed = run({ SEANCHAI_EXPORT: fixture, SEANCHAI_PLUGIN: older });
-    assert.notEqual(failed.status, 0);
-    assert.match(failed.stderr, /The Wireshark plugin is not the one the Wireshark page describes: its reasons are /);
     const fieldless = path.join(directory, 'fieldless.lua');
-    await writeFile(fieldless, text.replace(/^local reason = .*\n/m, ''));
+    await writeFile(fieldless, text.replace(/^ {2}ProtoExpert\.new\("seanchai\.violation".*\n/m, ''));
     const none = run({ SEANCHAI_EXPORT: fixture, SEANCHAI_PLUGIN: fieldless });
     assert.notEqual(none.status, 0);
-    assert.match(none.stderr, /it has no seanchai\.unchecked\.reason field/);
+    assert.match(
+      none.stderr,
+      /The Wireshark plugin is not the one the Wireshark page describes: it has no seanchai\.violation field/,
+    );
     // As the plugin of seanchai 984b6f8, before its notes on flag cells held by precedence.
     const unpreferred = path.join(directory, 'unpreferred.lua');
     await writeFile(unpreferred, text.replace(/^ {2}ProtoExpert\.new\("seanchai\.flag_preferred".*\n/m, ''));
     const refused = run({ SEANCHAI_EXPORT: fixture, SEANCHAI_PLUGIN: unpreferred });
     assert.notEqual(refused.status, 0);
     assert.match(refused.stderr, /it has no seanchai\.flag_preferred field/);
-    // The fields the findings table's filters read, which the page lists folded as the rest.
+    // The fields the findings table's filters read.
     const unfiltered = path.join(directory, 'unfiltered.lua');
     await writeFile(unfiltered, text.replace(/^local other_reading = .*\n/m, ''));
     const unread = run({ SEANCHAI_EXPORT: fixture, SEANCHAI_PLUGIN: unfiltered });

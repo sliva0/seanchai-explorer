@@ -43,25 +43,20 @@ offers the file as served, a plain download and one command for every POSIX shel
 a `curl` to a `.part` file beside the plugin and a `mv` over it once whole, so a dropped
 connection leaves the plugin as it was; anywhere else it sets this
 site's address in the file as its download and install commands fetch it. Every build shows
-the page as a `SEANCHAI_UNLINKED=1` one shows the index, with no introduction: a line on
-what the plugin does and the Wireshark it needs, the install commands, the download, the
-folders and the restart, and nothing else open. The rest is in four blocks folded under
-their headings until a click, Enter or Space opens one, nothing keeping them open from one
-visit to the next: "Findings and filters", each severity's expert info field, the filter for
-messages with one and what it reports in a line (an error `seanchai.violation`, a warning
-`seanchai.warning`, a note `seanchai.note`, `seanchai.interpreted` for a rule read from
-the prose, `seanchai.flag_preferred` for an M or P bit held to the document defining the
-interface where no text says which governs, and a Chat `seanchai.other_interpreted`, filtered
-by `seanchai.other_reading`, for another print's rules, not counted), and the tshark command;
-"Rules not checked", what `seanchai.unchecked` and `seanchai.unchecked.reason` hold and each
-reason in a line, the build test holding them to the plugin's own list; "Limits", what would
-otherwise look like the plugin's mistakes, as where a finding's expert info sits: from
-Wireshark 4.7 on Wireshark's own row for the AVP, or for the message or grouped AVP lacking
-it, the plugin's subtree listing every finding too, and before 4.7 in that subtree alone; and "Version and links", what the plugin was built from, that its
-findings link to this site, which its Explorer address preference changes, and, where the
-install sets this site's address, the site the served file links to instead. What a
-finding's line looks like, which print a message several read is held to, and the plugin's
-other counters are left to the plugin itself and Seanchaí's own documentation.
+the page as a `SEANCHAI_UNLINKED=1` one shows the index, with no introduction, top to
+bottom: a line on what the plugin does and the Wireshark it needs; the install command, with
+its choice of shell and Copy; the restart, which either way of installing needs; under
+"Findings and filters", in view, each severity's expert info field, the filter for messages
+with one and what it reports in a line (an error `seanchai.violation`, a warning
+`seanchai.warning`, a note `seanchai.note`, `seanchai.interpreted` for a rule read from the
+prose, `seanchai.flag_preferred` for an M or P bit held to the document defining the
+interface where no text says which governs, and a Chat `seanchai.other_interpreted`,
+filtered by `seanchai.other_reading`, for another print's rules, not counted); and last the
+manual install, the download and the table of each system's plugin folder, folded under its
+heading until a click, Enter or Space opens it, nothing keeping it open from one visit to
+the next. The rules the plugin leaves unchecked and why, its limits, its versions, where its
+findings link, a tshark command and a finding's line are left to the plugin itself and
+Seanchaí's own documentation.
 
 ## Mouse
 
@@ -587,13 +582,11 @@ its data says so.
 
 A plugin passed in `SEANCHAI_PLUGIN` must name the export's `seanchai` and corpus
 versions on its `-- seanchai:versions` line, or the build fails. Any plugin the build ships,
-made or passed, must have the fields the Wireshark page says it has, folded or not,
-`seanchai.unchecked` and `seanchai.unchecked.reason`, the expert info field of each row of
-its findings table, `seanchai.flag_preferred` among them, which no seanchai before 2388290
-writes, the field each row's filter reads (`seanchai.errors`, `seanchai.warnings`,
-`seanchai.notes`, `seanchai.other_reading`), and the
-reasons a rule is not checked the page lists, in its `REASON_ORDER`'s order, or the build
-fails, saying what differs (`pluginMismatch`).
+made or passed, must have the fields the Wireshark page's findings table names, the
+expert info field of each row, `seanchai.flag_preferred` among them, which no seanchai before
+2388290 writes, and the field each row's filter reads (`seanchai.errors`, `seanchai.warnings`,
+`seanchai.notes`, `seanchai.other_reading`), or the build fails, saying which it lacks
+(`pluginMismatch`).
 
 ### The plugin's address
 

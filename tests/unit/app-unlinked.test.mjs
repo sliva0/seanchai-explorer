@@ -34,23 +34,19 @@ test("the Wireshark page sets this site's address in a plugin linking to the pub
   try {
     const { document } = page;
     await page.settle();
-    assert.equal(
-      document.querySelector('.plugin-elsewhere').textContent,
-      'The served file links to another site; the install sets this site.',
-    );
-    // The page every build shows: a line, the install, and the rest folded, as on the index no introduction.
+    // The page every build shows: a line, the install, the findings table and the manual install folded, as on the
+    // index no introduction.
     assert.equal(
       document.querySelector('.plugin-about').textContent,
       'Checks Diameter messages against the specifications in Wireshark 4.2 or later, and in tshark.',
     );
     assert.deepEqual(
+      [...document.querySelectorAll('main h2')].map(node => node.textContent),
+      ['Install from a terminal (Linux and macOS)', 'Findings and filters', 'Manual install (any system)'],
+    );
+    assert.deepEqual(
       [...document.querySelectorAll('main details')].map(fold => [fold.querySelector('h2').textContent, fold.open]),
-      [
-        ['Findings and filters', false],
-        ['Rules not checked', false],
-        ['Limits', false],
-        ['Version and links', false],
-      ],
+      [['Manual install (any system)', false]],
     );
     assert.match(document.querySelector('.plugin-command code').textContent, /local EXPLORER = "http:\/\/localhost\/"/);
     assert.doesNotMatch(document.body.innerHTML, named);
@@ -59,7 +55,7 @@ test("the Wireshark page sets this site's address in a plugin linking to the pub
   }
 });
 
-test('an unlinked build given its own addresses offers the plugin as served at one, and names its first elsewhere', async () => {
+test('an unlinked build given its own addresses offers the plugin as served at one, and sets this site elsewhere', async () => {
   globalThis.SEANCHAI_EXPLORER_ADDRESSES = ['http://intranet.example/seanchai/', 'http://localhost/'];
   const line = 'local EXPLORER = "http://intranet.example/seanchai/" -- seanchai:explorer';
   const transform = (path, data) =>
@@ -68,7 +64,6 @@ test('an unlinked build given its own addresses offers the plugin as served at o
   try {
     const { document } = page;
     await page.settle();
-    absent(document.querySelector('.plugin-elsewhere'));
     assert.equal(
       document.querySelector('.plugin-download a[download]').getAttribute('href'),
       'http://localhost/plugin/seanchai_diameter.lua',
@@ -81,10 +76,12 @@ test('an unlinked build given its own addresses offers the plugin as served at o
   const elsewhere = await boot({ hash: '#wireshark', transform });
   try {
     await elsewhere.settle();
+    absent(elsewhere.document.querySelector('.plugin-download a[download]'));
     assert.match(
-      elsewhere.document.querySelector('.plugin-elsewhere').textContent,
-      /^The served file links to http:\/\/intranet\.example\/seanchai\/; the install sets this site/,
+      elsewhere.document.querySelector('.plugin-command code').textContent,
+      /local EXPLORER = "http:\/\/localhost\/"/,
     );
+    assert.doesNotMatch(elsewhere.document.body.innerHTML, named);
   } finally {
     await elsewhere.close();
     globalThis.SEANCHAI_EXPLORER_ADDRESSES = [];

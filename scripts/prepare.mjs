@@ -165,8 +165,8 @@ async function makePlugin() {
 }
 await makePlugin();
 
-// The page says what the plugin's fields hold and lists its reasons a rule is not checked: a plugin of another release,
-// as SEANCHAI_PLUGIN may give, would be shipped beside words not its own.
+// The page's findings table names the plugin's expert info fields and the fields its filters read: a plugin of another
+// release, as SEANCHAI_PLUGIN may give, would be shipped beside words not its own.
 if (existsSync(plugin)) {
   const mismatch = pluginMismatch(await readFile(plugin, 'utf8'));
   if (mismatch)

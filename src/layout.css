@@ -1299,16 +1299,13 @@ mark {
   padding-left: var(--space-2);
   box-shadow: inset 3px 0 var(--warning);
 }
-.wireshark-view p.plugin-then {
-  margin-top: var(--space-6);
-}
-/* What the page says beyond the install, each block folded under a heading drawn as the install's are, the browser's
-   marker before it as on every fold of the site, until a click, Enter or Space opens it. */
+/* The manual install, folded under a heading drawn as the page's others are, the browser's marker before it as on
+   every fold of the site, until a click, Enter or Space opens it. */
 .plugin-more {
-  margin-top: var(--space-4);
-}
-.plugin-then + .plugin-more {
   margin-top: var(--space-6);
+}
+.plugin-more .plugin-download {
+  margin-top: var(--space-3);
 }
 .plugin-more > summary {
   padding-bottom: var(--space-1);
@@ -1321,15 +1318,6 @@ mark {
   margin: 0;
   padding: 0;
   border: 0;
-}
-.plugin-more ul {
-  max-width: 80ch;
-  margin: var(--space-3) 0 0;
-  padding-left: var(--space-6);
-  list-style: disc;
-}
-.plugin-more li + li {
-  margin-top: var(--space-1);
 }
 
 @media (prefers-reduced-motion: reduce) {

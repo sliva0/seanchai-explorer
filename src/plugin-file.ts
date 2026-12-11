@@ -12,7 +12,6 @@ export function generateCommand(address: string): string {
 
 /** The one line holding the plugin's default explorer address, which the generator marks for a tool to rewrite. */
 const EXPLORER_LINE = /^local EXPLORER = "[^"\\]*" -- seanchai:explorer$/gm;
-const VERSIONS_LINE = /^-- seanchai:versions (.+)$/m;
 
 /** What a URL may hold that a shell's single quotes, a sed replacement or a Lua string would read as its own. */
 const UNQUOTABLE = /['"\\|&]/g;
@@ -230,11 +229,6 @@ and echo "Installed $file"
 `;
 }
 
-/** The versions the plugin was generated from, `seanchai 0.2.0, corpus 2026.11.12`, or null where it does not say. */
-export function pluginVersions(text: string): string | null {
-  return text.match(VERSIONS_LINE)?.[1].trim() || null;
-}
-
 /** Each row's filter for the messages with one, by its expert info field, `seanchai.` and the key. */
 export const FINDING_FILTERS: Record<keyof typeof wiresharkPage.rows, string> = {
   violation: 'seanchai.errors > 0',
@@ -246,27 +240,17 @@ export const FINDING_FILTERS: Record<keyof typeof wiresharkPage.rows, string> = 
 };
 
 /**
- * Where a plugin is not the one the Wireshark page describes, why: the page says what its two fields counting the
- * rules not checked hold, `seanchai.unchecked` and `seanchai.unchecked.reason`, names the expert info field of each row
- * of its findings table, `seanchai.flag_preferred` among them, and the field each row's filter reads, and lists the
- * reasons in the plugin's `REASON_ORDER`, in that order, all of it in blocks folded until opened. A plugin
- * `SEANCHAI_PLUGIN` gives can be older or newer than the page. Null where it has them as the page says.
+ * Where a plugin is not the one the Wireshark page describes, why: the page's findings table names the expert info
+ * field of each row, `seanchai.flag_preferred` among them, and the field each row's filter reads. A plugin
+ * `SEANCHAI_PLUGIN` gives can be older or newer than the page. Null where it has them all.
  */
 export function pluginMismatch(text: string): string | null {
   const fields = new Set([
-    'seanchai.unchecked',
-    'seanchai.unchecked.reason',
     ...Object.keys(wiresharkPage.rows).map(row => `seanchai.${row}`),
     ...Object.values(FINDING_FILTERS).map(filter => filter.split(' ')[0]),
   ]);
   for (const field of fields) if (!text.includes(`("${field}",`)) return `it has no ${field} field`;
-  const order = text.match(/^local REASON_ORDER = \{([^}]*)\}/m);
-  if (!order) return 'it lists no reasons in REASON_ORDER';
-  const reasons = [...order[1].matchAll(/"([^"]+)"/g)].map(match => match[1]);
-  const listed = Object.keys(wiresharkPage.reasons);
-  return reasons.join() === listed.join()
-    ? null
-    : `its reasons are ${reasons.join(', ')}, where the page lists ${listed.join(', ')}`;
+  return null;
 }
 
 export type Rewrite = { text: string; written: true } | { text: string; written: false; reason: string };

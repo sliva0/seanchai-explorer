@@ -14,7 +14,6 @@ import {
   fishInstall,
   isOwnAddress,
   generateCommand,
-  pluginVersions,
   posixInstall,
   normalAddress,
   quotable,
@@ -94,24 +93,22 @@ test('the address is the page as served, without its route or query, wherever it
   }
 });
 
-test("a plugin is the page's where it has the fields, the expert info fields and the reasons the page lists, in its order", () => {
-  const order = Object.keys(wiresharkPage.reasons);
+test("a plugin is the page's where it has the expert info fields and the fields the findings table's filters read", () => {
   const experts = Object.keys(wiresharkPage.rows).map(row => `seanchai.${row}`);
   assert.ok(experts.includes('seanchai.flag_preferred'), 'the note of a flag cell held by precedence');
   const filtered = ['seanchai.errors', 'seanchai.warnings', 'seanchai.notes', 'seanchai.other_reading'];
-  const lua = (reasons, fields = ['seanchai.unchecked', 'seanchai.unchecked.reason', ...filtered], kept = experts) =>
+  const lua = (fields = filtered, kept = experts) =>
     [
-      `local REASON_ORDER = { ${reasons.map(name => `"${name}"`).join(', ')} }`,
       ...fields.map(field => `local f = ProtoField.string("${field}", "x")`),
       ...kept.map(
         field => `local e = ProtoExpert.new("${field}",\n  "x", expert.group.PROTOCOL, expert.severity.NOTE)`,
       ),
     ].join('\n');
-  assert.equal(pluginMismatch(lua(order)), null);
+  assert.equal(pluginMismatch(lua()), null);
+  assert.equal(pluginMismatch(plugin), null, 'the stand-in the tests serve');
   assert.equal(
     pluginMismatch(
       lua(
-        order,
         undefined,
         experts.filter(field => field !== 'seanchai.flag_preferred'),
       ),
@@ -120,27 +117,11 @@ test("a plugin is the page's where it has the fields, the expert info fields and
     "a plugin older than the page's preferred flag notes",
   );
   assert.equal(
-    pluginMismatch(lua(order.slice(1))),
-    `its reasons are ${order.slice(1).join(', ')}, where the page lists ${order.join(', ')}`,
-  );
-  assert.match(pluginMismatch(lua(order.toReversed())), /^its reasons are flag-scope, /, 'in its order');
-  assert.equal(pluginMismatch(lua(order, ['seanchai.unchecked'])), 'it has no seanchai.unchecked.reason field');
-  assert.equal(
-    pluginMismatch(lua(order, ['seanchai.unchecked', 'seanchai.unchecked.reason', ...filtered.slice(1)])),
+    pluginMismatch(lua(filtered.slice(1))),
     'it has no seanchai.errors field',
     'nor without a field a filter of the findings table reads',
   );
-  assert.equal(pluginMismatch('return {}'), 'it has no seanchai.unchecked field');
-  assert.equal(
-    pluginMismatch(lua(order).replace(/^local REASON_ORDER.*$/m, '')),
-    'it lists no reasons in REASON_ORDER',
-  );
-});
-
-test('the versions line is read, and its absence is null', () => {
-  assert.equal(pluginVersions(plugin), 'seanchai 0.2.0, corpus 2026.11.12');
-  assert.equal(pluginVersions('local x = 1\n'), null);
-  assert.equal(pluginVersions('-- seanchai:versions   \n'), null);
+  assert.equal(pluginMismatch('return {}'), 'it has no seanchai.violation field');
 });
 
 test('the route names a page of the site, not a document', () => {
@@ -170,7 +151,7 @@ function downloads(page) {
 const downloadButton = document =>
   [...document.querySelectorAll('main button')].find(button => button.textContent.startsWith('Download'));
 
-test('the page shows a line, the script for the chosen shell and the download, and the rest folded', async () => {
+test('the page shows a line, the script for the chosen shell, the findings table, and the manual install folded', async () => {
   const page = await boot({ hash: '#search' });
   try {
     const { document, window } = page;
@@ -181,21 +162,10 @@ test('the page shows a line, the script for the chosen shell and the download, a
     assert.equal(document.title, 'Wireshark plugin — Seanchaí');
     assert.equal(document.querySelector('main h1').textContent, 'Wireshark plugin');
     same(document.activeElement, document.querySelector('main h1'));
-    assert.equal(
-      document.querySelector('.plugin-version .plugin-versions').textContent,
-      'Built from seanchai 0.2.0, corpus 2026.11.12.',
-    );
     assert.ok(page.fetched.includes('plugin/seanchai_diameter.lua'));
     assert.deepEqual(
       [...document.querySelectorAll('main h2')].map(node => node.textContent),
-      [
-        'Install from a terminal (Linux and macOS)',
-        'Manual install (any system)',
-        'Findings and filters',
-        'Rules not checked',
-        'Limits',
-        'Version and links',
-      ],
+      ['Install from a terminal (Linux and macOS)', 'Findings and filters', 'Manual install (any system)'],
     );
     assert.deepEqual(
       [...document.querySelectorAll('main a')].map(a => a.href),
@@ -216,11 +186,6 @@ test('the page shows a line, the script for the chosen shell and the download, a
         'fish',
         'Copy',
         posixInstall('http://localhost/', from),
-        'Manual install (any system)',
-        'Download seanchai_diameter.lua',
-        'SystemFolder',
-        'Linux and macOS~/.local/lib/wireshark/plugins/',
-        'Windows%APPDATA%\\Wireshark\\plugins\\',
         'Restart Wireshark, or press Ctrl+Shift+L to reload Lua plugins.',
         'Findings and filters',
         'SeverityExpert infoMessages with oneReports',
@@ -230,50 +195,25 @@ test('the page shows a line, the script for the chosen shell and the download, a
         'Noteseanchai.interpretedseanchai.interpretedA rule read from prose broken; its source ends in "interpreted".',
         "Noteseanchai.flag_preferredseanchai.flag_preferredAn M or P bit held to the interface's own document, where no text says which governs.",
         'Chatseanchai.other_interpretedseanchai.other_readingA prose rule of another print, under "Also read as"; not counted.',
-        'In tshark: tshark -r capture.pcap -X lua_script:seanchai_diameter.lua -Y "seanchai.errors > 0".',
-        'Rules not checked',
-        'Rules resting on what was not read make no finding: seanchai.unchecked counts them, seanchai.unchecked.reason says why, as untyped: 2.',
-        'ReasonNot read',
-        'truncatedPast the octets captured.',
-        'unframedAVPs that do not frame, grouped or at the top.',
-        'deepPast 32 nested grouped AVPs.',
-        'failedInside a Failed-AVP.',
-        'untypedA value of uncertain type.',
-        "unreadableOctets not of the value's type or its encoding, or members of an AVP not grouped.",
-        'codecDigits with no single encoding.',
-        'request-unavailableThe request: not captured, or not kept.',
-        'request-incompleteA request cut short or not framing: its rest, and any test on it.',
-        "flag-scopeAn M or P bit the command's document leaves undecided.",
-        'Limits',
-        "From Wireshark 4.7, each finding's expert info sits on Wireshark's own AVP row, or the row of the message or grouped AVP lacking it. The plugin's subtree lists every finding too; before 4.7, only there.",
-        "Wireshark's Diameter dictionary plays no part.",
-        'Each document is checked at its newest version.',
-        'Prose no one has read as a rule, negotiated features and more than a request and its answer go unchecked.',
-        'Version and links',
-        'Built from seanchai 0.2.0, corpus 2026.11.12.',
-        "Findings link to this site, or where the plugin's Explorer address preference says.",
-        'The served file links to https://sliva0.github.io/seanchai-explorer/; the install sets this site.',
+        'Manual install (any system)',
+        'Download seanchai_diameter.lua',
+        'SystemFolder',
+        'Linux and macOS~/.local/lib/wireshark/plugins/',
+        'Windows%APPDATA%\\Wireshark\\plugins\\',
       ].join(''),
     );
-    // Open only what a reader needs before installing: the rest folded under its heading, a summary to click or press.
+    // Folded under its heading, a summary to click or press: the manual install alone, the findings table open.
     const folds = [...document.querySelectorAll('main details')];
     assert.deepEqual(
       folds.map(fold => [fold.className, fold.open, fold.querySelector(':scope > summary > h2')?.textContent]),
-      [
-        ['plugin-more plugin-findings-fold', false, 'Findings and filters'],
-        ['plugin-more plugin-unchecked-fold', false, 'Rules not checked'],
-        ['plugin-more plugin-limits', false, 'Limits'],
-        ['plugin-more plugin-version', false, 'Version and links'],
-      ],
+      [['plugin-more plugin-manual', false, 'Manual install (any system)']],
     );
-    for (const selector of ['.plugin-findings', '.plugin-unchecked', '.plugin-versions', '.plugin-elsewhere'])
+    same(folds[0], document.querySelector('main').lastElementChild, 'last on the page');
+    for (const selector of ['.plugin-download', '.plugin-folders'])
       assert.ok(document.querySelector(selector).closest('details'), `${selector} folded`);
-    for (const selector of ['.plugin-about', '.plugin-ways', '.plugin-then'])
+    for (const selector of ['.plugin-about', '.plugin-ways', '.plugin-then', '.plugin-findings'])
       assert.equal(document.querySelector(selector).closest('details'), null, `${selector} open`);
-    assert.ok(
-      folds.every(fold => !fold.querySelector('a, button, input')),
-      'nothing to reach inside a closed fold but its summary',
-    );
+    assert.equal(document.querySelector('main').textContent.includes('tshark -r'), false, 'no tshark command');
 
     const group = document.querySelector('.shell-choice');
     assert.equal(group.getAttribute('role'), 'radiogroup');
@@ -373,19 +313,14 @@ test('the chosen shell is kept for the next visit, and the POSIX one is the defa
   }
 });
 
-test("a plugin without its versions line shows the index's, and one without its marked line is saved as built", async () => {
-  const bare = plugin.replace(/^-- seanchai:versions.*\n/m, '').replace(MARKED, '');
+test('a plugin without its marked line is saved as built', async () => {
+  const bare = plugin.replace(MARKED, '');
   const page = await boot({
     hash: '#wireshark',
     transform: (path, data) => (path.startsWith('plugin/') ? bare : data),
   });
   try {
     const { document } = page;
-    const index = JSON.parse(await readFile(new URL('../fixtures/export/index.json', import.meta.url), 'utf8'));
-    assert.equal(
-      document.querySelector('.plugin-versions').textContent,
-      `Built from seanchai ${index.seanchai_version}, corpus ${index.corpus_version}.`,
-    );
     const saved = downloads(page);
     click(page, downloadButton(document));
     await page.settle();
@@ -420,9 +355,13 @@ test('a build without the plugin gives the command making one, with its links se
       generateCommand("https://host/o'b/"),
       offer.querySelector('pre code').textContent.replace('http://localhost/', 'https://host/o%27b/'),
     );
-    present(document.querySelector('.plugin-folders'));
+    const fold = document.querySelector('details.plugin-manual');
+    assert.equal(fold.open, false);
+    assert.equal(fold.querySelector('summary h2').textContent, 'Manual install');
+    present(fold.querySelector('.plugin-folders'));
     absent(document.querySelector('.plugin-command'));
     absent(document.querySelector('.plugin-ways h2'));
+    present(document.querySelector('table.plugin-findings'));
   } finally {
     await page.close();
   }
@@ -707,7 +646,6 @@ test('a plugin built for the site showing the page is offered as served: one com
   try {
     const { document } = page;
     await page.settle();
-    absent(document.querySelector('.plugin-elsewhere'), 'no step to explain');
     absent(document.querySelector('.shell-choice input'), 'one command for every shell');
     const from = 'http://localhost/plugin/seanchai_diameter.lua';
     assert.equal(document.querySelector('.plugin-command code').textContent, directInstall(from));
@@ -719,16 +657,12 @@ test('a plugin built for the site showing the page is offered as served: one com
     absent(downloadButton(document) ?? null, 'no rewriting download');
     assert.deepEqual(
       [...document.querySelectorAll('main h2')].map(node => node.textContent),
-      [
-        'Install from a terminal (Linux and macOS)',
-        'Manual install (any system)',
-        'Findings and filters',
-        'Rules not checked',
-        'Limits',
-        'Version and links',
-      ],
+      ['Install from a terminal (Linux and macOS)', 'Findings and filters', 'Manual install (any system)'],
     );
-    present(document.querySelector('.plugin-folders'));
+    const fold = document.querySelector('details.plugin-manual');
+    assert.equal(fold.open, false);
+    same(link.closest('details'), fold);
+    present(fold.querySelector('.plugin-folders'));
   } finally {
     await page.close();
   }
@@ -740,7 +674,6 @@ test('viewed at a later one of its addresses, a build offers the plugin as serve
   try {
     const { document } = page;
     await page.settle();
-    absent(document.querySelector('.plugin-elsewhere'));
     assert.equal(
       document.querySelector('.plugin-command code').textContent,
       directInstall('http://localhost/plugin/seanchai_diameter.lua'),
@@ -758,8 +691,8 @@ test('viewed at a later one of its addresses, a build offers the plugin as serve
     await other.settle();
     present(downloadButton(document), 'at none of them, the address set as before');
     assert.equal(
-      document.querySelector('.plugin-elsewhere').textContent,
-      'The served file links to http://abcdef:9001/seanchai/; the install sets this site.',
+      document.querySelector('.plugin-command code').textContent,
+      posixInstall('http://localhost/', 'http://localhost/plugin/seanchai_diameter.lua'),
     );
   } finally {
     await other.close();
@@ -767,14 +700,14 @@ test('viewed at a later one of its addresses, a build offers the plugin as serve
 });
 
 test('where the build and the served file disagree on the site, or either is another, the page sets this one', async () => {
-  for (const [constant, line, said] of [
-    ['http://localhost/', marked('https://example.org/'), 'https://example.org/'],
-    ['https://example.org/', marked('http://localhost/'), null],
-    ['http://localhost/', marked(''), ''],
-    ['http://localhost/', '', null],
-    ['', marked('http://localhost/'), null],
-    ['https://localhost/', marked('https://localhost/'), 'https://localhost/'],
-    [['https://example.org/', 'http://localhost/'], marked('http://localhost/'), null],
+  for (const [constant, line] of [
+    ['http://localhost/', marked('https://example.org/')],
+    ['https://example.org/', marked('http://localhost/')],
+    ['http://localhost/', marked('')],
+    ['http://localhost/', ''],
+    ['', marked('http://localhost/')],
+    ['https://localhost/', marked('https://localhost/')],
+    [['https://example.org/', 'http://localhost/'], marked('http://localhost/')],
   ]) {
     const page = await bootAt(constant, line);
     try {
@@ -786,16 +719,6 @@ test('where the build and the served file disagree on the site, or either is ano
       assert.equal(
         document.querySelector('.plugin-command code').textContent,
         posixInstall('http://localhost/', 'http://localhost/plugin/seanchai_diameter.lua'),
-        what,
-      );
-      const note = document.querySelector('.plugin-elsewhere')?.textContent ?? null;
-      assert.equal(
-        note,
-        said === null
-          ? null
-          : said
-            ? `The served file links to ${said}; the install sets this site.`
-            : 'The served file links to no site; the install sets this site.',
         what,
       );
     } finally {
@@ -815,7 +738,9 @@ test('until the file says what site it links to, a build saying it is this one o
     absent(document.querySelector('.plugin-command'), 'no command yet');
     absent(downloadButton(document) ?? null);
     absent(document.querySelector('.plugin-download a'));
+    absent(document.querySelector('details.plugin-manual'), 'nor its fold');
     present(document.querySelector('.plugin-then'), 'the rest of the page is there');
+    present(document.querySelector('table.plugin-findings'));
     release();
     await page.settle();
     present(document.querySelector('.plugin-download a[download]'));
@@ -833,7 +758,6 @@ test('where the file cannot be read, a build saying it is this site falls back t
     await page.settle();
     present(downloadButton(document));
     absent(document.querySelector('.plugin-download a[download]'));
-    absent(document.querySelector('.plugin-elsewhere'), 'nothing it cannot tell');
   } finally {
     await page.close();
   }
