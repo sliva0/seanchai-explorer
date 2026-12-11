@@ -55,8 +55,9 @@ interface where no text says which governs, and a Chat `seanchai.other_interpret
 by `seanchai.other_reading`, for another print's rules, not counted), and the tshark command;
 "Rules not checked", what `seanchai.unchecked` and `seanchai.unchecked.reason` hold and each
 reason in a line, the build test holding them to the plugin's own list; "Limits", what would
-otherwise look like the plugin's mistakes, as its findings sitting in its own subtree rather
-than under each AVP; and "Version and links", what the plugin was built from, that its
+otherwise look like the plugin's mistakes, as where a finding's expert info sits: from
+Wireshark 4.7 on Wireshark's own row for the AVP, or for the message or grouped AVP lacking
+it, the plugin's subtree listing every finding too, and before 4.7 in that subtree alone; and "Version and links", what the plugin was built from, that its
 findings link to this site, which its Explorer address preference changes, and, where the
 install sets this site's address, the site the served file links to instead. What a
 finding's line looks like, which print a message several read is held to, and the plugin's
@@ -276,7 +277,9 @@ documents built on it, where its ABNF can carry what the rules read, unless the 
 document has rules on the AVP there"; one reading the request adds ", not in an E-bit answer", as
 an `<answer-message>` answers any request. `node scripts/check-scopes.mjs`, which the build runs
 after `prepare`, holds every row of every document to this: each rule block the site shows on a
-row must be one the export's scope data place there, and none they place there may be missing. A member, table row or Information Elements row reading an AVP
+row must be one the export's scope data place there, and none they place there may be missing,
+and every rule of the export but a `text-only` one must be said in words, of a kind, form and
+codec the site has words for, or the build fails, naming the rule. A member, table row or Information Elements row reading an AVP
 that blocks hold for there has a ¶ after its line, a paragraph's mark for a rule read from
 prose, beside any category. Its title says where the rules were read from, "From this row's
 description:", "From this member's description in table 5.2.2.2.1/1" or "From the prose of
@@ -288,7 +291,7 @@ own, on a faint tint of the ¶'s hue behind a firmer rule than the text's, folde
 under a heading counting them and saying what they are, `Interpreted 5  2 on this AVP · 3
 reading it`, opened by a click and by nothing kept from one popup to the next; each rule once, in
 words, as the text prints it its title; a rule the words cannot say, of a kind or shape the site
-does not know, or holding a number past 2^53 that JavaScript reads inexactly (the corpus has none), is shown as printed alone ("3 octets", "0 to 255", "always 3", "TBCD-encoded E.164 number",
+does not know, or holding a number past 2^53 that JavaScript reads inexactly (the corpus has none, and a build refuses one), is shown as printed alone ("3 octets", "0 to 255", "always 3", "TBCD-encoded E.164 number",
 "present only if any DSR-Flags has bit … set", "defaults to FALSE when absent" for a `default`,
 "at most one of bits 3, 6 set", "bit 1 set", "bits 4, 5, 6, 7 clear" or "no bits set except 9"
 for `bits`, of an unsigned integer or an OctetString's octets read as one big-endian
@@ -305,7 +308,8 @@ with the UTF-8 encoding of “PCEF”, octets starting with the UTF-8 encoding o
 curly quotes, its spaces as written and its UTF-8 octets beside it where it is not all printable
 ASCII, "“é” (UTF-8 0xc3a9)", and octets in hex with their text where every octet is printable
 ASCII or a line end, "octets starting with 0x75706c696e6b0a (“uplink\n”)", "holds the same value as each User-Name in the request (holds where there is none)"
-or "… as the number of SIP-Auth-Data-Item instances" (`count(…)`)
+or "… as the number of SIP-Auth-Data-Item instances" (`count(…)`), a selector after "instances",
+"the number of Load instances (those where any Load-Type is PEER) at the message's top level",
 for `equals`, "differs from each Called-Party-Address (holds where there is none)", "is at most each
 SIP-Number-Auth-Items in the request (…)", compared with every value the target names,
 "is at least …" or "is below …" for `differs`, `at-most`, `at-least` and `below`, "holds exactly one
@@ -318,7 +322,9 @@ the rule is read in, "VCS-Information in the message's top-level Service-Informa
 the instances a selector picks, "Subscription-Id (those where any Subscription-Id-Type is
 END_USER_IMSI) is present" (`Subscription-Id[…]`), each name in it linked as a path's is, "never sent in STR" for `absent`, "required in AA-Request" for `present`, an
 AVP its scope always holds though its ABNF prints it optional, an APN Network Identifier as
-"APN Network Identifier (no Operator Identifier)", an IP filter in its codec's words and the
+"APN Network Identifier (no Operator Identifier)", TS 29.272's and TS 29.273's Served-Party-IP-Address
+as "IPv4 address, or IPv6 prefix (lower 64 bits zero)" or "…, or IPv6 interface identifier (higher 64
+bits zero)", TS 29.273's Mobile-Node-Identifier as "IMSI root NAI, no digit prepended to the IMSI", an IP filter in its codec's words and the
 restrictions its clause adds, "IP filter rule (permit, no options): out only; source an
 address or “any”, ports: a single port or range; destination an address or “assigned”",
 a Feature-List's bit by its features table's name "any Feature-List has feature “Update-Eff”"),
@@ -623,7 +629,7 @@ themselves 0.2.0 and 2026.11.12:
   "seanchai": "0.2.0",
   "seanchai-corpus": "2026.11.12",
   "repository": "https://github.com/sliva0/seanchai",
-  "commit": "9491ee48546d0c057898b317729754339cf8564f"
+  "commit": "057061021ec1ef32b7ca73b29f0f5efe7875e5a0"
 }
 ```
 

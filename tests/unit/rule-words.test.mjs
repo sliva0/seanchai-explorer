@@ -146,6 +146,47 @@ const CASES = [
     { kind: 'equals', reference: { root: null, path: ['Experimental-Result', 'Vendor-Id'], count: true } },
     'holds the same value as the number of Vendor-Id instances in this Experimental-Result',
   ],
+  // A count through a selector says the instances, then the selector: RFC 8583's `exclude PEER if not @header/R and
+  // count(@message/Load[Load-Type = PEER]) in 2..*`, TS 29.273's `excludes count(Non-3GPP-User-Data/
+  // TWAN-Access-Info[not WLAN-Identifier]) in 2..*`.
+  [
+    'a count through a selector at the top level, under a header flag',
+    {
+      kind: 'excludes',
+      conditions: [
+        [
+          { root: '@header', path: ['R'], negated: true },
+          {
+            root: '@message',
+            path: ['Supported-Features'],
+            count: true,
+            values: [{ low: 2, high: null }],
+            where: [{ step: 0, tests: [when(['Vendor-Id'], { value: 10415 })] }],
+          },
+        ],
+      ],
+    },
+    "never present if the message's R (Request) flag is clear and the number of Supported-Features instances " +
+      "(those where any Vendor-Id is 10415) at the message's top level is 2 or more",
+  ],
+  [
+    'a count through a selector in the instance checked',
+    {
+      kind: 'excludes',
+      conditions: [
+        [
+          {
+            path: ['Experimental-Result', 'Vendor-Id'],
+            count: true,
+            values: [{ low: 2, high: null }],
+            where: [{ step: 1, tests: [when(['Experimental-Result-Code'], { negated: true })] }],
+          },
+        ],
+      ],
+    },
+    'never present if the number of Vendor-Id instances (those where Experimental-Result-Code is absent) in this ' +
+      'Experimental-Result is 2 or more',
+  ],
   // A header field compared with, under a guard on the header (RFC 6733 sections 6.8 and 6.9's application ids).
   [
     "the header's Application-ID under a guard on the header",
@@ -281,6 +322,18 @@ const CASES = [
     },
     'encoded as TS 29.272 section 7.3.53 “Zone Code” if any Auth-Session-State is 1',
   ],
+  // The codecs of TS 29.272's and TS 29.273's zero halves and root NAI, each in words of its own.
+  [
+    'an IPv6 prefix',
+    { kind: 'encoding', codec: 'ip-address-ipv6-prefix' },
+    'IPv4 address, or IPv6 prefix (lower 64 bits zero)',
+  ],
+  [
+    'an IPv6 interface identifier',
+    { kind: 'encoding', codec: 'ip-address-ipv6-interface-id' },
+    'IPv4 address, or IPv6 interface identifier (higher 64 bits zero)',
+  ],
+  ['a root NAI', { kind: 'encoding', codec: 'imsi-root-nai' }, 'IMSI root NAI, no digit prepended to the IMSI'],
   [
     'a length under a guard',
     { kind: 'length', low: 3, high: 3, conditions: [[when(['Wildcarded-IMPU'], { negated: true })]] },

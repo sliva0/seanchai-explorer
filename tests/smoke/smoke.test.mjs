@@ -250,7 +250,7 @@ test(
     const { page, done } = await open('#29272-j60/5.2.2.2.1');
     // TS 29.272's lines, as the fixture holds them: a block's Type line, a quote over two `> ` lines and the rule read
     // from it.
-    const [type, quote, rule] = [1650, 1658, 1660].map(line => page.locator(`.dad-line[data-line="${line}"]`));
+    const [type, quote, rule] = [1684, 1692, 1694].map(line => page.locator(`.dad-line[data-line="${line}"]`));
     await quote.waitFor();
     await quote.scrollIntoViewIfNeeded();
     const laid = await page.evaluate(() => {
@@ -264,11 +264,11 @@ test(
         pane.getBoundingClientRect().left + pane.clientLeft + parseFloat(getComputedStyle(pane).paddingLeft);
       const probe = document.createElement('span');
       probe.textContent = 'x';
-      line(1658).append(probe);
+      line(1692).append(probe);
       const char = probe.getBoundingClientRect().width;
       probe.remove();
       // Each of the quote's lines: its `>` and its text in the quote's hue, the same font as the text's.
-      const quoteLines = [1658, 1659].map(n => {
+      const quoteLines = [1692, 1693].map(n => {
         const at = line(n);
         const mark = at.querySelector('[class*="punctuation.definition.quote"]');
         const string = at.querySelector('[class*="string.unquoted.quote"]');
@@ -276,11 +276,11 @@ test(
           quote: at.classList.contains('interpreted-quote'),
           mark: mark.textContent,
           hue: getComputedStyle(mark).color === getComputedStyle(string).color,
-          sameFont: [font(at), font(string)].every(f => f === font(line(1629))),
+          sameFont: [font(at), font(string)].every(f => f === font(line(1663))),
         };
       });
       // A pane narrower than the line wraps it under the first letter after its `> `: squeezed as a narrow pane would.
-      const quote = line(1658);
+      const quote = line(1692);
       quote.style.maxWidth = '30ch';
       const mark = quote.querySelector('[class*="punctuation.definition.quote"]').getBoundingClientRect();
       const parts = [...quote.querySelector('[class*="string.unquoted.quote"]').getClientRects()];
@@ -291,9 +291,9 @@ test(
         withinLine: Math.max(...parts.map(part => part.right)) <= quote.getBoundingClientRect().right + 1,
       };
       quote.style.maxWidth = '';
-      const gutter = getComputedStyle(line(1650), '::before');
+      const gutter = getComputedStyle(line(1684), '::before');
       // The rule read from the quote is longer than the pane: its lines after the first start 8 characters in.
-      const rule = line(1660);
+      const rule = line(1694);
       const range = document.createRange();
       range.selectNodeContents(rule);
       const boxes = [...range.getClientRects()].filter(box => box.width > 0);
@@ -308,7 +308,7 @@ test(
         quoteLines,
         wrapped,
         gutter: [gutter.content, gutter.width, gutter.backgroundColor !== 'rgba(0, 0, 0, 0)'],
-        typeTint: getComputedStyle(line(1650)).backgroundColor,
+        typeTint: getComputedStyle(line(1684)).backgroundColor,
         rule: {
           wraps: later.length > 0,
           firstAtLine: Math.round(ruleFirst - content),
@@ -316,7 +316,7 @@ test(
           withinPane: Math.max(...boxes.map(box => box.right)) <= pane.getBoundingClientRect().right,
           // Unwrapped it ran off the pane, though the text others scroll in may be wider still.
           offPaneUnwrapped: ruleUnwrapped > pane.clientWidth,
-          sameFont: font(rule) === font(line(1629)),
+          sameFont: font(rule) === font(line(1663)),
         },
       };
     });
@@ -2420,7 +2420,7 @@ test(
   { skip },
   async () => {
     const { page, done } = await open('#29272-j60/7.3.35', { viewport: { width: 700, height: 900 } });
-    const name = page.locator('.dad-line[data-line="4184"] [data-avp="Context-Identifier"]');
+    const name = page.locator('.dad-line[data-line="4259"] [data-avp="Context-Identifier"]');
     await name.click({ button: 'right' });
     const section = page.locator('.avp-popup .popup-constraints');
     await section.waitFor();
@@ -2460,7 +2460,7 @@ test(
     await section.waitFor();
     assert.equal(await fold.evaluate(node => node.open), false, 'folded again');
     await page.keyboard.press('Escape');
-    await page.locator('.dad-line[data-line="4184"] button.constraint-mark').click();
+    await page.locator('.dad-line[data-line="4259"] button.constraint-mark').click();
     await section.waitFor();
     assert.equal(await fold.evaluate(node => node.open), true, 'the ¶ unfolds it');
     assert.ok(await section.evaluate(node => node.classList.contains('landing')), 'flashing');
@@ -2502,11 +2502,11 @@ test(
     await member.click({ button: 'right' });
     // Folded, its heading says what it holds; a click opens it.
     const heading = page.locator('.avp-popup .constraints-title');
-    assert.equal(await heading.textContent(), 'Interpreted 5 2 on this AVP · 3 reading it');
+    assert.equal(await heading.textContent(), 'Interpreted 6 2 on this AVP · 4 reading it');
     await heading.click();
     const readers = page.locator('.avp-popup .constraint-reader');
     await readers.first().waitFor();
-    assert.equal(await readers.count(), 3);
+    assert.equal(await readers.count(), 4);
     assert.equal(
       await readers.first().locator('.constraint-words').textContent(),
       'present if any IDR-Flags in the request has bit “EPS User State Request” set and any Result-Code is ' +
@@ -2595,13 +2595,13 @@ test(
     await page.waitForFunction(() => location.hash.startsWith('#29336-j10/8.4.26'));
     await page.goBack();
     await page.waitForFunction(() => location.hash.startsWith('#29272-j60'));
-    const rule = page.locator('.dad-line[data-line="6396"] [data-avp="Communication-Pattern-Set"]');
+    const rule = page.locator('.dad-line[data-line="6471"] [data-avp="Communication-Pattern-Set"]');
     await rule.scrollIntoViewIfNeeded();
     await rule.click({ modifiers: ['Alt'] });
     await page.waitForFunction(() => location.hash.startsWith('#29336-j10/8.4.26'));
     await page.goBack();
     await page.waitForFunction(() => location.hash.startsWith('#29272-j60'));
-    await page.locator('.dad-line[data-line="6396"]').waitFor();
+    await page.locator('.dad-line[data-line="6471"]').waitFor();
     await done();
   },
 );

@@ -11,7 +11,7 @@ import { absent, boot, click, factText, popupOf, present, readFixture, rightClic
 const AVP = 'Communication-Pattern-Set';
 /** TS 29.272's lines: its Reused AVPs row, and the head of its Grouped rule in 7.3.194. */
 const ROW = '939';
-const RULE = '6396';
+const RULE = '6471';
 
 const at = (document, line, name = AVP) =>
   [...document.querySelectorAll(`.dad-line[data-line="${line}"] [data-avp]`)].find(node => node.dataset.avp === name);

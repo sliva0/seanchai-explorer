@@ -168,8 +168,8 @@ test("RFC 6733's blocks on every answer or request hold in TS 29.272's, nearest 
   assert.ok(messages.every(item => item.home.id === 'rfc6733'));
   assert.deepEqual(
     messages.filter(item => item.scope.messages === 'requests').map(item => `${item.avp} ${item.block.section}`),
-    ['Auth-Application-Id 6.8', 'Acct-Application-Id 6.9'],
-    "sections 6.8's and 6.9's application ids, the header's, on every request as on every answer",
+    ['Auth-Application-Id 6.8', 'Acct-Application-Id 6.9', 'Authorization-Lifetime 8.9'],
+    "sections 6.8's and 6.9's application ids, the header's, and 8.9's Authorization-Lifetime against Session-Timeout, on every request as on every answer",
   );
   assert.deepEqual(
     [...new Set(bases.filter(item => !item.scope.messages).map(item => `${item.home.id} ${item.scope.within}`))],

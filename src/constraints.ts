@@ -982,9 +982,15 @@ const ownStart = ({ root, path }: Pick<ConstraintRef, 'root' | 'path'>, { own, c
 export function referenceWords(ref: ConstraintRef, quantifier: Quantifier = '', subject: Subject = {}): string {
   const { root, path, count, where } = ref;
   if (root === '@header') return ruleText.headerField[path[0]] ?? path[0];
+  const testsAt = (index: number) =>
+    (where ?? [])
+      .filter(selector => selector.step === index)
+      .flatMap(selector => selector.tests)
+      .map(test => conditionWords(test))
+      .join(ruleText.and);
   const steps = path.map((name, index) => {
-    const tests = (where ?? []).filter(selector => selector.step === index).flatMap(selector => selector.tests);
-    return tests.length ? ruleText.selected(name, tests.map(test => conditionWords(test)).join(ruleText.and)) : name;
+    const tests = testsAt(index);
+    return tests ? ruleText.selected(name, tests) : name;
   });
   // A path from the instance checked.
   const own = ownStart(ref, subject);
@@ -992,9 +998,12 @@ export function referenceWords(ref: ConstraintRef, quantifier: Quantifier = '', 
   const last = steps[steps.length - 1];
   const parents = steps.slice(0, -1).join(ruleText.pathJoin);
   // A count is of the instances the last step names, where its path puts them: "the number of Data-Reference
-  // instances in the request".
+  // instances in the request", a selector after "instances", "the number of Load instances (those where …)".
+  const lastTests = testsAt(path.length - 1);
   const name = count
-    ? ruleText.countOf(last)
+    ? lastTests && !(own && path.length === 1)
+      ? ruleText.selected(ruleText.countOf(path[path.length - 1]), lastTests)
+      : ruleText.countOf(last)
     : !quantifier || (own && steps.length === 1)
       ? last
       : ruleText.quantified(quantifier, last);

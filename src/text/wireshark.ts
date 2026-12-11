@@ -56,15 +56,15 @@ export const wiresharkPage = {
     deep: 'Past 32 nested grouped AVPs.',
     failed: 'Inside a Failed-AVP.',
     untyped: 'A value of uncertain type.',
-    unreadable: "Octets not of the value's type, or members of an AVP not grouped.",
+    unreadable: "Octets not of the value's type or its encoding, or members of an AVP not grouped.",
     codec: 'Digits with no single encoding.',
     'request-unavailable': 'The request: not captured, or not kept.',
-    'request-incomplete': 'The rest of a request cut short or not framing.',
+    'request-incomplete': 'A request cut short or not framing: its rest, and any test on it.',
     'flag-scope': "An M or P bit the command's document leaves undecided.",
   },
   /** The limits block's list: what would otherwise look like the plugin's mistakes. */
   limits: [
-    "Findings sit in the plugin's own subtree, not under the AVP; select one to mark the AVP's bytes.",
+    "From Wireshark 4.7, each finding's expert info sits on Wireshark's own AVP row, or the row of the message or grouped AVP lacking it. The plugin's subtree lists every finding too; before 4.7, only there.",
     "Wireshark's Diameter dictionary plays no part.",
     'Each document is checked at its newest version.',
     'Prose no one has read as a rule, negotiated features and more than a request and its answer go unchecked.',

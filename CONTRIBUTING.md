@@ -54,7 +54,9 @@ is red. Without `specifications/`, the tests that need it skip, as they do in CI
 `npm run build` and `npm run build:self-hosted` run `node scripts/check-scopes.mjs` after `prepare`: for every row of
 every corrected document the site reads an AVP on, it compares the blocks `constraintLines` marks it with against those
 the export's own scope data place there, read apart from the site's code (Seanchaí's constraints.md, "Precedence"),
-and fails the build on a block shown where it does not hold or missing where it does. `node scripts/check-scopes.mjs
+and fails the build on a block shown where it does not hold or missing where it does; it fails it too on a rule
+other than `text-only` that `ruleWords` would say as printed, or whose codec `codecs` has no words for, so that a kind,
+form or codec the export adds is given words before a site ships it. `node scripts/check-scopes.mjs
 tests/fixtures/export tests/fixtures/base-rules.json` runs it over the fixture, as `tests/unit/check-scopes.test.mjs`
 does.
 
@@ -290,7 +292,8 @@ gives an AVP's popup the blocks saying it is never sent in commands other than w
 read, one line of links, which `ConstraintFacts` shows only where it is read in no command,
 message or grouped AVP (`useContext` empty): read in one, they are other commands' facts. `ruleKinds` there lists every
 kind the schema has, which `ruleWords` says in words, and a test holds it to the schema's list; a kind the export adds later, or a `bits`
-or `members` relation, is said as its line prints it, never refused. A `unique` rule is
+or `members` relation, is said as its line prints it, never refused by the site, though `check-scopes` fails a build
+holding one. A `unique` rule is
 said of its block's `Within`, as `absent` and `present` of its scope, a `members` rule's
 `members` link in a popup to their AVPs by the tokens naming them on its line, and a `members`
 or `occurs` rule's `conditions`, empty where it always holds, are said after "if"

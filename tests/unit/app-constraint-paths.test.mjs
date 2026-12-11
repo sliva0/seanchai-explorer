@@ -20,10 +20,10 @@ const closePopup = async page => {
 
 // TS 29.272's lines, as the fixture holds them: the IDA's EPS-User-State block and its rule reading the IDR's
 // IDR-Flags, the S6a IDR's IDR-Flags and the IDA's EPS-User-State, and NOR's Visited-Network-Identifier rule.
-const IDA_RULE = 1480;
+const IDA_RULE = 1503;
 const IDR_FLAGS_MEMBER = 190;
 const IDA_EPS_USER_STATE = 237;
-const NOR_VNI_RULE = 2032;
+const NOR_VNI_RULE = 2104;
 
 test('TS 29.272: rules reading the request, and names on a path', async t => {
   const page = await boot({ hash: '#29272-j60/5.2.2.1.1' });
@@ -67,11 +67,12 @@ test('TS 29.272: rules reading the request, and names on a path', async t => {
         texts(popup, '.constraint-reader .constraint-scope').map(scope => scope.split(' · ').slice(0, 2).join(' · ')),
         [
           'rule on EPS-Location-Information · in IDA (3GPP S6a, clause 7.2.10)',
+          'rule on Local-Time-Zone · in IDA (3GPP S6a, clause 7.2.10)',
           'rule on Result-Code · in IDA (3GPP S6a, clause 7.2.10)',
         ],
         'the other rules reading it; the one opened on says its words in the text',
       );
-      assert.equal(readers.length, 2);
+      assert.equal(readers.length, 3);
       await closePopup(page);
     });
 
@@ -85,6 +86,7 @@ test('TS 29.272: rules reading the request, and names on a path', async t => {
           [
             'present if any IDR-Flags in the request has bit “EPS User State Request” set and any Result-Code is DIAMETER_SUCCESS',
             'present if any IDR-Flags in the request has bit “EPS Location Information Request” set and any Result-Code is DIAMETER_SUCCESS',
+            'present if any IDR-Flags in the request has bit “Local Time Zone Request” set and any Feature-List in Supported-Features (those where any Vendor-Id is 10415 and any Feature-List-ID is 1) has bit 30 set and any Result-Code is DIAMETER_SUCCESS',
             'never present if this Result-Code is DIAMETER_SUCCESS and any IDR-Flags in the request has bit “Current Location Request” set and no IDR-Flags in the request has bit “EPS Location Information Request” set',
           ],
         );
@@ -93,7 +95,7 @@ test('TS 29.272: rules reading the request, and names on a path', async t => {
           /^rule on EPS-User-State · in IDA \(3GPP S6a, clause 7\.2\.10\) · 5\.2\.2\.1\.1/,
         );
         // Folded, its heading says how many are on it and how many on other AVPs reading it.
-        assert.equal(popup.querySelector('.constraints-gist').textContent.trim(), '2 on this AVP · 3 reading it');
+        assert.equal(popup.querySelector('.constraints-gist').textContent.trim(), '2 on this AVP · 4 reading it');
         const tag = readers[0].querySelector('.constraint-tag');
         assert.equal(tag.textContent, 'needs request', 'a terse tag');
         assert.equal(tag.title, 'Checked only when the capture holds the request');
@@ -131,12 +133,12 @@ test('TS 29.272: rules reading the request, and names on a path', async t => {
 const STA_DEA = 148;
 const STA_DEA_WILDCARD = 197;
 const SWA_DEA_WILDCARD = 73;
-const S6B_BLOCK = 6828;
+const S6B_BLOCK = 6899;
 // STa's STA (5.2.2.2.1), printing Auth-Session-State, which clause 5.2.4 says is never sent in STa's other commands.
 const STA_AUTH_SESSION_STATE = 213;
 // APN-OI-Replacement's rows in the AA-Answer tables of SWm (7.1.2.2.1) and of STa (5.1.2.3.1).
-const SWM_AAA_APN_OI_ROW = 4605;
-const STA_AAA_APN_OI_ROW = 2914;
+const SWM_AAA_APN_OI_ROW = 4626;
+const STA_AAA_APN_OI_ROW = 2928;
 
 test("TS 29.273: an AVP a command's body admits only through * [ AVP ], and the clauses a block names", async t => {
   const page = await boot({ hash: '#29273-j20/5.2.2.1.2' });
@@ -276,7 +278,7 @@ test("read in no command, an AVP's popup says in one line the commands it is nev
     present(more);
     assert.match(more.textContent, /^and \d+ more$/);
     assert.equal(links[0].textContent, 'DER (4.2.2.1.1)', "DER is never sent in four applications: its print's clause");
-    assert.equal(links[0].getAttribute('href'), '#29273-j20/4.2.4?line=1831');
+    assert.equal(links[0].getAttribute('href'), '#29273-j20/4.2.4?line=1834');
     assert.equal(links[0].title, 'Never sent in DER (4.2.4)');
     assert.match(
       popup.querySelector('.popup-constraints .constraint-words').textContent,

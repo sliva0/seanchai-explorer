@@ -42,6 +42,19 @@ export const codecs: Record<Exclude<Codec, 'element'>, { words: string; layout: 
     words: 'IPv4 or IPv6 address',
     layout: 'An Address of family 1 (IPv4) or 2 (IPv6), RFC 6733 section 4.3.1.',
   },
+  'ip-address-ipv6-prefix': {
+    words: 'IPv4 address, or IPv6 prefix (lower 64 bits zero)',
+    layout: 'An IPv4 or IPv6 Address, an IPv6 one with its lower 64 bits zero (TS 29.272 section 7.3.35).',
+  },
+  'ip-address-ipv6-interface-id': {
+    words: 'IPv4 address, or IPv6 interface identifier (higher 64 bits zero)',
+    layout: 'An IPv4 or IPv6 Address, an IPv6 one with its higher 64 bits zero (TS 29.273 section 5.2.3.26).',
+  },
+  'imsi-root-nai': {
+    words: 'IMSI root NAI, no digit prepended to the IMSI',
+    layout:
+      'Where the NAI is "<digits>@nai.epc.mnc<MNC>.mcc<MCC>.3gppnetwork.org", the IMSI alone before the "@", no digit before it (TS 23.003 section 19.3.2); any other NAI is not read.',
+  },
   'time-zone': {
     words: 'time zone offset from UTC (15-minute units)',
     layout: 'A signed offset from UTC in 15-minute units, as "+8".',

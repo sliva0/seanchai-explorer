@@ -11,9 +11,12 @@
 // and the documents' `; Bases:`. Every pair the site shows must be one the export says holds, and none it says holds
 // may be missing. A kin document's block within a grouped AVP, which prepare's base-rules.json places, is held only to
 // be within the row's grouped AVP on the row's AVP.
+//
+// It fails too on a rule the site would say as its line prints it, of a kind or form it has no words for, or naming a
+// codec it has none for (`ruleWords`, `codecs`): every rule of the export but `text-only` is said in words.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { baseConstraints, constraintLines } from '../src/constraints.ts';
+import { baseConstraints, codecs, constraintLines, ruleWords } from '../src/constraints.ts';
 
 const data = path.resolve(process.argv[2] ?? 'public/data');
 const read = async file => JSON.parse(await readFile(path.join(data, file), 'utf8'));
@@ -118,8 +121,21 @@ const fileOf = async id => {
 let pairs = 0;
 let rows = 0;
 const problems = [];
+/** What `ruleWords` is given as a rule's printed line, which it says the rule as where it has no words for it. */
+const AS_PRINTED = '\u0000as printed';
+let said = 0;
+const unsaid = [];
 for (const summary of index.documents) {
   const doc = await fileOf(summary.id);
+  for (const block of doc.blocks)
+    for (const reading of block.readings ?? [])
+      for (const rule of reading.rules) {
+        if (rule.kind === 'text-only') continue;
+        said++;
+        const codec = rule.kind === 'encoding' && rule.codec !== 'element' ? rule.codec : undefined;
+        if (ruleWords(rule, AS_PRINTED) === AS_PRINTED || (codec !== undefined && !codecs[codec]?.words))
+          unsaid.push(`${summary.id}:${rule.line + 1} (${rule.kind}${codec ? ` ${codec}` : ''})`);
+      }
   const interpreted = doc => doc.blocks.filter(block => block.interpreted === true && avpOf(block));
   const ownBlocks = interpreted(doc).map(block => ({ doc, block }));
   for (const { block } of ownBlocks) if (block.fields.Command) block.print = blockPrint(doc, block);
@@ -275,11 +291,16 @@ for (const summary of index.documents) {
   }
 }
 
+if (unsaid.length) {
+  console.error(`${unsaid.length} rules said as printed, the site having no words for their kind, form or codec:`);
+  for (const rule of unsaid.slice(0, 50)) console.error(`  ${rule}`);
+  process.exit(1);
+}
 if (problems.length) {
   console.error(`${problems.length} rows whose interpreted rules are not where the export says they hold:`);
   for (const problem of problems.slice(0, 50)) console.error(`  ${problem}`);
   process.exit(1);
 }
 console.log(
-  `check-scopes: ${pairs} rule blocks on ${rows} rows of ${index.documents.length} documents, each where the export says it holds`,
+  `check-scopes: ${pairs} rule blocks on ${rows} rows of ${index.documents.length} documents, each where the export says it holds; ${said} rules, each said in words`,
 );

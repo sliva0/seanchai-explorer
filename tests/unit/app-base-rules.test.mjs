@@ -24,7 +24,7 @@ const ULA_SESSION_ID = 59;
 const ULA_RESULT_CODE = 62;
 const ULA_WILDCARD = 75;
 const ULR_SESSION_ID = 20;
-const RAND_BLOCK = 4643;
+const RAND_BLOCK = 4718;
 
 /** RFC 6733 as the index lists it, which the fixture does not hold. */
 const RFC6733 = {
@@ -219,7 +219,7 @@ const withKin = (path, data) =>
 // TS 29.283's User-Identifier (7.3.8), its head and * [ AVP ]; TS 29.273's MIP6-Agent-Info's MIP-Home-Agent-Address.
 const USER_IDENTIFIER = 273;
 const USER_IDENTIFIER_WILDCARD = 277;
-const AGENT_ADDRESS = 7384;
+const AGENT_ADDRESS = 7457;
 
 test("TS 29.283's User-Identifier holds TS 29.336's blocks within it, on the members only its * [ AVP ] admits", async t => {
   const page = await boot({ hash: '#29283-j00/7.3.8', baseRules: true, transform: withKin });

@@ -20,15 +20,16 @@ const closePopup = async page => {
 };
 
 // TS 29.272's lines, as the fixture holds them.
-const DSR_BLOCK = 1650;
-const DSR_QUOTE = 1658;
+const DSR_BLOCK = 1684;
+const DSR_QUOTE = 1692;
 const DSR_MEMBER = 286;
-const APN_MEMBER = 4184;
-const APN_BLOCK = 4214;
+const APN_MEMBER = 4259;
+const APN_BLOCK = 4289;
 const DSR_FLAGS_MEMBER = 284;
 const NOR_FLAGS_MEMBER = 512;
 const NOR_TERMINAL_MEMBER = 505;
-const NOR_MEMBERS_RULE = 2003;
+const NOR_MEMBERS_RULE = 2075;
+const VISITED_PLMN_ID_BLOCK = 3806;
 
 /**
  * No element rule of TS 29.272 names a document the corpus holds, so RAND's, which names TS 33.401, stands in for one
@@ -315,7 +316,8 @@ test('the corrected text of TS 29.272', async t => {
     );
 
     await t.test("a name in a block says where it stands in it, and an encoding's codec is explained", async () => {
-      const subject = document.querySelector('.dad-line.interpreted [data-avp="Visited-PLMN-Id"]');
+      // Clause 7.3.9's block on Visited-PLMN-Id, not 5.2.1.1.3's within Adjacent-Access-Restriction-Data before it.
+      const subject = nameOn(document, 'Visited-PLMN-Id', VISITED_PLMN_ID_BLOCK + 1);
       const popup = await popupOf(page, subject);
       assert.equal(texts(popup, '.popup-context p')[0], 'Here: subject of interpreted constraints · 7.3.9');
       const rule = popup.querySelector('.constraint-rule');
