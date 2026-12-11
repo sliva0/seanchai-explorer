@@ -44,14 +44,14 @@ a `curl` to a `.part` file beside the plugin and a `mv` over it once whole, so a
 connection leaves the plugin as it was; anywhere else it sets this
 site's address in the file as its download and install commands fetch it. Every build shows
 the page as a `SEANCHAI_UNLINKED=1` one shows the index, with no introduction, top to
-bottom: a line on what the plugin does and the Wireshark it needs; the install command, with
-its choice of shell and Copy; the restart, which either way of installing needs; under
-"Findings and filters", in view, each severity's expert info field, the filter for messages
-with one and what it reports in a line (an error `seanchai.violation`, a warning
-`seanchai.warning`, a note `seanchai.note`, `seanchai.interpreted` for a rule read from the
-prose, `seanchai.flag_preferred` for an M or P bit held to the document defining the
-interface where no text says which governs, and a Chat `seanchai.other_interpreted`,
-filtered by `seanchai.other_reading`, for another print's rules, not counted); and last the
+bottom: a line on what the plugin does and the Wireshark it needs; under "Findings and
+filters", in view, each severity's expert info field, the filter for messages with one and
+what it reports in a line (an error `seanchai.violation`, a warning `seanchai.warning`, a
+note `seanchai.note`, `seanchai.interpreted` for a rule read from the prose,
+`seanchai.flag_preferred` for an M or P bit held to the document defining the interface
+where no text says which governs, and a Chat `seanchai.other_interpreted`, filtered by
+`seanchai.other_reading`, for another print's rules, not counted); the install command, with
+its choice of shell and Copy; the restart, which either way of installing needs; and last the
 manual install, the download and the table of each system's plugin folder, folded under its
 heading until a click, Enter or Space opens it, nothing keeping it open from one visit to
 the next. The rules the plugin leaves unchecked and why, its limits, its versions, where its

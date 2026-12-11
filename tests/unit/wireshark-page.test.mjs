@@ -165,7 +165,7 @@ test('the page shows a line, the script for the chosen shell, the findings table
     assert.ok(page.fetched.includes('plugin/seanchai_diameter.lua'));
     assert.deepEqual(
       [...document.querySelectorAll('main h2')].map(node => node.textContent),
-      ['Install from a terminal (Linux and macOS)', 'Findings and filters', 'Manual install (any system)'],
+      ['Findings and filters', 'Install from a terminal (Linux and macOS)', 'Manual install (any system)'],
     );
     assert.deepEqual(
       [...document.querySelectorAll('main a')].map(a => a.href),
@@ -181,12 +181,6 @@ test('the page shows a line, the script for the chosen shell, the findings table
       [
         'Wireshark plugin',
         'Checks Diameter messages against the specifications in Wireshark 4.2 or later, and in tshark.',
-        'Install from a terminal (Linux and macOS)',
-        'bash / zsh / sh',
-        'fish',
-        'Copy',
-        posixInstall('http://localhost/', from),
-        'Restart Wireshark, or press Ctrl+Shift+L to reload Lua plugins.',
         'Findings and filters',
         'SeverityExpert infoMessages with oneReports',
         'Errorseanchai.violationseanchai.errors > 0A specification rule broken.',
@@ -195,6 +189,12 @@ test('the page shows a line, the script for the chosen shell, the findings table
         'Noteseanchai.interpretedseanchai.interpretedA rule read from prose broken; its source ends in "interpreted".',
         "Noteseanchai.flag_preferredseanchai.flag_preferredAn M or P bit held to the interface's own document, where no text says which governs.",
         'Chatseanchai.other_interpretedseanchai.other_readingA prose rule of another print, under "Also read as"; not counted.',
+        'Install from a terminal (Linux and macOS)',
+        'bash / zsh / sh',
+        'fish',
+        'Copy',
+        posixInstall('http://localhost/', from),
+        'Restart Wireshark, or press Ctrl+Shift+L to reload Lua plugins.',
         'Manual install (any system)',
         'Download seanchai_diameter.lua',
         'SystemFolder',
@@ -657,7 +657,7 @@ test('a plugin built for the site showing the page is offered as served: one com
     absent(downloadButton(document) ?? null, 'no rewriting download');
     assert.deepEqual(
       [...document.querySelectorAll('main h2')].map(node => node.textContent),
-      ['Install from a terminal (Linux and macOS)', 'Findings and filters', 'Manual install (any system)'],
+      ['Findings and filters', 'Install from a terminal (Linux and macOS)', 'Manual install (any system)'],
     );
     const fold = document.querySelector('details.plugin-manual');
     assert.equal(fold.open, false);

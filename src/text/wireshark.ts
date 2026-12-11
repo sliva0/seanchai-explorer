@@ -6,7 +6,7 @@ export const wiresharkPage = {
   heading: 'Wireshark plugin',
   /** Under it, the one line on what the plugin does and what it needs. */
   about: 'Checks Diameter messages against the specifications in Wireshark 4.2 or later, and in tshark.',
-  /** The heading over the findings table, under the install. [limit] a few words */
+  /** The heading over the findings table, under the line above. [limit] a few words */
   findingsHeading: 'Findings and filters',
   /** The findings table: its name for a screen reader and its headings. */
   findings: 'Findings',
@@ -50,7 +50,7 @@ export const wiresharkPage = {
   /** Beside the button, where the browser let the commands be selected but not copied. */
   selected: 'Selected — press Ctrl+C to copy',
   /**
-   * The heading of the block folded under the findings table, closed until opened, which holds the download and the
+   * The heading of the block folded under the install, closed until opened, which holds the download and the
    * folders: where the terminal's commands are there too, and where they cannot be written.
    */
   byHandAnySystem: 'Manual install (any system)',
@@ -73,7 +73,7 @@ export const wiresharkPage = {
   folder: 'Folder',
   linuxMac: 'Linux and macOS',
   windows: 'Windows',
-  /** Under the install, before the findings table: after either way of installing. */
+  /** Under the install, before the manual install: after either way of installing. */
   restart: 'Restart Wireshark, or press Ctrl+Shift+L to reload Lua plugins.',
 };
 

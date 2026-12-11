@@ -246,8 +246,8 @@ function ManualInstall({ heading, children }: { heading: string; children?: Comp
 type Status = { text: string; warning?: boolean };
 
 /**
- * The Wireshark plugin's page: a line on what it does, its install command set to link to this site, the restart, the
- * table of its findings and their filters, and the manual install, its download and folders, folded until opened.
+ * The Wireshark plugin's page: a line on what it does, the table of its findings and their filters, its install command
+ * set to link to this site, the restart, and the manual install, its download and folders, folded until opened.
  */
 export function WiresharkView() {
   // Read once: the page's address does not change under it.
@@ -329,6 +329,8 @@ export function WiresharkView() {
     <>
       <h1 tabIndex={-1}>{words.heading}</h1>
       <p class="plugin-about">{words.about}</p>
+      <h2>{words.findingsHeading}</h2>
+      <FindingsTable />
       <section class="plugin-ways" aria-label={words.install}>
         {missing ? (
           SEANCHAI_UNLINKED ? (
@@ -346,8 +348,6 @@ export function WiresharkView() {
         )}
       </section>
       <p class="plugin-then">{words.restart}</p>
-      <h2>{words.findingsHeading}</h2>
-      <FindingsTable />
       {missing ? (
         <ManualInstall heading={words.byHand} />
       ) : pending ? null : direct ? (

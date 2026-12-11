@@ -339,8 +339,8 @@ file as served and one command (`directInstall`), a `curl` to a `.part` file bes
 a `mv` over it, its install section empty until the file is read; anywhere else, or
 where the line says another or cannot be read, it rewrites the one line ending `-- seanchai:explorer` to the address it
 is served at, as its install commands for POSIX shells or fish do with a `sed` that edits no file in place, which GNU's
-and BSD's sed spell differently. The install command and the restart are in view, then the findings table
-(`FINDING_FILTERS`, whose fields `pluginMismatch` holds a plugin to), and last the download and the folders, folded in
+and BSD's sed spell differently. The findings table (`FINDING_FILTERS`, whose fields `pluginMismatch` holds a plugin
+to) is in view, then the install command and the restart, and last the download and the folders, folded in
 a `<details>` closed until opened.
 `tests/fixtures/plugin/` holds a few lines standing in for it, which the unit and smoke tests serve.
 

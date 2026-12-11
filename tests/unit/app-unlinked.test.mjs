@@ -34,7 +34,7 @@ test("the Wireshark page sets this site's address in a plugin linking to the pub
   try {
     const { document } = page;
     await page.settle();
-    // The page every build shows: a line, the install, the findings table and the manual install folded, as on the
+    // The page every build shows: a line, the findings table, the install and the manual install folded, as on the
     // index no introduction.
     assert.equal(
       document.querySelector('.plugin-about').textContent,
@@ -42,7 +42,7 @@ test("the Wireshark page sets this site's address in a plugin linking to the pub
     );
     assert.deepEqual(
       [...document.querySelectorAll('main h2')].map(node => node.textContent),
-      ['Install from a terminal (Linux and macOS)', 'Findings and filters', 'Manual install (any system)'],
+      ['Findings and filters', 'Install from a terminal (Linux and macOS)', 'Manual install (any system)'],
     );
     assert.deepEqual(
       [...document.querySelectorAll('main details')].map(fold => [fold.querySelector('h2').textContent, fold.open]),

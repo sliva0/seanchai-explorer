@@ -1969,8 +1969,8 @@ test(
     );
     assert.deepEqual(
       await page.locator('main h2').allTextContents(),
-      ['Install from a terminal (Linux and macOS)', 'Findings and filters', 'Manual install (any system)'],
-      'the install, the findings, then the manual install',
+      ['Findings and filters', 'Install from a terminal (Linux and macOS)', 'Manual install (any system)'],
+      'the findings, the install, then the manual install',
     );
     for (const hidden of ['.plugin-download', 'table.plugin-folders'])
       assert.equal(await page.locator(hidden).isVisible(), false, `${hidden} out of view`);
