@@ -175,8 +175,15 @@ export async function boot({
   });
   for (const [key, value] of Object.entries(session)) window.sessionStorage.setItem(key, value);
   prepare({ window, document: window.document });
-  const saved = Object.fromEntries(globals.map(name => [name, globalThis[name]]));
-  for (const name of globals) globalThis[name] = window[name];
+  // Kept as they are, not read: reading node's own localStorage, where no --localstorage-file is given, warns.
+  const saved = globals.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  for (const name of globals)
+    Object.defineProperty(globalThis, name, {
+      value: window[name],
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
   globalThis.window = window;
   boots += 1;
   // The site's own entry is a component module; the other pages' are plain TypeScript.
@@ -207,7 +214,9 @@ export async function boot({
     },
     async close() {
       await window.happyDOM.close();
-      for (const name of globals) globalThis[name] = saved[name];
+      for (const [name, descriptor] of saved)
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else delete globalThis[name];
     },
   };
 }
