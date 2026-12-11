@@ -336,7 +336,8 @@ line keeps seanchai's default, the public site, which `scripts/check-unlinked.mj
 page reads the served file's head for its marked line. Viewed at one of the own addresses
 (`isOwnAddress`, `sameAddress`: exactly, once each is `normalAddress`), with that line the first of them, it offers the
 file as served and one command (`directInstall`), a `curl` to a `.part` file beside the plugin and, once it ends well,
-a `mv` over it, its install section empty until the file is read; anywhere else, or
+a `mv` over it, then an `echo` saying it is installed, as the other commands end; its install section empty until the
+file is read; anywhere else, or
 where the line says another or cannot be read, it rewrites the one line ending `-- seanchai:explorer` to the address it
 is served at, as its install commands for POSIX shells or fish do with a `sed` that edits no file in place, which GNU's
 and BSD's sed spell differently. The findings table (`FINDING_FILTERS`, whose fields `pluginMismatch` holds a plugin

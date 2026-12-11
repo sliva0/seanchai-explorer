@@ -41,8 +41,9 @@ copy of the site it is downloaded from. Viewed at one of the addresses the build
 own (`SEANCHAI_EXPLORER_URLS`, below), where the served file's line says the first of them, it
 offers the file as served, a plain download and one command for every POSIX shell and fish,
 a `curl` to a `.part` file beside the plugin and a `mv` over it once whole, so a dropped
-connection leaves the plugin as it was; anywhere else it sets this
-site's address in the file as its download and install commands fetch it. Every build shows
+connection leaves the plugin as it was, then `echo Installed` and the plugin's path; anywhere
+else it sets this site's address in the file as its download and install commands fetch it,
+its commands ending in an echo printing the same. Every build shows
 the page as a `SEANCHAI_UNLINKED=1` one shows the index, with no introduction, top to
 bottom: a line on what the plugin does and the Wireshark it needs; under "Findings and
 filters", in view, each severity's expert info field, the filter for messages with one and
